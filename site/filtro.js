@@ -14,9 +14,19 @@
   function nf(v, c) {
     return v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
   }
+  function curto(k) {
+    return POR[k].r.replace(': percentil histórico', ' percentil').replace(': vs mediana histórica', ' vs mediana');
+  }
+  function colunas() {   // base + as colunas dos filtros ativos que não estão na base (ex.: percentil histórico)
+    var extra = regras.map(function (r) { return r.k; }).filter(function (k) { return COLS_TAB.indexOf(k) < 0; });
+    if (COLS_TAB.indexOf(ordem.k) < 0 && ordem.k !== 'tk' && extra.indexOf(ordem.k) < 0 && POR[ordem.k]) extra.push(ordem.k);
+    return extra.concat(COLS_TAB);
+  }
   function fmt(k, v, prej) {
-    if (v === null || v === undefined) return k === 'pl' && prej ? 'prejuízo' : '–';
+    if (v === null || v === undefined) return (k === 'pl' || k === 'pl_p' || k === 'pl_m') && prej ? 'prejuízo' : '–';
     var m = POR[k];
+    if (/_m$/.test(k)) return (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), 0) + '%';
+    if (/_p$/.test(k)) return nf(v, 0);
     if (m.u === '%') return nf(v, m.c) + '%';
     if (m.u === 'R$ bi') return v >= 1 ? 'R$ ' + nf(v, 1) + ' bi' : 'R$ ' + nf(v * 1000, 0) + ' mi';
     if (m.u === 'R$ mi') return 'R$ ' + nf(v, v < 10 ? 1 : 0) + ' mi';
@@ -115,11 +125,12 @@
       return '<th' + (k === 'tk' ? ' class="nm"' : '') + '><button type="button" class="f-ord" data-k="' + k + '"' +
         (on ? ' aria-sort="' + (ordem.desc ? 'descending' : 'ascending') + '"' : '') + '>' + rot + seta + '</button></th>';
     };
-    tab.tHead.innerHTML = '<tr>' + th('tk', 'Ação') + COLS_TAB.map(function (k) { return th(k, POR[k].r); }).join('') + '</tr>';
+    tab.tHead.innerHTML = '<tr>' + th('tk', 'Ação') + colunas().map(function (k) { return th(k, curto(k)); }).join('') + '</tr>';
     Array.prototype.forEach.call(tab.tHead.querySelectorAll('.f-ord'), function (b) {
       b.addEventListener('click', function () {
         var k = b.getAttribute('data-k');
-        if (ordem.k === k) ordem.desc = !ordem.desc; else { ordem.k = k; ordem.desc = k !== 'tk' && k !== 'pl' && k !== 'pvp' && k !== 'ev' && k !== 'dle'; }
+        if (ordem.k === k) ordem.desc = !ordem.desc;
+        else { ordem.k = k; ordem.desc = k !== 'tk' && !/^(pl|pvp|ev|dle)(_p|_m)?$/.test(k); }
         atualiza();
       });
     });
@@ -140,12 +151,13 @@
     resultado.forEach(function (l) {
       var prej = l[idx.prej];
       html += '<tr><td class="nm"><a href="/acoes/' + l[0].toLowerCase() + '/"><strong>' + l[0] + '</strong></a><br><span class="sm">' +
-        l[idx.nome] + '</span></td>' + COLS_TAB.map(function (c) {
+        l[idx.nome] + '</span></td>' + colunas().map(function (c) {
           var v = l[idx[c]], cls = c === 'v12' && v !== null ? (v > 0 ? ' class="up"' : v < 0 ? ' class="dn"' : '') : '';
+          if (COLS_TAB.indexOf(c) < 0) cls = ' class="hist"';
           return '<td' + cls + '>' + fmt(c, v, prej) + '</td>';
         }).join('') + '</tr>';
     });
-    tab.tBodies[0].innerHTML = html || '<tr><td colspan="11">Nenhuma ação passa em todos os filtros. Afrouxe algum limite.</td></tr>';
+    tab.tBodies[0].innerHTML = html || '<tr><td colspan="' + (colunas().length + 1) + '">Nenhuma ação passa em todos os filtros. Afrouxe algum limite.</td></tr>';
     var base = dados.linhas.filter(function (l) { return elUniv.value !== 'ibov' || l[idx.ibov]; }).length;
     elTot.innerHTML = '<strong>' + resultado.length + '</strong> de ' + base + (elUniv.value === 'ibov' ? ' ações do Ibovespa' : ' ações da B3') +
       ' passam no filtro.';
@@ -154,9 +166,10 @@
 
   // ---------- CSV e link ----------
   document.getElementById('f-csv').addEventListener('click', function () {
-    var cab = ['Ação', 'Empresa', 'Setor', 'Preço'].concat(COLS_TAB.map(function (k) { return POR[k].r + ' (' + POR[k].u + ')'; }));
+    var cols = colunas();
+    var cab = ['Ação', 'Empresa', 'Setor', 'Preço'].concat(cols.map(function (k) { return POR[k].r + ' (' + POR[k].u + ')'; }));
     var linhas = [cab].concat(resultado.map(function (l) {
-      return [l[0], l[idx.nome], l[idx.setor], l[idx.preco]].concat(COLS_TAB.map(function (k) { return l[idx[k]]; }))
+      return [l[0], l[idx.nome], l[idx.setor], l[idx.preco]].concat(cols.map(function (k) { return l[idx[k]]; }))
         .map(function (v) { return v === null || v === undefined ? '' : typeof v === 'number' ? String(v).replace('.', ',') : '"' + String(v).replace(/"/g, '""') + '"'; }).join(';');
     }));
     var a = document.createElement('a');
