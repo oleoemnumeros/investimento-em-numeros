@@ -585,17 +585,22 @@ def pg_acao(B: Base, tk: str) -> str:
     docs = B.docs.get(cnpj) or []
     dhtml = ""
     if docs:
-        itens = ""
-        for d_ent, cat, tipo, esp, assunto, link in docs[:40]:
+        itens, por_cat, n = "", {}, 0
+        for d_ent, cat, tipo, esp, assunto, link in docs:
             tag = {"Fato Relevante": ("FATO RELEVANTE", "fr"), "Comunicado ao Mercado": ("COMUNICADO", "cm"), "Aviso aos Acionistas": ("AVISO AOS ACIONISTAS", "av")}[cat]
+            if por_cat.get(tag[1], 0) >= 30:   # até 30 de cada tipo na página
+                continue
+            por_cat[tag[1]] = por_cat.get(tag[1], 0) + 1
             titulo = assunto or tipo or cat
-            itens += (f'<li data-cat="{tag[1]}"><span class="dt">{data_br(d_ent[:10])}</span><span class="tag {tag[1]}">{tag[0]}</span>'
+            oculto = " hidden" if n >= 5 else ""
+            n += 1
+            itens += (f'<li data-cat="{tag[1]}"{oculto}><span class="dt">{data_br(d_ent[:10])}</span><span class="tag {tag[1]}">{tag[0]}</span>'
                       f'<a class="tit" href="{esc(link)}" rel="nofollow noopener">{esc(titulo)}</a></li>')
         dhtml = (f'<section class="cd"><div class="cab"><div><h2>Fatos relevantes e comunicados</h2><p class="sm">Documentos entregues à CVM, do mais recente ao mais antigo</p></div>'
                  f'<div class="seg" role="group" aria-label="Filtrar documentos"><button type="button" class="on" data-filtro="">Todos</button>'
                  f'<button type="button" data-filtro="fr">Fatos relevantes</button><button type="button" data-filtro="cm">Comunicados</button>'
                  f'<button type="button" data-filtro="av">Avisos</button></div></div><ul class="docs">{itens}</ul>'
-                 f'<p class="sm">Toque no título para abrir o documento na CVM.</p><button type="button" class="btn on mais" data-mais>Ver mais documentos</button></section>')
+                 f'<p class="sm">Toque no título para abrir o documento na CVM.</p><button type="button" class="btn on mais" data-mais{"" if n > 5 else " hidden"}>Ver mais</button></section>')
 
     # acionistas
     ac = B.acion.get(cnpj)
