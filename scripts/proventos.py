@@ -15,6 +15,8 @@ from concurrent.futures import ThreadPoolExecutor
 from comum import DADOS, baixa, grava_json, le_json, log
 
 API = "https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/{}"
+HIST = "https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedCashDividends/{}"
+IBOV = "https://sistemaswebb3-listados.b3.com.br/indexProxy/indexCall/GetPortfolioDay/{}"
 
 
 def emissor(cod: str):
@@ -26,7 +28,42 @@ def emissor(cod: str):
            for x in d.get("cashDividends") or []]
     aco = [{"isin": x.get("isinCode") or x.get("assetIssued"), "tipo": (x.get("label") or "").strip(), "com": x.get("lastDatePrior"),
             "fator": x.get("factor"), "aprovado": x.get("approvedOn")} for x in d.get("stockDividends") or []]
-    return {"dinheiro": din, "acoes": aco, "acoes_totais": d.get("totalNumberShares"), "atualizado": dt.date.today().isoformat()}
+    nome = (d.get("tradingName") or "").strip()
+    return {"dinheiro": din, "acoes": aco, "acoes_totais": d.get("totalNumberShares"), "nome_pregao": nome,
+            "historico": historico(nome) if nome else [], "atualizado": dt.date.today().isoformat()}
+
+
+def historico(nome_pregao: str) -> list:
+    """Todos os proventos em dinheiro desde a listagem (sem a data de pagamento, que a B3 só dá para os recentes)."""
+    out, pg = [], 1
+    while True:
+        q = base64.b64encode(json.dumps({"language": "pt-br", "pageNumber": pg, "pageSize": 120, "tradingName": nome_pregao},
+                                        separators=(",", ":")).encode()).decode()
+        d = json.loads(baixa(HIST.format(q), tentativas=3, timeout=60).decode("utf-8"))
+        for x in d.get("results") or []:
+            out.append({"classe": (x.get("typeStock") or "").strip(), "tipo": (x.get("corporateAction") or "").strip(),
+                        "valor": x.get("valueCash"), "com": x.get("lastDatePriorEx"), "aprovado": x.get("dateApproval"),
+                        "cotas": x.get("quotedPerShares")})
+        tot = int((d.get("page") or {}).get("totalPages") or 1)
+        if pg >= tot or pg >= 20:
+            return out
+        pg += 1
+        time.sleep(0.3)
+
+
+def ibovespa():
+    """Carteira do dia do Ibovespa (código e participação %)."""
+    ativos, pg = {}, 1
+    while True:
+        q = base64.b64encode(json.dumps({"language": "pt-br", "pageNumber": pg, "pageSize": 120, "index": "IBOV", "segment": "1"},
+                                        separators=(",", ":")).encode()).decode()
+        d = json.loads(baixa(IBOV.format(q), tentativas=3, timeout=60).decode("utf-8"))
+        for x in d.get("results") or []:
+            ativos[x["cod"].strip()] = float(str(x.get("part") or "0").replace(".", "").replace(",", "."))
+        if pg >= int((d.get("page") or {}).get("totalPages") or 1):
+            break
+        pg += 1
+    return {"data": (d.get("header") or {}).get("date"), "ativos": ativos}
 
 
 def main() -> int:
@@ -51,7 +88,14 @@ def main() -> int:
             else:
                 out[c] = r
     grava_json(DADOS / "proventos.json", dict(sorted(out.items())))
-    log(f"proventos: {len(cods)} emissores, {erros} erros, {sum(len(v['dinheiro']) for v in out.values())} proventos em dinheiro")
+    try:
+        ib = ibovespa()
+        if len(ib["ativos"]) > 50:
+            grava_json(DADOS / "ibovespa.json", ib)
+            log(f"ibovespa: {len(ib['ativos'])} ativos na carteira de {ib['data']}")
+    except Exception as e:  # noqa: BLE001
+        log(f"ibovespa: falhou ({e})")
+    log(f"proventos: {len(cods)} emissores, {erros} erros, {sum(len(v['dinheiro']) for v in out.values())} recentes, {sum(len(v.get('historico', [])) for v in out.values())} no histórico")
     return 1 if erros == len(cods) else 0
 
 

@@ -109,6 +109,8 @@ class Base:
         self.acion = le_json(DADOS / "acionistas.json", {})
         self.prov = le_json(DADOS / "proventos.json", {})
         self.ativos = le_json(DADOS / "precos" / "ativos.json", {})
+        self.ibov = (le_json(DADOS / "ibovespa.json", {}) or {}).get("ativos", {})
+        self._prov_cache = {}
         hoje = dt.date.today()
         self.precos = {}
         for ano in range(hoje.year - ANOS_PRECO, hoje.year + 1):
@@ -176,10 +178,18 @@ class Base:
         return out
 
     # -------- proventos
+    def classe_b3(self, tk):
+        """Classe do ativo como a B3 escreve no histórico de proventos (ON, PN, PNA, PNB, UNT)."""
+        suf = re.sub(r"^[A-Z]{4}", "", tk)
+        return {"3": "ON", "4": "PN", "5": "PNA", "6": "PNB", "7": "PNC", "8": "PND", "11": "UNT"}.get(suf, "")
+
     def proventos(self, tk):
+        """Proventos em dinheiro da ação: os recentes (com data de pagamento) e o histórico desde a listagem."""
+        if tk in self._prov_cache:
+            return self._prov_cache[tk]
         isin = (self.ativos.get(tk) or {}).get("isin")
         p = self.prov.get(tk[:4]) or {}
-        out = []
+        out, vistos = [], set()
         for x in p.get("dinheiro", []):
             if x.get("isin") != isin:
                 continue
@@ -188,7 +198,24 @@ class Base:
             if v is None or not com:
                 continue
             out.append({"tipo": x.get("tipo") or "", "com": com, "pag": br_iso(x.get("pagamento") or ""), "valor": v})
+            vistos.add((com, round(v, 6)))
+        cl = self.classe_b3(tk)
+        for x in p.get("historico", []):
+            c = (x.get("classe") or "").upper()
+            if not cl or not (c == cl or (cl == "UNT" and c.startswith("UNT"))):
+                continue
+            v = num_br(x.get("valor"))
+            com = br_iso(x.get("com") or "")
+            cotas = num_br(x.get("cotas")) or 1
+            if v is None or not com:
+                continue
+            v = v / cotas
+            if (com, round(v, 6)) in vistos:
+                continue
+            vistos.add((com, round(v, 6)))
+            out.append({"tipo": x.get("tipo") or "", "com": com, "pag": "", "valor": v})
         out.sort(key=lambda x: x["com"], reverse=True)
+        self._prov_cache[tk] = out
         return out
 
     def dy12(self, tk, d=None):
@@ -338,7 +365,7 @@ CSS_V = "1"
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Ações"), ("/acionistas/", "Acionistas"), ("/proventos/", "Proventos"), ("/sobre/", "Sobre")))
+                  (("/", "Início"), ("/acoes/", "Ações"), ("/acionistas/", "Acionistas"), ("/proventos/", "Proventos"), ("/sobre/", "Sobre")))
     fam = " · ".join(f'<a href="{u}">{n}</a>' for n, u in FAMILIA)
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -355,7 +382,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
 <p>Família em Números: {fam}</p></footer></body></html>"""
 
 
-def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=280, rot_y=lambda v: nf(v, 2), teto=None):
+def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=280, rot_y=lambda v: nf(v, 2), teto=None, media=False):
     """Gráfico de linha simples: pontos = [(data, valor)]."""
     pts = [(d, v) for d, v in pontos if v is not None and (teto is None or v <= teto)]
     if len(pts) < 2:
@@ -380,6 +407,10 @@ def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=280, rot_y=lambd
         g += f'<text x="{x(i):.1f}" y="{h - 6}" text-anchor="{"start" if k == 0 else "end" if k == 3 else "middle"}">{MESES[int(d[5:7]) - 1]}/{d[2:4]}</text>'
     tr = "".join(("L" if i else "M") + f"{x(i):.1f} {y(v):.1f}" for i, (_, v) in enumerate(pts))
     g += f'<path d="{tr}L{x(n - 1):.1f} {h - PB}L{PL} {h - PB}Z" fill="{cor}" opacity=".09"/><path d="{tr}" fill="none" stroke="{cor}" stroke-width="2.2" stroke-linejoin="round"/>'
+    if media:
+        m = sum(vs_ok := [v for _, v in pts]) / len(vs_ok)
+        g += (f'<line x1="{PL}" y1="{y(m):.1f}" x2="{w - PR}" y2="{y(m):.1f}" stroke="#566879" stroke-width="1.6" stroke-dasharray="6 5"/>'
+              f'<text x="{w - PR}" y="{y(m) - 7:.1f}" text-anchor="end" style="fill:#0f1d2b;font-weight:600">média {esc(rot_y(m))}</text>')
     g += f'<circle cx="{x(n - 1):.1f}" cy="{y(pts[-1][1]):.1f}" r="4" fill="{cor}"/>'
     return f'<svg class="graf" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(aria)}">{g}</svg>'
 
@@ -412,6 +443,36 @@ def chip(v, rot):
         return ""
     cls = "up" if v > 0 else "dn" if v < 0 else ""
     return f'<span class="chip {cls}">{rot} {pct(v, 1, True)}</span>'
+
+
+def calendario_proventos(pv: list, hoje: str, anos: int = 10) -> str:
+    """Meses em que a empresa declarou proventos (data-com), nos últimos 10 anos, com o resumo por mês."""
+    if not pv:
+        return ""
+    ano_fim = int(hoje[:4])
+    ini = max(ano_fim - anos + 1, min(int(x["com"][:4]) for x in pv))
+    por = {}
+    for x in pv:
+        a = int(x["com"][:4])
+        if a >= ini:
+            por.setdefault(a, {}).setdefault(int(x["com"][5:7]), 0.0)
+            por[a][int(x["com"][5:7])] += x["valor"]
+    lst = list(range(ano_fim, ini - 1, -1))
+    fechados = [a for a in lst if a < ano_fim] or lst
+    cont = [sum(1 for a in fechados if m in por.get(a, {})) for m in range(1, 13)]
+    mx = max(cont) or 1
+    cab = "".join(f'<div class="cm-h"><b>{MESES[m - 1].upper()}</b><span>{nf(cont[m - 1] / len(fechados) * 100, 0)}%</span></div>' for m in range(1, 13))
+    resumo = "".join(f'<div class="cm-r" style="--i:{c / mx:.2f}">{c or ""}</div>' for c in cont)
+    linhas = ""
+    for a in lst:
+        cel = "".join(f'<div class="cm-c{" on" if m in por.get(a, {}) else ""}" title="{MESES[m - 1]}/{a}: R$ {nf(por.get(a, {}).get(m, 0), 4)}"></div>' for m in range(1, 13))
+        linhas += f'<div class="cm-a">{a}</div>{cel}'
+    melhores = sorted(range(1, 13), key=lambda m: -cont[m - 1])
+    top = [MESES[m - 1] for m in melhores if cont[m - 1] >= max(2, mx * 0.6)][:4]
+    frase = (f'Nos últimos {len(fechados)} anos completos, a empresa declarou proventos com mais frequência em <strong>{", ".join(top)}</strong>.' if top else "")
+    return (f'<section class="cd"><h2>Calendário de proventos</h2><p class="sm">Meses com data-com de dividendos ou JCP. O pagamento costuma vir semanas depois. '
+            f'O % é a parcela dos anos completos com provento naquele mês.</p>'
+            f'<div class="tw"><div class="cm"><div></div>{cab}<div class="cm-a">resumo</div>{resumo}{linhas}</div></div><p class="sm">{frase}</p></section>')
 
 
 def pg_acao(B: Base, tk: str) -> str:
@@ -460,39 +521,65 @@ def pg_acao(B: Base, tk: str) -> str:
     if len(hist) >= 12:
         vals = sorted(v for _, v, _ in hist if v and v > 0)
         teto = vals[len(vals) // 2] * 4 if vals else None
-        gpl = svg_linha([(d, v) for d, v, _ in hist if v and v > 0], f"P/L mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 1), teto=teto)
-        gpv = svg_linha([(d, v) for d, _, v in hist if v], f"P/VP mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 2))
-        hgraf = (f'<div class="g2"><section class="cd"><h2>P/L ao longo do tempo</h2><p class="sm">Último pregão de cada mês, com o balanço conhecido na data. Meses com prejuízo ou P/L muito alto ficam de fora.</p>{gpl}</section>'
-                 f'<section class="cd"><h2>P/VP ao longo do tempo</h2><p class="sm">Último pregão de cada mês</p>{gpv}</section></div>')
+        gpl = svg_linha([(d, v) for d, v, _ in hist if v and v > 0], f"P/L mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 1), teto=teto, media=True)
+        gpv = svg_linha([(d, v) for d, _, v in hist if v], f"P/VP mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 2), media=True)
+        hgraf = (f'<div class="g2"><section class="cd"><h2>P/L ao longo do tempo</h2><p class="sm">Último pregão de cada mês, com o balanço conhecido na data. Meses com prejuízo ou P/L muito alto ficam de fora. Tracejado: média do período.</p>{gpl}</section>'
+                 f'<section class="cd"><h2>P/VP ao longo do tempo</h2><p class="sm">Último pregão de cada mês. Tracejado: média do período.</p>{gpv}</section></div>')
 
-    # resultados trimestrais
+    # resultados trimestrais (métricas nas linhas, trimestres nas colunas, como nos relatórios)
     b = B.bal.get(cnpj) or {}
     qs = quartos(b.get("q") or {})[-8:][::-1]
     res = ""
     if qs:
-        linhas = ""
+        fin = b.get("fin")
+        ba = lambda x: "–" if x is None else brl_abrev(x).replace("R$ ", "")
+        col = []
         for fim, v in qs:
             _, bal = ultimo_ate(b.get("bal") or {}, fim)
             bal = bal or {}
+            _, l12 = ltm(b.get("q") or {}, fim)
             ebitda = v.get("ebit", 0) + v.get("da", 0) if "ebit" in v else None
-            dl = (bal.get("divida", 0) - bal.get("caixa", 0)) if not b.get("fin") else None
-            ba = lambda x: brl_abrev(x).replace("R$ ", "")
-            linhas += (f'<tr><td>{trimestre_rot(fim)}</td><td>{ba(v.get("receita", 0))}</td>'
-                       + ("" if b.get("fin") else f'<td>{ba(ebitda) if ebitda is not None else "–"}</td>')
-                       + f'<td>{ba(v.get("lucro_ctrl", v.get("lucro", 0)))}</td>'
-                       + ("" if b.get("fin") else f'<td>{ba(dl) if dl is not None else "–"}</td>') + "</tr>")
-        cab = "<th>Trimestre</th><th>Receita</th>" + ("" if b.get("fin") else "<th>EBITDA</th>") + "<th>Lucro</th>" + ("" if b.get("fin") else "<th>Dív. líq.</th>")
-        res = (f'<section class="cd"><h2>Resultados trimestrais</h2><p class="sm">R$, consolidado, CVM (ITR e DFP). Lucro atribuído aos controladores.</p>'
-               f'<div class="tw"><table class="tb"><thead><tr>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></section>')
+            e12 = (l12.get("ebit", 0) + l12.get("da", 0)) if l12 and "ebit" in l12 else None
+            luc = v.get("lucro_ctrl", v.get("lucro"))
+            rec = v.get("receita")
+            dl = (bal.get("divida", 0) - bal.get("caixa", 0)) if bal and not fin else None
+            pl = bal.get("pl_ctrl", bal.get("pl"))
+            l12luc = l12.get("lucro_ctrl", l12.get("lucro")) if l12 else None
+            m = lambda a, c: a / c * 100 if a is not None and c else None
+            col.append({
+                "Receita líquida": ba(rec),
+                "Lucro bruto": ba(v.get("bruto")) if "bruto" in v else "–",
+                "Margem bruta": pct(m(v.get("bruto"), rec)) if "bruto" in v else "–",
+                "EBIT": ba(v.get("ebit")) if "ebit" in v else "–",
+                "EBITDA": ba(ebitda),
+                "Margem EBITDA": pct(m(ebitda, rec)),
+                "Lucro líquido": ba(luc),
+                "Margem líquida": pct(m(luc, rec)),
+                "Caixa e aplicações": ba(bal.get("caixa")) if bal else "–",
+                "Dívida bruta": ba(bal.get("divida")) if bal else "–",
+                "Dívida líquida": ba(dl),
+                "Dív. líq./EBITDA (12m)": mult(dl / e12, 2) if dl is not None and e12 and e12 > 0 else "–",
+                "Patrimônio líquido": ba(pl),
+                "ROE (12m)": pct(l12luc / pl * 100) if l12luc is not None and pl and pl > 0 else "–",
+            })
+        linhas_ok = ["Receita líquida", "Lucro líquido", "Margem líquida", "Patrimônio líquido", "ROE (12m)"] if fin else list(col[0])
+        sep = {"Lucro líquido", "Caixa e aplicações", "Patrimônio líquido"}
+        cab = "<th>R$</th>" + "".join(f"<th>{trimestre_rot(f)}</th>" for f, _ in qs)
+        corpo_t = "".join(f'<tr{" class=sep" if r in sep else ""}><td>{r}</td>' + "".join(f"<td>{c[r]}</td>" for c in col) + "</tr>" for r in linhas_ok)
+        res = (f'<section class="cd"><h2>Resultados trimestrais</h2><p class="sm">Consolidado, CVM (ITR e DFP). Lucro atribuído aos controladores; '
+               f'saldos no fim de cada trimestre; "12m" = últimos 12 meses.{" Empresa financeira: EBITDA e dívida não se aplicam." if fin else ""} Arraste para o lado para ver os trimestres anteriores.</p>'
+               f'<div class="tw"><table class="tb tb-t"><thead><tr>{cab}</tr></thead><tbody>{corpo_t}</tbody></table></div></section>')
 
-    # proventos
+    # proventos e calendário
     pv = B.proventos(tk)
     prov = ""
     if pv:
-        linhas = "".join(f'<tr><td>{esc(tipo_prov(x["tipo"]))}</td><td>{data_br(x["com"])}</td><td>{data_br(x["pag"]) or "a definir"}</td><td>{nf(x["valor"], 4)}</td></tr>' for x in pv[:12])
+        linhas = "".join(f'<tr><td>{esc(tipo_prov(x["tipo"]))}</td><td>{data_br(x["com"])}</td><td>{data_br(x["pag"]) or "–"}</td><td>{nf(x["valor"], 4)}</td></tr>' for x in pv[:12])
         prov = (f'<section class="cd"><h2>Dividendos e JCP</h2><p class="sm">Total com data-com nos últimos 12 meses: <strong>{brl(tot12, 2)} por ação</strong>. Fonte: B3</p>'
-                f'<div class="tw"><table class="tb"><thead><tr><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead><tbody>{linhas}</tbody></table></div></section>')
-    duas = f'<div class="g2">{res}{prov}</div>' if res or prov else ""
+                f'<div class="tw"><table class="tb"><thead><tr><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead><tbody>{linhas}</tbody></table></div>'
+                f'<p class="sm">A B3 informa a data de pagamento só dos proventos mais recentes.</p></section>')
+    cal = calendario_proventos(pv, B.ult_pregao)
+    duas = f'{res}<div class="g2">{prov}{cal}</div>' if res or prov else ""
 
     # documentos
     docs = B.docs.get(cnpj) or []
@@ -537,14 +624,14 @@ def pg_acao(B: Base, tk: str) -> str:
             t = principal(B, c)
             nome = f'<strong>{esc(t)}</strong>' if c == cnpj else f'<a href="/acoes/{t.lower()}/">{esc(t)}</a>'
             linhas += (f'<tr{" class=hl" if c == cnpj else ""}><td>{nome}</td><td>{mult(i["pl_x"])}</td><td>{mult(i["pvp"])}</td>'
-                       f'<td>{mult(i.get("ev_ebitda"))}</td><td>{pct(i["roe"])}</td><td>{pct(B.dy12(t)[1])}</td><td>{brl_abrev(i["vm"])}</td></tr>')
+                       f'<td>{mult(i.get("ev_ebitda"))}</td><td>{mult(i.get("dl_ebitda"))}</td><td>{pct(i["roe"])}</td><td>{pct(B.dy12(t)[1])}</td><td>{brl_abrev(i["vm"])}</td></tr>')
         phtml = (f'<section class="cd"><h2>Comparação com o setor</h2><p class="sm">{esc(e["setor"])} · mesmo dia de preço, balanço mais recente de cada empresa</p>'
-                 f'<div class="tw"><table class="tb"><thead><tr><th>Ação</th><th>P/L</th><th>P/VP</th><th>EV/EBITDA</th><th>ROE</th><th>DY 12m</th><th>Valor de mercado</th></tr></thead>'
+                 f'<div class="tw"><table class="tb"><thead><tr><th>Ação</th><th>P/L</th><th>P/VP</th><th>EV/EBITDA</th><th>Dív. líq./EBITDA</th><th>ROE</th><th>DY 12m</th><th>Valor de mercado</th></tr></thead>'
                  f'<tbody>{linhas}</tbody></table></div></section>')
 
     outros = [t["ticker"] for t in e["tickers"] if t["ticker"] != tk and B.serie(t["ticker"])]
     ohtml = (f'<p class="sm">Outras ações da empresa: ' + " · ".join(f'<a href="/acoes/{t.lower()}/">{t}</a>' for t in outros) + "</p>") if outros else ""
-    corpo = (f'<p class="sm migalha"><a href="/">Ações</a> › {esc(tk)}</p>{hero}<div class="g2">{graf}{indic}</div>{hgraf}{duas}{dhtml}'
+    corpo = (f'<p class="sm migalha"><a href="/acoes/">Ações</a> › {esc(tk)}</p>{hero}<div class="g2">{graf}{indic}</div>{hgraf}{duas}{dhtml}'
              f'<div class="g2">{ahtml}{phtml}</div>{ohtml}')
     desc = (f"{tk} ({e['nome']}): cotação, P/L, P/VP, dividendos, fatos relevantes, resultados trimestrais e principais acionistas. Dados da B3 e da CVM.")
     return pagina(B, f"/acoes/{tk.lower()}/", f"{tk}: cotação, indicadores, dividendos e fatos relevantes", desc, corpo)
@@ -646,34 +733,77 @@ def pg_acionistas(B: Base, grupos: dict) -> str:
 
 
 # ---------------------------------------------------------------- início e proventos
+def linha_tabela(B, tk, pos=None):
+    cnpj = B.tk_emp[tk]
+    i = indicadores_cache(B, cnpj)
+    s = B.serie(tk)
+    dia = (s[-1][4] / s[-2][4] - 1) * 100 if len(s) >= 2 and s[-2][4] else None
+    return (f'<tr>{f"<td>{pos}</td>" if pos else ""}<td class="nm"><a href="/acoes/{tk.lower()}/"><strong>{tk}</strong></a><br><span class="sm">{esc(B.emp[cnpj]["nome"][:34])}</span></td>'
+            f'<td>{brl(s[-1][4])}</td><td class="{"up" if (dia or 0) > 0 else "dn" if (dia or 0) < 0 else ""}">{pct(dia, 1, True)}</td>'
+            f'<td>{mult(i["pl_x"]) if i else "–"}</td><td>{mult(i["pvp"]) if i else "–"}</td><td>{pct(B.dy12(tk)[1])}</td>'
+            f'<td>{brl_abrev(i["vm"]) if i else "–"}</td></tr>')
+
+
+CAB_TABELA = "<th>Ação</th><th>Preço</th><th>Dia</th><th>P/L</th><th>P/VP</th><th>DY 12m</th><th>Valor de mercado</th>"
+
+
+def caixa_busca(rotulo="Buscar uma ação") -> str:
+    return (f'<section class="cd busca-grande"><h2>{rotulo}</h2><label class="sm" for="busca2">Digite o código (ex.: PETR4) ou o nome da empresa</label>'
+            '<div class="bg-in"><input id="busca2" type="search" placeholder="Ex.: VALE3, Itaú, Weg" autocomplete="off" data-indice="/busca.json" data-res="busca2-res"></div>'
+            '<ul id="busca2-res" class="busca-res fixo"></ul></section>')
+
+
 def pg_inicio(B: Base, acoes: list) -> str:
-    linhas = []
+    # Ibovespa: a B3 não publica a série diária do índice em dados abertos; o BOVA11 (ETF que replica o índice) serve de régua
+    ref = "BOVA11"
+    s = B.serie(ref)
+    graf = ""
+    if s:
+        sa = [(l[0], l[4]) for l in s]
+        um = (dt.date.fromisoformat(sa[-1][0]) - dt.timedelta(days=365)).isoformat()
+        g1 = svg_linha([(d, v) for d, v in sa if d >= um], "Ibovespa (BOVA11) em 12 meses")
+        g5 = svg_linha(sa[::5], "Ibovespa (BOVA11) em 5 anos")
+        dia = (sa[-1][1] / sa[-2][1] - 1) * 100 if len(sa) > 1 else None
+        graf = (f'<section class="cd"><div class="cab"><div><p class="eyebrow">Ibovespa</p><h2>Como a bolsa andou</h2></div><div class="seg" role="group" aria-label="Período">'
+                f'<button type="button" class="on" data-per="1a">12 meses</button><button type="button" data-per="5a">5 anos</button></div></div>'
+                f'<div class="chips">{chip(dia, "dia")}{chip(var_pct(sa, 30), "mês")}{chip(var_pct(sa, 365), "12 meses")}<span class="chip">fechamento de {data_br(sa[-1][0])}</span></div>'
+                f'<div data-per-graf="1a">{g1}</div><div data-per-graf="5a" hidden>{g5}</div>'
+                f'<p class="sm">Medido pelo BOVA11, o fundo de índice que replica o Ibovespa (em R$ por cota).</p></section>')
+    com_dia = []
     for tk in acoes:
-        cnpj = B.tk_emp[tk]
-        i = indicadores_cache(B, cnpj)
-        s = B.serie(tk)
-        dia = (s[-1][4] / s[-2][4] - 1) * 100 if len(s) >= 2 and s[-2][4] else None
-        linhas.append((i["vm"] if i else 0, tk, cnpj, i, dia))
-    linhas.sort(key=lambda x: -x[0])
-    tab = "".join(f'<tr><td class="nm"><a href="/acoes/{tk.lower()}/"><strong>{tk}</strong></a><br><span class="sm">{esc(B.emp[c]["nome"][:34])}</span></td>'
-                  f'<td>{brl(B.ultimo(tk)[4])}</td><td class="{"up" if (d or 0) > 0 else "dn" if (d or 0) < 0 else ""}">{pct(d, 1, True)}</td>'
-                  f'<td>{mult(i["pl_x"]) if i else "–"}</td><td>{mult(i["pvp"]) if i else "–"}</td><td>{pct(B.dy12(tk)[1])}</td></tr>'
-                  for _, tk, c, i, d in linhas)
-    com_dia = [(x[4], x[1]) for x in linhas if x[4] is not None and sum(l[5] for l in B.serie(x[1])[-1:]) > 5e6]
-    altas = sorted(com_dia, reverse=True)[:5]
-    baixas = sorted(com_dia)[:5]
-    lista = lambda xs: "".join(f'<li><a href="/acoes/{t.lower()}/">{t}</a><span class="{"up" if v > 0 else "dn"}">{pct(v, 1, True)}</span></li>' for v, t in xs)
-    # fatos relevantes recentes
-    recentes = sorted(((d[0], c, d) for c, ds in B.docs.items() for d in ds[:5] if d[1] == "Fato Relevante" and c in B.emp), reverse=True)[:12]
-    fr = "".join(f'<li><span class="dt">{data_br(d[0][:10])}</span><a href="/acoes/{principal(B, c).lower()}/">{principal(B, c)}</a><span class="tit">{esc(d[4] or d[2])}</span></li>' for _, c, d in recentes)
-    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Bolsa brasileira</p><h1>Ações da B3 em números</h1>'
-             f'<p class="lede">Cotação, indicadores, balanços, fatos relevantes, proventos e acionistas de {len(acoes)} ações, com dados públicos da B3 e da CVM. Fechamento de {data_br(B.ult_pregao)}.</p></div></section>'
-             f'<div class="g3"><section class="cd"><h2>Maiores altas do dia</h2><ul class="mini">{lista(altas)}</ul></section>'
-             f'<section class="cd"><h2>Maiores baixas do dia</h2><ul class="mini">{lista(baixas)}</ul></section>'
-             f'<section class="cd"><h2>Fatos relevantes recentes</h2><ul class="mini fr">{fr}</ul></section></div>'
-             f'<section class="cd"><h2>Todas as ações</h2><p class="sm">Do maior valor de mercado para o menor</p><div class="tw"><table class="tb">'
-             f'<thead><tr><th>Ação</th><th>Preço</th><th>Dia</th><th>P/L</th><th>P/VP</th><th>DY 12m</th></tr></thead><tbody>{tab}</tbody></table></div></section>')
-    return pagina(B, "/", "Ações da B3: cotação, indicadores, dividendos e fatos relevantes", "Cotação, P/L, P/VP, dividendos, fatos relevantes e acionistas de todas as ações da B3, com dados públicos.", corpo, "/")
+        sr = B.serie(tk)
+        if len(sr) >= 2 and sr[-2][4] and sr[-1][5] > 5e6:
+            com_dia.append(((sr[-1][4] / sr[-2][4] - 1) * 100, tk))
+    lista = lambda xs: "".join(f'<li><a href="/acoes/{t.lower()}/"><strong>{t}</strong></a><span class="sm">{esc(B.emp[B.tk_emp[t]]["nome"][:24])}</span>'
+                               f'<span class="{"up" if v > 0 else "dn"}">{pct(v, 1, True)}</span></li>' for v, t in xs)
+    altas, baixas = sorted(com_dia, reverse=True)[:6], sorted(com_dia)[:6]
+    # 20 maiores empresas do Ibovespa por valor de mercado (um ticker por empresa: o mais negociado)
+    por_emp = {}
+    for tk in acoes:
+        if B.ibov and tk not in B.ibov:
+            continue
+        c = B.tk_emp[tk]
+        vol = sum(l[5] for l in B.serie(tk)[-60:])
+        if c not in por_emp or vol > por_emp[c][1]:
+            por_emp[c] = (tk, vol)
+    top = sorted(por_emp.items(), key=lambda kv: -((indicadores_cache(B, kv[0]) or {}).get("vm") or 0))[:20]
+    tab = "".join(linha_tabela(B, tk, n) for n, (c, (tk, _)) in enumerate(top, 1))
+    corpo = (f'{graf}{caixa_busca()}'
+             f'<div class="g2"><section class="cd"><h2>Maiores altas do dia</h2><ul class="mini">{lista(altas)}</ul></section>'
+             f'<section class="cd"><h2>Maiores baixas do dia</h2><ul class="mini">{lista(baixas)}</ul></section></div>'
+             f'<section class="cd"><h2>As 20 maiores do Ibovespa</h2><p class="sm">Por valor de mercado, no fechamento de {data_br(B.ult_pregao)}. Só ações com giro acima de R$ 5 milhões entram nas altas e baixas.</p>'
+             f'<div class="tw"><table class="tb"><thead><tr><th>#</th>{CAB_TABELA}</tr></thead><tbody>{tab}</tbody></table></div>'
+             f'<p><a class="btn on" href="/acoes/">Ver todas as {len(acoes)} ações</a></p></section>')
+    return pagina(B, "/", "Bolsa brasileira: Ibovespa, maiores altas e baixas e as maiores empresas", "Ibovespa, maiores altas e baixas do dia e as 20 maiores empresas da B3, com P/L, P/VP e dividendos.", corpo, "/")
+
+
+def pg_todas(B: Base, acoes: list) -> str:
+    ordem = sorted(acoes, key=lambda tk: -((indicadores_cache(B, B.tk_emp[tk]) or {}).get("vm") or 0))
+    tab = "".join(linha_tabela(B, tk) for tk in ordem)
+    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Ações</p><h1>Todas as ações da B3</h1>'
+             f'<p class="lede">{len(acoes)} ações negociadas nos últimos 30 dias, do maior valor de mercado para o menor. Fechamento de {data_br(B.ult_pregao)}.</p></div></section>'
+             f'{caixa_busca()}<section class="cd"><div class="tw"><table class="tb"><thead><tr>{CAB_TABELA}</tr></thead><tbody>{tab}</tbody></table></div></section>')
+    return pagina(B, "/acoes/", "Todas as ações da B3: cotação, P/L, P/VP e dividendos", "Lista de todas as ações da B3 com preço, variação do dia, P/L, P/VP, dividend yield e valor de mercado.", corpo, "/acoes/")
 
 
 def pg_proventos(B: Base, acoes: list) -> str:
@@ -732,6 +862,8 @@ def gerar(saida: Path) -> int:
     grupos = monta_acionistas(B)
     paginas = ["/", "/acionistas/", "/proventos/", "/sobre/"]
     escrever(saida, "/", pg_inicio(B, acoes))
+    escrever(saida, "/acoes/", pg_todas(B, acoes))
+    paginas.append("/acoes/")
     escrever(saida, "/acionistas/", pg_acionistas(B, grupos))
     escrever(saida, "/proventos/", pg_proventos(B, acoes))
     escrever(saida, "/sobre/", pg_sobre(B))

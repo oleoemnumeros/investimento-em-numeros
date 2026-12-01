@@ -19,13 +19,18 @@
     var tk=b.getAttribute('data-carteira');function pinta(){var on=cart().indexOf(tk)>=0;b.classList.toggle('on',on);b.textContent=on?'✓ Na minha carteira':'+ Minha carteira'}
     pinta();b.addEventListener('click',function(){var c=cart(),i=c.indexOf(tk);if(i>=0)c.splice(i,1);else c.push(tk);salva(c);pinta()});
   });
-  // busca
-  var inp=document.getElementById('busca'),res=document.getElementById('busca-res'),idx=null;
-  function norm(t){return (t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()}
-  if(inp){inp.addEventListener('input',function(){
-    var q=norm(inp.value.trim());if(!q){res.innerHTML='';return}
-    function mostra(){var r=idx.filter(function(x){return norm(x[0]).indexOf(q)>=0||norm(x[1]).indexOf(q)>=0}).slice(0,8);
-      res.innerHTML=r.map(function(x){var a=document.createElement('a');a.href=x[2];a.textContent=x[0]+' · '+x[1];return '<li>'+a.outerHTML+'</li>'}).join('')}
-    if(idx)mostra();else fetch(inp.getAttribute('data-indice')).then(function(r){return r.json()}).then(function(d){idx=d;mostra()});
-  })}
+  // busca (a do topo e a caixa grande da página)
+  var idx=null;
+  function norm(t){return (t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
+  document.querySelectorAll('input[data-indice]').forEach(function(inp){
+    var res=document.getElementById(inp.getAttribute('data-res')||'busca-res');
+    inp.addEventListener('input',function(){
+      var q=norm(inp.value.trim());if(!q){res.innerHTML='';return}
+      function mostra(){var r=idx.filter(function(x){return norm(x[0]).indexOf(q)>=0||norm(x[1]).indexOf(q)>=0});
+        r.sort(function(a,b){return (norm(a[0]).indexOf(q)===0?0:1)-(norm(b[0]).indexOf(q)===0?0:1)});
+        res.innerHTML=r.slice(0,8).map(function(x){var a=document.createElement('a');a.href=x[2];a.textContent=x[0]+' · '+x[1];return '<li>'+a.outerHTML+'</li>'}).join('')}
+      if(idx)mostra();else fetch(inp.getAttribute('data-indice')).then(function(r){return r.json()}).then(function(d){idx=d;mostra()});
+    });
+    inp.addEventListener('keydown',function(ev){if(ev.key==='Enter'){var a=res.querySelector('a');if(a)location.href=a.href}});
+  });
 })();
