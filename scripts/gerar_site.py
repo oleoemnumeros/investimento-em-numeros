@@ -412,7 +412,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "9"
+CSS_V = "10"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
@@ -916,6 +916,87 @@ def bloco_operacional(B, tk):
             f'<div class="g2 oper-g">{cards}</div></section>')
 
 
+def dps_por_ano(B, tk):
+    """Proventos por ação (dividendos + JCP, sem restituição de capital) somados por ano da data-com,
+    na base de ações de hoje (ajustados por desdobramentos e grupamentos)."""
+    fat = B.ajustes.get(tk) or []
+    out = {}
+    for x in B.proventos(tk):
+        if str(x.get("tipo", "")).startswith("REST"):
+            continue
+        m = 1.0
+        for d, f in fat:
+            if x["com"] <= d:
+                m *= f
+        out[int(x["com"][:4])] = out.get(int(x["com"][:4]), 0.0) + x["valor"] * m
+    return out
+
+
+def acoes_por_papel(B, tk, cnpj, preco):
+    """Quantas ações cada papel representa: 1, ou o tamanho da unit (preço da unit ÷ preço da ação ON ou PN)."""
+    classe = next((t["classe"] for t in B.emp[cnpj]["tickers"] if t["ticker"] == tk), "")
+    if classe != "UNIT" and not tk.endswith("11"):
+        return 1
+    raiz = tk[:4]
+    for t in (raiz + "4", raiz + "3"):
+        p = B.preco_em(t, B.ult_pregao) if B.serie(t) else None
+        if p:
+            n = round(preco / p)
+            return n if 1 <= n <= 20 else None
+    return None
+
+
+def calculadoras(B, tk, cnpj, ind, preco):
+    """Bazin e Graham, com os números da ação já preenchidos e editáveis."""
+    if not preco:
+        return ""
+    ano = int(B.ult_pregao[:4])
+    dps = dps_por_ano(B, tk)
+    coms = [x["com"] for x in B.proventos(tk)]
+    primeiro = int(min(coms)[:4]) if coms else ano
+    # anos completos com registro de proventos na B3 (antes do primeiro registro não dá para dizer que foi zero)
+    anos5 = [a for a in range(ano - 5, ano) if a >= primeiro]
+    media5 = sum(dps.get(a, 0.0) for a in anos5) / len(anos5) if len(anos5) >= 3 and any(dps.get(a) for a in anos5) else None
+    lpa = vpa = None
+    b = B.bal.get(cnpj) or {}
+    _, ac = ultimo_ate(b.get("acoes") or {}, B.ult_pregao)
+    ac = escala_acoes(B, cnpj, ac)
+    n = acoes_por_papel(B, tk, cnpj, preco)
+    if ind and ac and n:
+        qtd = max(ac.get("on", 0) - ac.get("on_tes", 0), 0) + max(ac.get("pn", 0) - ac.get("pn_tes", 0), 0)
+        if qtd:
+            lpa = ind["lucro"] / qtd * n if ind.get("lucro") is not None else None
+            vpa = ind["pl"] / qtd * n if ind.get("pl") else None
+    if media5 is None and (lpa is None or vpa is None):
+        return ""
+    v = lambda x, c=2: "" if x is None else nf(x, c).replace(".", "")
+    unid = "por unit" if n and n > 1 else "por ação"
+    bazin = (f'<div class="calc" data-calc="bazin" data-preco="{preco}"><h3>Fórmula de Bazin</h3>'
+             f'<p class="formula">dividendos médios por ano ÷ taxa mínima desejada</p>'
+             f'<div class="calc-in"><label>Dividendos + JCP médios {unid} (R$)<input inputmode="decimal" data-c="d" value="{v(media5, 4)}"></label>'
+             f'<label>Taxa (% ao ano)<input inputmode="decimal" data-c="t" value="6"></label></div>'
+             f'<p class="calc-res">Resultado da fórmula: <strong data-r="v">–</strong></p>'
+             f'<p class="calc-res">Diferença para o preço de {brl(preco)}: <strong data-r="m">–</strong></p>'
+             f'<p class="sm">Preenchido com a média de {anos5[0] if anos5 else ""} a {anos5[-1] if anos5 else ""} (anos completos, pela data-com, ajustada por desdobramentos): '
+             + " · ".join(f"{a}: {nf(dps.get(a, 0.0), 2)}" for a in anos5) +
+             '. 2025 pode incluir antecipações de dezembro por causa da nova tributação. Troque os números para testar outros cenários.</p></div>') if media5 else ""
+    graham = (f'<div class="calc" data-calc="graham" data-preco="{preco}"><h3>Fórmula de Graham</h3>'
+              f'<p class="formula">√(fator × LPA × VPA)</p>'
+              f'<div class="calc-in"><label>LPA, lucro {unid} em 12 meses (R$)<input inputmode="decimal" data-c="l" value="{v(lpa)}"></label>'
+              f'<label>VPA, patrimônio {unid} (R$)<input inputmode="decimal" data-c="p" value="{v(vpa)}"></label>'
+              f'<label>Fator (15 × 1,5)<input inputmode="decimal" data-c="f" value="22,5"></label></div>'
+              f'<p class="calc-res">Resultado da fórmula: <strong data-r="v">–</strong></p>'
+              f'<p class="calc-res">Diferença para o preço de {brl(preco)}: <strong data-r="m">–</strong></p>'
+              f'<p class="sm">LPA e VPA com o lucro dos últimos 12 meses e o patrimônio do último balanço (controladores), divididos pelas ações em circulação'
+              f'{f" e multiplicados por {n} (ações por unit)" if n and n > 1 else ""}. A fórmula não funciona com prejuízo ou patrimônio negativo.</p></div>') if lpa is not None and vpa is not None else ""
+    if not bazin and not graham:
+        return ""
+    return (f'<section class="cd"><h2>Calculadoras</h2>'
+            f'<p class="sm">Duas fórmulas clássicas, já preenchidas com os números públicos desta ação. São contas, não opinião: o resultado muda muito com '
+            f'as premissas e <strong>não é preço-alvo nem recomendação de investimento</strong>. Diferença positiva = resultado da fórmula acima do preço atual.</p>'
+            f'<div class="g2 oper-g">{bazin}{graham}</div></section>')
+
+
 def pg_acao(B: Base, tk: str) -> str:
     cnpj = B.tk_emp[tk]
     e = B.emp[cnpj]
@@ -1087,7 +1168,7 @@ def pg_acao(B: Base, tk: str) -> str:
 
     outros = [t["ticker"] for t in e["tickers"] if t["ticker"] != tk and B.serie(t["ticker"])]
     ohtml = (f'<p class="sm">Outras ações da empresa: ' + " · ".join(f'<a href="/acoes/{t.lower()}/">{t}</a>' for t in outros) + "</p>") if outros else ""
-    corpo = (f'<p class="sm migalha"><a href="/acoes/">Ações</a> › {esc(tk)}</p>{hero}<div class="g2">{graf}{indic}</div>{bloco_operacional(B, tk)}{hgraf}{duas}{dhtml}'
+    corpo = (f'<p class="sm migalha"><a href="/acoes/">Ações</a> › {esc(tk)}</p>{hero}<div class="g2">{graf}{indic}</div>{bloco_operacional(B, tk)}{hgraf}{calculadoras(B, tk, cnpj, ind, ult[4] if ult else None)}{duas}{dhtml}'
              f'<div class="g2">{ahtml}{phtml}</div>{ohtml}')
     desc = (f"{tk} ({e['nome']}): cotação, P/L, P/VP, dividendos, fatos relevantes, resultados trimestrais e principais acionistas. Dados da B3 e da CVM.")
     return pagina(B, f"/acoes/{tk.lower()}/", f"{tk}: cotação, indicadores, dividendos e fatos relevantes", desc, corpo)
