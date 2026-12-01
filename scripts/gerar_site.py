@@ -403,7 +403,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "6"
+CSS_V = "7"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
@@ -528,29 +528,117 @@ def graficos_periodo(serie, nome, titulo_y="Preço (R$)"):
     return out
 
 
-def svg_barras(itens, aria, rot_y=lambda v: nf(v, 2), rot_barra=None, cor="#0f6b42", w=600, h=300, titulo_y="", titulo_x=""):
-    """Barras na linha do tempo: itens = [(rótulo do eixo ou "", valor, dica)]."""
+def svg_barras(itens, aria, rot_y=lambda v: nf(v, 2), rot_barra=None, cor="#0f6b42", w=600, h=300, titulo_y="", titulo_x="", cor_neg="#b42318"):
+    """Barras na linha do tempo: itens = [(rótulo do eixo ou "", valor ou None, dica[, cor])]. Aceita valores negativos."""
     if not itens:
         return ""
-    _, hi, marcas, casas = escala_y(0, max(v for _, v, _ in itens) or 1, n=3, zero=True)
+    vals = [v for _, v, *_ in itens if v is not None]
+    if not vals:
+        return ""
+    vmin, vmax = min(vals + [0]), max(vals + [0])
+    if vmin < 0:
+        lo, hi, marcas, casas = escala_y(vmin, vmax if vmax > 0 else 0, n=4)
+    else:
+        lo, hi, marcas, casas = escala_y(0, vmax or 1, n=3, zero=True)
     PL, PR, PT, PB = 84, 10, 24 if rot_barra else 14, 58
+    folga = 20 if vmin < 0 and rot_barra else 0   # espaço para o rótulo embaixo da barra negativa
     n = len(itens)
     larg = (w - PL - PR) / n
-    y = lambda v: PT + (h - PT - PB) * (1 - v / hi)
+    y = lambda v: PT + (h - PT - PB - folga) * (1 - (v - lo) / (hi - lo))
     g = ""
     for v in marcas:
-        g += f'<line x1="{PL}" y1="{y(v):.1f}" x2="{w - PR}" y2="{y(v):.1f}" stroke="#e3e9ef"/><text x="{PL - 8}" y="{y(v) + 5:.1f}" text-anchor="end">{nf(v, casas) if v else "0"}</text>'
+        g += (f'<line x1="{PL}" y1="{y(v):.1f}" x2="{w - PR}" y2="{y(v):.1f}" stroke="{"#9fb0bf" if v == 0 and lo < 0 else "#e3e9ef"}"/>'
+              f'<text x="{PL - 8}" y="{y(v) + 5:.1f}" text-anchor="end">{nf(v, casas) if v else "0"}</text>')
     esp = max(larg * 0.18, 0.6)
-    for i, (rot, v, dica) in enumerate(itens):
+    for i, (rot, v, dica, *c) in enumerate(itens):
         x0 = PL + i * larg
-        if v > 0:
-            g += f'<rect x="{x0 + esp / 2:.1f}" y="{y(v):.1f}" width="{max(larg - esp, 0.8):.1f}" height="{h - PB - y(v):.1f}" fill="{cor}" rx="{1.5 if larg > 6 else 0}"><title>{esc(dica)}</title></rect>'
+        if v is not None and v != 0:
+            cb = c[0] if c else (cor_neg if v < 0 else cor)
+            topo, base = (y(v), y(0)) if v > 0 else (y(0), y(v))
+            g += (f'<rect x="{x0 + esp / 2:.1f}" y="{topo:.1f}" width="{max(larg - esp, 0.8):.1f}" height="{max(base - topo, 0.8):.1f}" '
+                  f'fill="{cb}" rx="{1.5 if larg > 6 else 0}"><title>{esc(dica)}</title></rect>')
             if rot_barra:
-                g += f'<text x="{x0 + larg / 2:.1f}" y="{y(v) - 6:.1f}" text-anchor="middle" style="font-size:13px">{esc(rot_barra(v))}</text>'
+                ty = y(v) - 6 if v > 0 else y(v) + 16
+                g += f'<text x="{x0 + larg / 2:.1f}" y="{ty:.1f}" text-anchor="middle" style="font-size:13px">{esc(rot_barra(v))}</text>'
         if rot:
             g += f'<text x="{x0 + larg / 2:.1f}" y="{h - PB + 25}" text-anchor="middle">{esc(rot)}</text>'
     g += titulos_eixos(w, h, PL, PR, PT, PB, titulo_y, titulo_x)
     return f'<svg class="graf" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(aria)}">{g}</svg>'
+
+
+def historico_anual(B, cnpj, nome, anos=10):
+    """Receita, lucro, dívida líquida/EBITDA e ROE por ano (4 trimestres do ano civil), mais os últimos 12 meses."""
+    b = B.bal.get(cnpj) or {}
+    q, bal = b.get("q") or {}, b.get("bal") or {}
+    fin = b.get("fin")
+    if len(q) < 8:
+        return ""
+    def ano_de(lista_q, saldo_ate):
+        soma = {}
+        for _, v in lista_q:
+            for k, x in v.items():
+                soma[k] = soma.get(k, 0) + x
+        dref, sb = ultimo_ate(bal, saldo_ate)
+        sb = sb or {}
+        luc = soma.get("lucro_ctrl", soma.get("lucro"))
+        pl = sb.get("pl_ctrl", sb.get("pl"))
+        ebitda = soma.get("ebit", 0) + soma.get("da", 0) if "ebit" in soma else None
+        dl = sb.get("divida", 0) - sb.get("caixa", 0) if sb and not fin else None
+        return {"receita": soma.get("receita"), "lucro": luc,
+                "roe": luc / pl * 100 if luc is not None and pl and pl > 0 else None,
+                "dle": dl / ebitda if dl is not None and ebitda and ebitda > 0 else None}
+    por_ano = {}
+    for fim, v in sorted(q.items()):
+        por_ano.setdefault(int(fim[:4]), []).append((fim, v))
+    ult_fim = max(q)
+    linhas = []
+    for a in sorted(por_ano):
+        qs = por_ano[a]
+        if len(qs) == 4 and a < int(ult_fim[:4]) + (1 if ult_fim[5:7] == "12" else 0):
+            linhas.append((str(a), ano_de(qs, f"{a}-12-31"), False))
+    linhas = linhas[-anos:]
+    l12_fim, _ = ltm(q, ult_fim)
+    if l12_fim and ult_fim[5:7] != "12":
+        ult4 = sorted(q.items())[-4:]
+        linhas.append((f"12m", ano_de(ult4, ult_fim), True))
+    if len(linhas) < 3:
+        return ""
+    rot12 = f"últimos 12 meses até o {trimestre_rot(ult_fim)}"
+    cor12 = "#7fb89a"
+    def escala_rs(chave):
+        m = max((abs(x[chave]) for _, x, _ in linhas if x[chave] is not None), default=0)
+        return (1e9, "R$ bilhões") if m >= 1e9 else (1e6, "R$ milhões")
+    def grafico(chave, titulo, unidade, fmt_barra, div=1.0, cor_neg="#b42318"):
+        itens = []
+        for rot, x, e12 in linhas:
+            v = x[chave] / div if x[chave] is not None else None
+            dica = f"{rot12 if e12 else rot}: {fmt_barra(v) if v is not None else 'não se aplica'}"
+            itens.append((rot[-2:] if not e12 else "12m", v, dica) + ((cor12,) if e12 and v is not None and v >= 0 else ()))
+        return (f'<div class="oper"><h3>{titulo}</h3>'
+                + svg_barras(itens, f"{titulo} por ano, {nome}", rot_barra=fmt_barra, titulo_y=unidade, titulo_x="Ano", cor_neg=cor_neg) + "</div>")
+    dr, ur = escala_rs("receita")
+    dlc, ul = escala_rs("lucro")
+    def r1(v):
+        t = nf(v, 1 if abs(v) < 100 else 0)
+        return t.lstrip("-") if t.lstrip("-").strip("0,.") == "" else t
+    gr = grafico("receita", "Receita líquida", ur, r1, dr)
+    gl = grafico("lucro", "Lucro líquido", ul, r1, dlc)
+    gro = grafico("roe", "ROE", "%", lambda v: nf(round(v) or 0.0, 0) + "%")
+    gd = "" if fin else grafico("dle", "Dívida líquida ÷ EBITDA", "vezes", lambda v: nf(v, 1), cor_neg="#1d4e89")
+    # frases factuais sobre consistência
+    fechados = [x for _, x, e12 in linhas if not e12]
+    pos = sum(1 for x in fechados if (x["lucro"] or 0) > 0)
+    frase = f"Lucro positivo em {pos} de {len(fechados)} anos."
+    r0, r1v = fechados[0]["receita"], fechados[-1]["receita"]
+    if r0 and r1v and r0 > 0 and r1v > 0 and len(fechados) >= 3:
+        cagr = ((r1v / r0) ** (1 / (len(fechados) - 1)) - 1) * 100
+        frase += f" Receita {'cresceu' if cagr >= 0 else 'caiu'} em média {nf(abs(cagr), 1)}% ao ano de {linhas[0][0]} a {[r for r, _, e in linhas if not e][-1]} (sem descontar a inflação)."
+    return (f'<section class="cd"><h2>Histórico anual</h2>'
+            f'<p class="sm">{frase} Anos fechados somam os 4 trimestres do ano; saldos no fim de dezembro. '
+            f'{"A última barra, mais clara, é dos " + rot12 + ". " if linhas[-1][2] else ""}'
+            f'Barras vermelhas: prejuízo ou ROE negativo. {"Dívida líquida ÷ EBITDA abaixo de zero (azul) quer dizer caixa maior que a dívida. " if not fin else ""}'
+            f'Toque numa barra para ver o valor.</p>'
+            f'<div class="g2 oper-g anual">{gr}{gl}{gro}{gd}</div><p class="sm dica" data-dica></p></section>')
 
 
 def barras_proventos(B, tk, pv, hoje, anos=10):
@@ -816,7 +904,8 @@ def pg_acao(B: Base, tk: str) -> str:
                 f'<p class="sm">A B3 informa a data de pagamento só dos proventos mais recentes.</p></section>')
     cal = calendario_proventos(pv, B.ult_pregao)
     barras = barras_proventos(B, tk, pv, B.ult_pregao)
-    duas = f'{res}<div class="g2">{prov}{cal}</div>{barras}' if res or prov else ""
+    anual = historico_anual(B, cnpj, e["nome"])
+    duas = f'{anual}{res}<div class="g2">{prov}{cal}</div>{barras}' if anual or res or prov else ""
 
     # documentos
     docs = B.docs.get(cnpj) or []
