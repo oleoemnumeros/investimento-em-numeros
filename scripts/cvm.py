@@ -190,7 +190,7 @@ def balancos(emp: dict) -> dict:
     """Valores trimestrais (DRE e D&A, por diferença do acumulado no exercício) e saldos de balanço, de ITR e DFP.
     Anos fechados há mais de um ano ficam guardados em data/cache/ e não são baixados de novo."""
     alvo = set(emp)
-    acum, saldos, acoes, fin, ind_pref = {}, {}, {}, {}, set()
+    acum, saldos, acoes, fin, ultimo_itr = {}, {}, {}, {}, {}
     for ano in range(ANO_INI_BALANCO, HOJE.year + 1):
         for doc, anual in (("DFP", True), ("ITR", False)):
             cache = DADOS / "cache" / f"{doc.lower()}_{ano}.json.gz"
@@ -209,10 +209,14 @@ def balancos(emp: dict) -> dict:
                 saldos.setdefault(k, {}).update(v)
             acoes.update(parte["acoes"])
             fin.update(parte["fin"])
-            ind_pref.update(parte.get("ind", []))
+            if doc == "ITR":   # vale o modelo do ITR mais recente de cada financeira
+                marcadas = set(parte.get("ind", []))
+                for c, eh_fin in parte["fin"].items():
+                    if eh_fin:
+                        ultimo_itr[c] = c in marcadas
 
     # financeiras com consolidado no modelo geral: lucro e PL do individual (o "lucro contábil" que o banco divulga)
-    usa_ind = {c for c in ind_pref if fin.get(c)}
+    usa_ind = {c for c, m in ultimo_itr.items() if m and fin.get(c)}
     for chave, reg in acum.items():
         c = chave.split("|")[0]
         li = reg.pop("lucro_ind", None)
@@ -223,7 +227,7 @@ def balancos(emp: dict) -> dict:
         pi = reg.pop("pl_ind", None)
         if c in usa_ind and pi is not None:
             reg["pl"] = reg["pl_ctrl"] = pi
-    log(f"financeiras com lucro/PL do individual: {len(usa_ind)}")
+    log(f"financeiras com lucro/PL do individual: {len(usa_ind)} ({', '.join(sorted(emp[c]['nome'][:20] for c in usa_ind if c in emp))})")
 
     # trimestres: valor do trimestre = acumulado até o fim menos acumulado até 3 meses antes (mesmo início de exercício)
     out = {c: {"fin": fin.get(c, False), "q": {}, "bal": {}, "acoes": {}} for c in alvo}
