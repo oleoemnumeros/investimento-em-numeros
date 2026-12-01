@@ -374,8 +374,17 @@ def indicadores(B: Base, cnpj: str, data: str, disponivel: bool = True):
     return out
 
 
+_CACHE_HIST = {}
+
+
 def historico_pl(B: Base, cnpj: str, anos: int = 5):
-    """P/L e P/VP no último pregão de cada mês."""
+    """P/L, P/VP, EV/EBITDA e Dív. líq./EBITDA no último pregão de cada mês."""
+    if (cnpj, anos) not in _CACHE_HIST:
+        _CACHE_HIST[(cnpj, anos)] = _historico_pl(B, cnpj, anos)
+    return _CACHE_HIST[(cnpj, anos)]
+
+
+def _historico_pl(B: Base, cnpj: str, anos: int = 5):
     tk = principal(B, cnpj)
     s = B.serie(tk)
     if not s:
@@ -403,7 +412,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "8"
+CSS_V = "9"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
@@ -1262,6 +1271,29 @@ FILTRO_COLS = [
     ("vm", "Valor de mercado", "R$ bi", 1, "Em bilhões de reais."),
     ("liq", "Liquidez diária", "R$ mi", 1, "Volume médio negociado por dia no último mês, em milhões de reais."),
 ]
+for _k, _r, *_ in [("pl", "P/L"), ("pvp", "P/VP"), ("ev", "EV/EBITDA"), ("dle", "Dív. líq./EBITDA"), ("dy", "DY 12m")]:
+    FILTRO_COLS += [
+        (_k + "_p", f"{_r}: percentil histórico", "0 a 100", 0,
+         f"Onde o {_r} de hoje fica entre os valores mensais dos últimos 10 anos da própria ação: 0 = o menor, 100 = o maior. Precisa de 3 anos de histórico."),
+        (_k + "_m", f"{_r}: vs mediana histórica", "%", 0,
+         f"Diferença do {_r} de hoje para a mediana dos últimos 10 anos da própria ação. −20 = 20% abaixo da mediana."),
+    ]
+
+
+# (coluna do filtro, nome, posição no histórico mensal ou "dy", limites válidos)
+HIST_COLS = [("pl", "P/L", 1, (0, 200)), ("pvp", "P/VP", 2, (0, 200)), ("ev", "EV/EBITDA", 3, (0, 100)),
+             ("dle", "Dív. líq./EBITDA", 4, (-20, 20)), ("dy", "DY 12m", "dy", (-0.01, 60))]
+
+
+def posicao_historica(atual, valores, lo, hi, minimo=36):
+    """Percentil (0 = menor valor dos últimos 10 anos, 100 = maior) e diferença para a mediana, em %."""
+    vals = sorted(v for v in valores if v is not None and lo < v < hi)
+    if atual is None or not lo < atual < hi or len(vals) < minimo:
+        return None, None
+    perc = sum(1 for v in vals if v < atual) / len(vals) * 100
+    med = vals[len(vals) // 2]
+    dmed = (atual / med - 1) * 100 if med > 0 else None   # mediana zero ou negativa: diferença em % não faz sentido
+    return perc, dmed
 
 
 def dados_filtro(B: Base, acoes: list) -> str:
@@ -1272,21 +1304,33 @@ def dados_filtro(B: Base, acoes: list) -> str:
         sa = B.serie_ajustada(tk)
         r = lambda v, c=4: None if v is None else round(v, c)
         liq = sum(l[5] for l in s[-21:]) / min(len(s), 21) if s else None
+        hoje = {"pl": i.get("pl_x"), "pvp": i.get("pvp"), "ev": i.get("ev_ebitda"), "dle": i.get("dl_ebitda"), "dy": B.dy12(tk)[1]}
+        hist = historico_pl(B, cnpj, 10) if i else []
+        extra = []
+        for k, _, pos, (lo, hi) in HIST_COLS:
+            vals = [B.dy12(tk, h[0])[1] for h in hist] if pos == "dy" else [h[pos] for h in hist]
+            perc, dmed = posicao_historica(hoje[k], vals, lo, hi)
+            extra += [r(perc, 1), r(dmed, 1)]
         linhas.append([tk, e["nome"][:40], e.get("setor") or "Outros", 1 if tk in B.ibov else 0, r(s[-1][4], 2),
-                       r(i.get("pl_x")), r(i.get("pvp")), r(B.dy12(tk)[1]), r(i.get("roe")), r(i.get("ml")),
+                       r(i.get("pl_x")), r(i.get("pvp")), r(hoje["dy"]), r(i.get("roe")), r(i.get("ml")),
                        r(i.get("ev_ebitda")), r(i.get("dl_ebitda")), r(var_pct(sa, 365)),
-                       r(i["vm"] / 1e9 if i.get("vm") else None), r(liq / 1e6 if liq else None),
-                       1 if i.get("lucro") is not None and i["lucro"] <= 0 else 0])
-    cols = ["tk", "nome", "setor", "ibov", "preco"] + [c[0] for c in FILTRO_COLS] + ["prej"]
+                       r(i["vm"] / 1e9 if i.get("vm") else None), r(liq / 1e6 if liq else None)] + extra
+                      + [1 if i.get("lucro") is not None and i["lucro"] <= 0 else 0])
+    cols = (["tk", "nome", "setor", "ibov", "preco"] + [c[0] for c in FILTRO_COLS if not c[0].endswith(("_p", "_m"))]
+            + [x for k, *_ in HIST_COLS for x in (k + "_p", k + "_m")] + ["prej"])
     return json.dumps({"data": B.ult_pregao, "cols": cols, "linhas": linhas}, ensure_ascii=False, separators=(",", ":"))
 
 
 def pg_filtro(B: Base, acoes: list) -> str:
     setores = sorted({B.emp[B.tk_emp[tk]].get("setor") or "Outros" for tk in acoes})
-    opcoes = "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in FILTRO_COLS)
+    opcoes = ('<optgroup label="Indicadores de hoje">' + "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in FILTRO_COLS if not k.endswith(("_p", "_m")))
+              + '</optgroup><optgroup label="Comparado com a história da própria ação">'
+              + "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in FILTRO_COLS if k.endswith(("_p", "_m"))) + "</optgroup>")
     meta = json.dumps([{"k": k, "r": r, "u": u, "c": c, "a": a} for k, r, u, c, a in FILTRO_COLS], ensure_ascii=False)
     atalhos = [("P/L até 10", "pl=0~10"), ("P/VP até 1", "pvp=0~1"), ("DY acima de 6%", "dy=6~"),
-               ("ROE acima de 15%", "roe=15~"), ("Dív. líq./EBITDA até 2", "dle=~2"), ("Caixa maior que a dívida", "dle=~0"), ("Liquidez acima de R$ 1 mi/dia", "liq=1~")]
+               ("ROE acima de 15%", "roe=15~"), ("Dív. líq./EBITDA até 2", "dle=~2"), ("Caixa maior que a dívida", "dle=~0"), ("Liquidez acima de R$ 1 mi/dia", "liq=1~"),
+               ("P/L entre os 20% mais baixos da própria história", "pl_p=~20"), ("P/VP 30% abaixo da mediana histórica", "pvp_m=~-30"),
+               ("DY acima da própria mediana", "dy_m=0~")]
     corpo = (f'<section class="cd hero"><div><p class="eyebrow">Filtro de ações</p><h1>Filtre as ações por indicador</h1>'
              f'<p class="lede">Escolha os indicadores, coloque o mínimo e/ou o máximo e veja na hora as ações que passam. '
              f'Dados do fechamento de {data_br(B.ult_pregao)}.</p></div></section>'
@@ -1304,6 +1348,10 @@ def pg_filtro(B: Base, acoes: list) -> str:
              f'<p class="sm">Toque no título de uma coluna para ordenar. Indicadores calculados com os balanços da CVM e as cotações da B3, '
              f'como explicado em <a href="/sobre/">Sobre</a>; podem diferir dos números divulgados pelas empresas. '
              f'Os atalhos são só exemplos de filtro, <strong>não são recomendação de investimento</strong>.</p>'
+             f'<p class="sm"><strong>Comparado com a história da própria ação:</strong> usa o valor de cada fim de mês dos últimos 10 anos (mínimo de 3 anos). '
+             f'Percentil 0 = o menor valor do período, 100 = o maior; "vs mediana" = quanto o valor de hoje está acima ou abaixo da mediana. '
+             f'Uma ação pode estar abaixo da própria história porque a empresa mudou (fusão, margens menores, mais dívida, juros mais altos): '
+             f'compare sempre com o que aconteceu com o negócio.</p>'
              f'<noscript><p>O filtro precisa de JavaScript. A lista completa está em <a href="/acoes/">Ações</a>.</p></noscript></section>'
              f'<script src="/filtro.js?v={CSS_V}" defer></script>')
     return pagina(B, "/filtro/", "Filtro de ações da B3 por P/L, P/VP, dividendos e ROE",
