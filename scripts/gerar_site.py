@@ -394,6 +394,9 @@ def _historico_pl(B: Base, cnpj: str, anos: int = 5):
     for l in s:
         fins[l[0][:7]] = l[0]
     lim = (dt.date.fromisoformat(B.ult_pregao) - dt.timedelta(days=365 * anos)).isoformat()
+    for a, b in zip(s, s[1:]):   # mais de 6 meses sem negócio: o que veio antes pode ser outra empresa com o mesmo código
+        if (dt.date.fromisoformat(b[0]) - dt.date.fromisoformat(a[0])).days > 180 and b[0] > lim:
+            lim = b[0]
     out = []
     for m, d in sorted(fins.items()):
         if d < lim:
@@ -418,7 +421,7 @@ CSS_V = "11"
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Início"), ("/acoes/", "Ações"), ("/filtro/", "Filtro"), ("/sobre/", "Sobre")))
+                  (("/", "Início"), ("/acoes/", "Ações"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/sobre/", "Sobre")))
     fam = " · ".join(f'<a href="{u}">{n}</a>' for n, u in FAMILIA)
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -808,8 +811,9 @@ def termometro(atual, hist, nome="P/L", fmt=mult, lo=0.0, hi=200.0, alto_bom=Fal
     pos = sum(1 for v in vals if v < atual) / len(vals) * 100
     anos = max(1, round((dt.date.fromisoformat(hist[-1][0]) - dt.date.fromisoformat(hist[0][0])).days / 365))
     med = vals[len(vals) // 2]
-    frase = (f"mais baixo que em {nf(acima, 0)}% dos meses dos últimos {anos} anos" if acima >= 50
-             else f"mais alto que em {nf(100 - acima, 0)}% dos meses dos últimos {anos} anos")
+    periodo = "do último ano" if anos == 1 else f"dos últimos {anos} anos"
+    frase = (f"mais baixo que em {nf(acima, 0)}% dos meses {periodo}" if acima >= 50
+             else f"mais alto que em {nf(100 - acima, 0)}% dos meses {periodo}")
     return (f'<div class="termo{" inv" if alto_bom else ""}"><p><strong>{nome}:</strong> {fmt(atual)} hoje, {frase}</p>'
             f'<div class="termo-barra"><span style="left:{min(max(pos, 1), 99):.0f}%"></span></div>'
             f'<div class="termo-leg"><span>mín.: {fmt(vals[0])}</span><span>mediana: {fmt(med)}</span><span>máx.: {fmt(vals[-1])}</span></div></div>')
@@ -947,10 +951,8 @@ def acoes_por_papel(B, tk, cnpj, preco):
     return None
 
 
-def calculadoras(B, tk, cnpj, ind, preco):
-    """Bazin e Graham, com os números da ação já preenchidos e editáveis."""
-    if not preco:
-        return ""
+def entradas_calc(B, tk, cnpj, ind, preco):
+    """Números públicos que alimentam Bazin e Graham: proventos médios de 5 anos, LPA e VPA (por ação ou por unit)."""
     ano = int(B.ult_pregao[:4])
     dps = dps_por_ano(B, tk)
     coms = [x["com"] for x in B.proventos(tk)]
@@ -968,6 +970,19 @@ def calculadoras(B, tk, cnpj, ind, preco):
         if qtd:
             lpa = ind["lucro"] / qtd * n if ind.get("lucro") is not None else None
             vpa = ind["pl"] / qtd * n if ind.get("pl") else None
+    return anos5, dps, media5, lpa, vpa, n
+
+
+def graham(lpa, vpa, fator=22.5):
+    lr, vr = (round(lpa, 2) if lpa is not None else None), (round(vpa, 2) if vpa is not None else None)
+    return math.sqrt(fator * lr * vr) if lr and vr and lr > 0 and vr > 0 else None
+
+
+def calculadoras(B, tk, cnpj, ind, preco):
+    """Bazin e Graham, com os números da ação já preenchidos e editáveis."""
+    if not preco:
+        return ""
+    anos5, dps, media5, lpa, vpa, n = entradas_calc(B, tk, cnpj, ind, preco)
     if media5 is None and (lpa is None or vpa is None):
         return ""
     v = lambda x, c=2: "" if x is None else nf(x, c).replace(".", "")
@@ -1454,6 +1469,133 @@ def pg_filtro(B: Base, acoes: list) -> str:
                   "Filtre as ações do Ibovespa e da B3 por P/L, P/VP, dividend yield, ROE, margem, dívida, valor de mercado e liquidez.", corpo, "/filtro/")
 
 
+def roe_anual(B, cnpj, anos=5):
+    """ROE de cada ano civil fechado (lucro dos 4 trimestres ÷ patrimônio de dezembro), dos últimos N anos."""
+    b = B.bal.get(cnpj) or {}
+    q, bal = b.get("q") or {}, b.get("bal") or {}
+    ult = int(B.ult_pregao[:4])
+    out = []
+    for a in range(ult - anos, ult):
+        qs = [v for f, v in q.items() if f[:4] == str(a)]
+        if len(qs) != 4:
+            return None
+        luc = sum(v.get("lucro_ctrl", v.get("lucro", 0)) for v in qs)
+        _, sb = ultimo_ate(bal, f"{a}-12-31")
+        pl = (sb or {}).get("pl_ctrl", (sb or {}).get("pl"))
+        if not pl or pl <= 0:
+            return None
+        out.append(luc / pl * 100)
+    return out
+
+
+LIQ_RANKING = 5e6   # R$ por dia
+
+
+def dados_rankings(B: Base, acoes: list):
+    """Uma ação por empresa (a mais negociada), com liquidez mínima, e as medidas de cada ranking."""
+    por_emp = {}
+    for tk in acoes:
+        s = B.serie(tk)
+        liq = sum(l[5] for l in s[-21:]) / min(len(s), 21) if s else 0
+        c = B.tk_emp[tk]
+        sit = (B.emp[c].get("situacao") or "").upper()
+        if sit and sit != "FASE OPERACIONAL" or "RECUPERA" in B.emp[c]["nome"].upper():
+            continue
+        if liq >= LIQ_RANKING and (c not in por_emp or liq > por_emp[c][1]):
+            por_emp[c] = (tk, liq)
+    linhas = []
+    for c, (tk, liq) in por_emp.items():
+        ind = indicadores_cache(B, c)
+        if not ind:
+            continue
+        preco = B.ultimo(tk)[4]
+        hist = historico_pl(B, c, 10)
+        pl_p, pl_m = posicao_historica(ind.get("pl_x"), [h[1] for h in hist], 0, 200)
+        pvp_p, pvp_m = posicao_historica(ind.get("pvp"), [h[2] for h in hist], 0, 200)
+        _, _, _, lpa, vpa, _ = entradas_calc(B, tk, c, ind, preco)
+        g = graham(lpa, vpa)
+        roes = roe_anual(B, c)
+        linhas.append({"tk": tk, "nome": B.emp[c]["nome"], "setor": B.emp[c].get("setor") or "", "preco": preco,
+                       "pl": ind.get("pl_x"), "pvp": ind.get("pvp"), "roe": ind.get("roe"), "pl_p": pl_p, "pl_m": pl_m,
+                       "pvp_m": pvp_m, "pvp_p": pvp_p, "graham": g, "graham_m": (g / preco - 1) * 100 if g else None,
+                       "roe5": sum(roes) / len(roes) if roes else None, "roe_min": min(roes) if roes else None})
+    return linhas
+
+
+RANKINGS = [
+    {"slug": "pl-abaixo-da-historia", "titulo": "Menor P/L em relação à própria história",
+     "curto": "P/L perto da mínima histórica",
+     "desc": "Ações com o P/L de hoje mais perto do menor valor dos últimos 10 anos da própria empresa (percentil histórico).",
+     "chave": "pl_p", "ordem": 1, "col": ("Percentil do P/L", lambda r: nf(r["pl_p"], 0)), "extra": ("P/L hoje", lambda r: mult(r["pl"])),
+     "filtro": "pl_p=~100&o=pl_p+",
+     "metodo": "Percentil 0 = o menor P/L de fim de mês dos últimos 10 anos da empresa; 100 = o maior. Exige 3 anos de histórico e lucro positivo hoje."},
+    {"slug": "pvp-abaixo-da-mediana", "titulo": "P/VP mais abaixo da mediana histórica",
+     "curto": "P/VP abaixo da própria mediana",
+     "desc": "Ações com o P/VP de hoje mais abaixo da mediana dos últimos 10 anos da própria empresa.",
+     "chave": "pvp_m", "ordem": 1, "col": ("P/VP vs mediana", lambda r: pct(r["pvp_m"], 0, True)), "extra": ("P/VP hoje", lambda r: mult(r["pvp"], 2)),
+     "filtro": "pvp_m=~0&o=pvp_m+",
+     "metodo": "Diferença entre o P/VP de hoje e a mediana do P/VP de fim de mês dos últimos 10 anos. Exige 3 anos de histórico."},
+    {"slug": "maior-roe-5-anos", "titulo": "Maior ROE médio nos últimos 5 anos",
+     "curto": "ROE médio de 5 anos",
+     "desc": "Empresas com o maior retorno sobre o patrimônio (ROE) médio nos últimos 5 anos fechados, sem nenhum ano negativo.",
+     "chave": "roe5", "ordem": -1, "col": ("ROE médio 5 anos", lambda r: pct(r["roe5"], 1)), "extra": ("Menor ROE do período", lambda r: pct(r["roe_min"], 1)),
+     "filtro": "roe=0~&o=roe-", "filtrar": lambda r: r["roe_min"] is not None and r["roe_min"] > 0,
+     "metodo": "Média do ROE de cada ano civil (lucro dos controladores dos 4 trimestres ÷ patrimônio de dezembro). Só entram empresas com os 5 anos de balanço e ROE positivo em todos."},
+    {"slug": "maior-diferenca-graham", "titulo": "Maior diferença para a fórmula de Graham",
+     "curto": "Preço abaixo da fórmula de Graham",
+     "desc": "Ações com o preço mais abaixo do resultado da fórmula de Graham, √(22,5 × LPA × VPA), calculada com os números públicos de hoje.",
+     "chave": "graham_m", "ordem": -1, "col": ("Diferença para o preço", lambda r: pct(r["graham_m"], 0, True)), "extra": ("Resultado da fórmula", lambda r: brl(r["graham"])),
+     "filtro": None,
+     "metodo": "Fórmula de Graham com o lucro de 12 meses e o patrimônio do último balanço por ação. Favorece empresas com P/L e P/VP baixos, como bancos; não considera dívida, crescimento nem qualidade do lucro. É uma conta, não um preço-alvo."},
+]
+
+
+def top_ranking(linhas, R, n=6):
+    ok = [r for r in linhas if r.get(R["chave"]) is not None and R.get("filtrar", lambda r: True)(r)]
+    return sorted(ok, key=lambda r: R["ordem"] * r[R["chave"]])[:n], len(ok)
+
+
+def tabela_ranking(R, top):
+    cab = f'<tr><th>#</th><th class="nm">Ação</th><th>{R["col"][0]}</th><th>{R["extra"][0]}</th></tr>'
+    corpo = "".join(f'<tr><td>{i}</td><td class="nm"><a href="/acoes/{r["tk"].lower()}/"><strong>{r["tk"]}</strong></a><br><span class="sm">{esc(r["nome"][:32])}</span></td>'
+                    f'<td><strong>{R["col"][1](r)}</strong></td><td>{R["extra"][1](r)}</td></tr>' for i, r in enumerate(top, 1))
+    return f'<div class="tw"><table class="tb"><thead>{cab}</thead><tbody>{corpo}</tbody></table></div>'
+
+
+AVISO_RANKING = ("Listas automáticas, ordenadas por um número calculado com dados públicos da B3 e da CVM. "
+                 "<strong>Não são recomendação de investimento</strong>: um número baixo pode ter motivo (lucro caindo, dívida, mudança no negócio).")
+
+
+def pg_rankings(B: Base, linhas):
+    cards = ""
+    for R in RANKINGS:
+        top, tot = top_ranking(linhas, R)
+        cards += (f'<section class="cd"><h2><a href="/rankings/{R["slug"]}/">{R["titulo"]}</a></h2><p class="sm">{R["desc"]}</p>'
+                  f'{tabela_ranking(R, top)}<p class="sm"><a href="/rankings/{R["slug"]}/">Como é calculado</a>'
+                  + (f' · <a href="/filtro/#u=todas&liq=5~&{R["filtro"]}">Ver mais no filtro</a>' if R["filtro"] else "") + '</p></section>')
+    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Rankings</p><h1>Rankings de ações da B3</h1>'
+             f'<p class="lede">As 6 primeiras de cada lista, atualizadas a cada pregão. Fechamento de {data_br(B.ult_pregao)}. '
+             f'Só ações com pelo menos R$ 5 milhões negociados por dia, uma por empresa; empresas em recuperação judicial ou extrajudicial ficam de fora.</p><p class="sm">{AVISO_RANKING}</p></div></section>'
+             f'<div class="g2 anual">{cards}</div>')
+    return pagina(B, "/rankings/", "Rankings de ações: P/L e P/VP abaixo da história, ROE e fórmula de Graham",
+                  "Rankings automáticos de ações da B3: P/L perto da mínima histórica, P/VP abaixo da mediana, maior ROE médio de 5 anos e fórmula de Graham.",
+                  corpo, "/rankings/")
+
+
+def pg_ranking(B: Base, linhas, R):
+    top, tot = top_ranking(linhas, R)
+    outros = " · ".join(f'<a href="/rankings/{x["slug"]}/">{x["curto"]}</a>' for x in RANKINGS if x is not R)
+    corpo = (f'<p class="sm migalha"><a href="/rankings/">Rankings</a> › {esc(R["curto"])}</p>'
+             f'<section class="cd hero"><div><p class="eyebrow">Ranking</p><h1>{R["titulo"]}</h1><p class="lede">{R["desc"]}</p>'
+             f'<p class="sm">Fechamento de {data_br(B.ult_pregao)}. {tot} ações com dados e liquidez de pelo menos R$ 5 milhões por dia; aqui estão as 6 primeiras.</p></div></section>'
+             f'<section class="cd">{tabela_ranking(R, top)}'
+             + (f'<p><a class="btn on" href="/filtro/#u=todas&liq=5~&{R["filtro"]}">Ver a lista completa no filtro</a></p>' if R["filtro"] else "") + '</section>'
+             f'<section class="cd"><h2>Como é calculado</h2><p>{R["metodo"]}</p><p class="sm">{AVISO_RANKING}</p>'
+             f'<p class="sm">Outros rankings: {outros}</p></section>')
+    return pagina(B, f"/rankings/{R['slug']}/", f"{R['titulo']}: ranking de ações da B3",
+                  R["desc"] + f" Atualizado em {data_br(B.ult_pregao)}.", corpo, "/rankings/")
+
+
 def pg_proventos(B: Base, acoes: list) -> str:
     hoje = B.ult_pregao
     prox, rec = [], []
@@ -1516,6 +1658,12 @@ def gerar(saida: Path) -> int:
     escrever(saida, "/filtro/", pg_filtro(B, acoes))
     escrever(saida, "/dados/filtro.json", dados_filtro(B, acoes))
     paginas.append("/filtro/")
+    lr = dados_rankings(B, acoes)
+    escrever(saida, "/rankings/", pg_rankings(B, lr))
+    paginas.append("/rankings/")
+    for R in RANKINGS:
+        escrever(saida, f"/rankings/{R['slug']}/", pg_ranking(B, lr, R))
+        paginas.append(f"/rankings/{R['slug']}/")
     escrever(saida, "/acionistas/", pg_acionistas(B, grupos))
     escrever(saida, "/proventos/", pg_proventos(B, acoes))
     escrever(saida, "/sobre/", pg_sobre(B))
