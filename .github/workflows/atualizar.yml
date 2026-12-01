@@ -97,8 +97,21 @@ jobs:
         with:
           path: docs
 
+      # A API do GitHub às vezes demora a listar o pacote recém-enviado ("Found 0 artifact(s)").
+      - name: Aguardar o pacote ficar disponível
+        run: sleep 20
+
       - name: Publicar no GitHub Pages
         id: publicar
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Publicar no GitHub Pages (2ª tentativa)
+        if: steps.publicar.outcome == 'failure'
+        run: sleep 60
+
+      - name: Publicar (2ª tentativa)
+        if: steps.publicar.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
       - name: Falhar se algum robô falhou
