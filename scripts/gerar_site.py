@@ -567,7 +567,7 @@ def pg_acao(B: Base, tk: str) -> str:
         cab = "<th>R$</th>" + "".join(f"<th>{trimestre_rot(f)}</th>" for f, _ in qs)
         corpo_t = "".join(f'<tr{" class=sep" if r in sep else ""}><td>{r}</td>' + "".join(f"<td>{c[r]}</td>" for c in col) + "</tr>" for r in linhas_ok)
         res = (f'<section class="cd"><h2>Resultados trimestrais</h2><p class="sm">Consolidado, CVM (ITR e DFP). Lucro atribuído aos controladores; '
-               f'saldos no fim de cada trimestre; "12m" = últimos 12 meses.{" Empresa financeira: EBITDA e dívida não se aplicam." if fin else ""} Arraste para o lado para ver os trimestres anteriores.</p>'
+               f'saldos no fim de cada trimestre; "12m" = últimos 12 meses.{" Empresa financeira: EBITDA e dívida não se aplicam. O lucro é o contábil, atribuído aos acionistas do banco. O lucro recorrente (ou ajustado) que o banco destaca no release exclui efeitos não recorrentes e pode ser diferente." if fin else ""} Arraste para o lado para ver os trimestres anteriores.</p>'
                f'<div class="tw"><table class="tb tb-t"><thead><tr>{cab}</tr></thead><tbody>{corpo_t}</tbody></table></div></section>')
 
     # proventos e calendário

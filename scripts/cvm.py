@@ -101,11 +101,42 @@ def extrai(doc: str, ano: int, anual: bool, alvo: set) -> dict | None:
             cons[k].append(r)
         return cons
 
+    # Bancos que entregam o consolidado à CVM no modelo geral (IFRS, lucro na conta 3.11 "...Consolidado...")
+    # divulgam ao mercado o lucro contábil em BR GAAP, que bate com a demonstração individual.
+    # Por isso, para financeiras, guardamos também o lucro e o PL do individual (lucro_ind, pl_ind).
+    ind_pref = set()
+    for dem in ("DRE", "BPP"):
+        for (cnpj, dref), rows in ultimas_versoes(f"{pre}{dem}_ind_{ano}.csv").items():
+            mult = 1000.0 if rows[0]["ESCALA_MOEDA"].upper() == "MIL" else 1.0
+            if dem == "DRE":
+                d301 = next((r["DS_CONTA"] for r in rows if r["CD_CONTA"] == "3.01"), "")
+                if d301.lower().startswith("receita de venda"):
+                    continue
+                grupos = defaultdict(list)
+                for r in rows:
+                    grupos[(r["DT_INI_EXERC"], r["DT_FIM_EXERC"])].append(r)
+                for (ini, fim), rr in grupos.items():
+                    lucro, _ = _conta_lucro([(r["CD_CONTA"], r["DS_CONTA"]) for r in rr])
+                    if lucro:
+                        val = {r["CD_CONTA"]: num(r["VL_CONTA"]) for r in rr}
+                        acum[f"{cnpj}|{ini}|{fim}"]["lucro_ind"] = (val.get(lucro) or 0) * mult
+            else:
+                val = {r["CD_CONTA"]: (num(r["VL_CONTA"]) or 0) * mult for r in rows}
+                ds = {r["CD_CONTA"]: r["DS_CONTA"].lower() for r in rows}
+                pl = next((c for c in val if c.count(".") == 1 and ds[c].startswith("patrimônio líquido")), None)
+                if pl:
+                    saldos[f"{cnpj}|{dref}"]["pl_ind"] = val[pl]
+
     for dem in ("DRE", "BPA", "BPP", "DFC_MI"):
         por = {}
         for esc in ("con", "ind"):
             for k, rows in ultimas_versoes(f"{pre}{dem}_{esc}_{ano}.csv").items():
                 por.setdefault(k, rows)   # consolidado primeiro; individual só se não houver consolidado
+                if dem == "DRE" and esc == "con" and any(
+                        r["CD_CONTA"] == "3.11" and "consolidado" in r["DS_CONTA"].lower() for r in rows):
+                    d301 = next((r["DS_CONTA"] for r in rows if r["CD_CONTA"] == "3.01"), "")
+                    if not d301.lower().startswith("receita de venda"):
+                        ind_pref.add(k[0])
         for (cnpj, dref), rows in por.items():
             mult = 1000.0 if rows[0]["ESCALA_MOEDA"].upper() == "MIL" else 1.0
             if dem in ("DRE", "DFC_MI"):
@@ -152,14 +183,14 @@ def extrai(doc: str, ano: int, anual: bool, alvo: set) -> dict | None:
                 acoes[f"{r['CNPJ_CIA']}|{r['DT_REFER']}"] = {
                     "on": num(r["QT_ACAO_ORDIN_CAP_INTEGR"]) or 0, "pn": num(r["QT_ACAO_PREF_CAP_INTEGR"]) or 0,
                     "on_tes": num(r["QT_ACAO_ORDIN_TESOURO"]) or 0, "pn_tes": num(r["QT_ACAO_PREF_TESOURO"]) or 0}
-    return {"acum": dict(acum), "saldos": dict(saldos), "acoes": acoes, "fin": fin}
+    return {"acum": dict(acum), "saldos": dict(saldos), "acoes": acoes, "fin": fin, "ind": sorted(ind_pref)}
 
 
 def balancos(emp: dict) -> dict:
     """Valores trimestrais (DRE e D&A, por diferença do acumulado no exercício) e saldos de balanço, de ITR e DFP.
     Anos fechados há mais de um ano ficam guardados em data/cache/ e não são baixados de novo."""
     alvo = set(emp)
-    acum, saldos, acoes, fin = {}, {}, {}, {}
+    acum, saldos, acoes, fin, ultimo_itr = {}, {}, {}, {}, {}
     for ano in range(ANO_INI_BALANCO, HOJE.year + 1):
         for doc, anual in (("DFP", True), ("ITR", False)):
             cache = DADOS / "cache" / f"{doc.lower()}_{ano}.json.gz"
@@ -178,6 +209,25 @@ def balancos(emp: dict) -> dict:
                 saldos.setdefault(k, {}).update(v)
             acoes.update(parte["acoes"])
             fin.update(parte["fin"])
+            if doc == "ITR":   # vale o modelo do ITR mais recente de cada financeira
+                marcadas = set(parte.get("ind", []))
+                for c, eh_fin in parte["fin"].items():
+                    if eh_fin:
+                        ultimo_itr[c] = c in marcadas
+
+    # financeiras com consolidado no modelo geral: lucro e PL do individual (o "lucro contábil" que o banco divulga)
+    usa_ind = {c for c, m in ultimo_itr.items() if m and fin.get(c)}
+    for chave, reg in acum.items():
+        c = chave.split("|")[0]
+        li = reg.pop("lucro_ind", None)
+        if c in usa_ind and li is not None:
+            reg["lucro"] = reg["lucro_ctrl"] = li
+    for chave, reg in saldos.items():
+        c = chave.split("|")[0]
+        pi = reg.pop("pl_ind", None)
+        if c in usa_ind and pi is not None:
+            reg["pl"] = reg["pl_ctrl"] = pi
+    log(f"financeiras com lucro/PL do individual: {len(usa_ind)} ({', '.join(sorted(emp[c]['nome'][:20] for c in usa_ind if c in emp))})")
 
     # trimestres: valor do trimestre = acumulado até o fim menos acumulado até 3 meses antes (mesmo início de exercício)
     out = {c: {"fin": fin.get(c, False), "q": {}, "bal": {}, "acoes": {}} for c in alvo}
