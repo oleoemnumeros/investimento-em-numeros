@@ -263,7 +263,8 @@ class Base:
     def dy12(self, tk, d=None):
         d = d or self.ult_pregao
         ini = (dt.date.fromisoformat(d) - dt.timedelta(days=365)).isoformat()
-        tot = sum(x["valor"] for x in self.proventos(tk) if ini < x["com"] <= d)
+        # restituição de capital devolve parte do capital: não entra no dividend yield
+        tot = sum(x["valor"] for x in self.proventos(tk) if ini < x["com"] <= d and not str(x.get("tipo", "")).startswith("REST"))
         p = self.preco_em(tk, d)
         return (tot, tot / p * 100) if p else (tot, None)
 
@@ -402,12 +403,12 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "5"
+CSS_V = "6"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Início"), ("/acoes/", "Ações"), ("/acionistas/", "Acionistas"), ("/proventos/", "Proventos"), ("/sobre/", "Sobre")))
+                  (("/", "Início"), ("/acoes/", "Ações"), ("/filtro/", "Filtro"), ("/acionistas/", "Acionistas"), ("/proventos/", "Proventos"), ("/sobre/", "Sobre")))
     fam = " · ".join(f'<a href="{u}">{n}</a>' for n, u in FAMILIA)
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -561,7 +562,7 @@ def barras_proventos(B, tk, pv, hoje, anos=10):
     fat = B.ajustes.get(tk) or []
     por_mes = {}
     for x in pv:
-        if int(x["com"][:4]) < ini:
+        if int(x["com"][:4]) < ini or str(x.get("tipo", "")).startswith("REST"):
             continue
         m = 1.0
         for d, f in fat:
@@ -1043,6 +1044,67 @@ def pg_todas(B: Base, acoes: list) -> str:
     return pagina(B, "/acoes/", "Todas as ações da B3: cotação, P/L, P/VP e dividendos", "Lista de todas as ações da B3 com preço, variação do dia, P/L, P/VP, dividend yield e valor de mercado.", corpo, "/acoes/")
 
 
+# Colunas do filtro: chave, rótulo, unidade digitada pelo usuário, casas, ajuda
+FILTRO_COLS = [
+    ("pl", "P/L", "x", 1, "Preço ÷ lucro por ação dos últimos 12 meses. Empresas com prejuízo ficam sem P/L."),
+    ("pvp", "P/VP", "x", 2, "Preço ÷ patrimônio por ação."),
+    ("dy", "DY 12m", "%", 1, "Dividendos + JCP dos últimos 12 meses ÷ preço."),
+    ("roe", "ROE", "%", 1, "Lucro dos últimos 12 meses ÷ patrimônio."),
+    ("ml", "Margem líquida", "%", 1, "Lucro ÷ receita, últimos 12 meses."),
+    ("ev", "EV/EBITDA", "x", 1, "Valor da firma ÷ EBITDA. Não se aplica a bancos e seguradoras."),
+    ("dle", "Dív. líq./EBITDA", "x", 1, "Dívida líquida ÷ EBITDA. Negativo = caixa maior que a dívida."),
+    ("v12", "Variação 12m", "%", 1, "Variação do preço em 12 meses, ajustada por desdobramentos."),
+    ("vm", "Valor de mercado", "R$ bi", 1, "Em bilhões de reais."),
+    ("liq", "Liquidez diária", "R$ mi", 1, "Volume médio negociado por dia no último mês, em milhões de reais."),
+]
+
+
+def dados_filtro(B: Base, acoes: list) -> str:
+    linhas = []
+    for tk in acoes:
+        cnpj = B.tk_emp[tk]
+        e, i, s = B.emp[cnpj], indicadores_cache(B, cnpj) or {}, B.serie(tk)
+        sa = B.serie_ajustada(tk)
+        r = lambda v, c=4: None if v is None else round(v, c)
+        liq = sum(l[5] for l in s[-21:]) / min(len(s), 21) if s else None
+        linhas.append([tk, e["nome"][:40], e.get("setor") or "Outros", 1 if tk in B.ibov else 0, r(s[-1][4], 2),
+                       r(i.get("pl_x")), r(i.get("pvp")), r(B.dy12(tk)[1]), r(i.get("roe")), r(i.get("ml")),
+                       r(i.get("ev_ebitda")), r(i.get("dl_ebitda")), r(var_pct(sa, 365)),
+                       r(i["vm"] / 1e9 if i.get("vm") else None), r(liq / 1e6 if liq else None),
+                       1 if i.get("lucro") is not None and i["lucro"] <= 0 else 0])
+    cols = ["tk", "nome", "setor", "ibov", "preco"] + [c[0] for c in FILTRO_COLS] + ["prej"]
+    return json.dumps({"data": B.ult_pregao, "cols": cols, "linhas": linhas}, ensure_ascii=False, separators=(",", ":"))
+
+
+def pg_filtro(B: Base, acoes: list) -> str:
+    setores = sorted({B.emp[B.tk_emp[tk]].get("setor") or "Outros" for tk in acoes})
+    opcoes = "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in FILTRO_COLS)
+    meta = json.dumps([{"k": k, "r": r, "u": u, "c": c, "a": a} for k, r, u, c, a in FILTRO_COLS], ensure_ascii=False)
+    atalhos = [("P/L até 10", "pl=0~10"), ("P/VP até 1", "pvp=0~1"), ("DY acima de 6%", "dy=6~"),
+               ("ROE acima de 15%", "roe=15~"), ("Dív. líq./EBITDA até 2", "dle=~2"), ("Caixa maior que a dívida", "dle=~0"), ("Liquidez acima de R$ 1 mi/dia", "liq=1~")]
+    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Filtro de ações</p><h1>Filtre as ações por indicador</h1>'
+             f'<p class="lede">Escolha os indicadores, coloque o mínimo e/ou o máximo e veja na hora as ações que passam. '
+             f'Dados do fechamento de {data_br(B.ult_pregao)}.</p></div></section>'
+             f'<section class="cd filtro" id="filtro" data-meta=\'{esc(meta)}\'>'
+             f'<div class="f-lin"><label>Ações<select id="f-univ"><option value="ibov">Só do Ibovespa</option><option value="todas">Todas da B3</option></select></label>'
+             f'<label>Setor<select id="f-setor"><option value="">Todos</option>{"".join(f"<option>{esc(x)}</option>" for x in setores)}</select></label></div>'
+             f'<div id="f-regras"></div>'
+             f'<div class="f-lin"><label>Adicionar filtro<select id="f-add"><option value="">Escolha um indicador…</option>{opcoes}</select></label></div>'
+             f'<p class="sm">Atalhos: ' + " ".join(f'<button type="button" class="chip f-at" data-q="{q}">{esc(r)}</button>' for r, q in atalhos) +
+             ' <button type="button" class="chip f-at" data-q="">Limpar</button></p>'
+             f'<p class="f-tot" id="f-tot" aria-live="polite"></p>'
+             f'<div class="tw"><table class="tb tb-t" id="f-tab"><thead></thead><tbody></tbody></table></div>'
+             f'<p class="sm"><button type="button" class="btn" id="f-csv">Baixar resultado (CSV)</button> '
+             f'<button type="button" class="btn" id="f-link">Copiar link deste filtro</button> <span id="f-msg" class="sm"></span></p>'
+             f'<p class="sm">Toque no título de uma coluna para ordenar. Indicadores calculados com os balanços da CVM e as cotações da B3, '
+             f'como explicado em <a href="/sobre/">Sobre</a>; podem diferir dos números divulgados pelas empresas. '
+             f'Os atalhos são só exemplos de filtro, <strong>não são recomendação de investimento</strong>.</p>'
+             f'<noscript><p>O filtro precisa de JavaScript. A lista completa está em <a href="/acoes/">Ações</a>.</p></noscript></section>'
+             f'<script src="/filtro.js?v={CSS_V}" defer></script>')
+    return pagina(B, "/filtro/", "Filtro de ações da B3 por P/L, P/VP, dividendos e ROE",
+                  "Filtre as ações do Ibovespa e da B3 por P/L, P/VP, dividend yield, ROE, margem, dívida, valor de mercado e liquidez.", corpo, "/filtro/")
+
+
 def pg_proventos(B: Base, acoes: list) -> str:
     hoje = B.ult_pregao
     prox, rec = [], []
@@ -1067,7 +1129,7 @@ def pg_sobre(B: Base) -> str:
              '<li><strong>Balanços:</strong> ITR e DFP da CVM (dados abertos), consolidado quando existe. Trimestres calculados pela diferença dos valores acumulados no ano.</li>'
              '<li><strong>Indicadores:</strong> preço do último pregão com o lucro dos últimos 12 meses e o patrimônio do último balanço. EBITDA = lucro operacional (antes do resultado financeiro) + depreciação e amortização do fluxo de caixa. Dívida líquida = empréstimos e financiamentos − caixa e aplicações. Pode diferir do número divulgado pela empresa.</li>'
              '<li><strong>Histórico de P/L e P/VP:</strong> usa, em cada data, só os balanços conhecidos até ela (fim do trimestre + 45 dias).</li>'
-             '<li><strong>Proventos:</strong> B3 (página de cada empresa listada).</li>'
+             '<li><strong>Proventos:</strong> B3 (página de cada empresa listada). O dividend yield (DY) soma dividendos e JCP com data-com nos últimos 12 meses e não inclui restituição de capital.</li>'
              '<li><strong>Fatos relevantes e comunicados:</strong> documentos entregues à CVM (IPE). A base aberta da CVM é atualizada semanalmente.</li>'
              '<li><strong>Dados operacionais:</strong> séries mensais dos sites irmãos: produção operada da ANP (Óleo em Números), passageiros e ocupação da ANAC (Voo em Números) e exportação brasileira por produto da Secex (Comex em Números). A exportação é do país inteiro, não da empresa.</li>'
              '<li><strong>Acionistas:</strong> Formulário de Referência (CVM), posição acionária. Pessoas físicas não ganham página própria.</li>'
@@ -1102,6 +1164,9 @@ def gerar(saida: Path) -> int:
     escrever(saida, "/", pg_inicio(B, acoes))
     escrever(saida, "/acoes/", pg_todas(B, acoes))
     paginas.append("/acoes/")
+    escrever(saida, "/filtro/", pg_filtro(B, acoes))
+    escrever(saida, "/dados/filtro.json", dados_filtro(B, acoes))
+    paginas.append("/filtro/")
     escrever(saida, "/acionistas/", pg_acionistas(B, grupos))
     escrever(saida, "/proventos/", pg_proventos(B, acoes))
     escrever(saida, "/sobre/", pg_sobre(B))
