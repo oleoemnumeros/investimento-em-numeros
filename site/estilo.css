@@ -40,7 +40,7 @@ main{display:flex;flex-direction:column;gap:16px;padding-top:14px;padding-bottom
 .seg{display:flex;flex-wrap:wrap;gap:4px}
 .seg button{min-height:36px;padding:0 12px;border:1px solid var(--linha);background:#fff;border-radius:999px;font:inherit;font-size:13px;cursor:pointer}
 .seg button.on{background:var(--verde);border-color:var(--verde);color:#fff}
-.graf{width:100%;height:auto;margin-top:8px;font-size:11px;fill:var(--muted)}
+.graf{width:100%;height:auto;margin-top:8px;font-size:17px;fill:var(--muted)}
 .inds{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:12px}
 .ind{background:#f5f8fa;border-radius:10px;padding:10px}.ind p{margin:0;font-size:13px;color:var(--muted)}.ind strong{font-size:21px}
 .termo{margin-top:16px}.termo p{margin:0 0 8px;font-size:14px}
@@ -53,10 +53,12 @@ main{display:flex;flex-direction:column;gap:16px;padding-top:14px;padding-bottom
 .tb td{padding:8px 6px;border-bottom:1px solid var(--fundo);text-align:right;white-space:nowrap}
 .tb th:first-child,.tb td:first-child{text-align:left}
 .tb tr.hl{background:#f2f9f5}
+.tb td.nm{white-space:normal;min-width:150px}
 .docs{list-style:none;margin:10px 0 0;padding:0}
 .docs li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--fundo)}
-.docs .dt{font-size:13px;color:var(--muted);width:84px}.docs .tit{flex:1 1 260px}
-.docs a{font-size:14px;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+.docs .dt{font-size:13px;color:var(--muted);width:84px}.docs .tit{flex:1 1 100%;font-size:15px;color:var(--navy);text-decoration:underline;text-decoration-color:var(--linha);text-underline-offset:3px}
+.docs li:nth-child(n+16){display:none}.docs.tudo li:nth-child(n+16){display:flex}.docs li[hidden]{display:none!important}
+.mais{margin-top:10px}
 .tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px}
 .tag.fr{background:#fde8e6;color:#8f1d14}.tag.cm{background:#e8eef7;color:#1d4e89}.tag.av{background:#fff4d6;color:#6b4a00}
 .acs{display:flex;flex-direction:column;gap:10px;margin-top:12px}

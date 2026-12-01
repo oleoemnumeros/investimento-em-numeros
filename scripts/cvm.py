@@ -161,8 +161,6 @@ def balancos(emp: dict) -> dict:
     acum, saldos, acoes, fin = {}, {}, {}, {}
     for ano in range(ANO_INI_BALANCO, HOJE.year + 1):
         for doc, anual in (("DFP", True), ("ITR", False)):
-            if anual and ano == HOJE.year:
-                continue
             cache = DADOS / "cache" / f"{doc.lower()}_{ano}.json.gz"
             parte = le_json(cache) if ano < HOJE.year - 1 else None
             if parte is None:

@@ -8,7 +8,10 @@
   document.querySelectorAll('[data-filtro]').forEach(function(b){b.addEventListener('click',function(){
     var cd=b.closest('.cd'),f=b.getAttribute('data-filtro');cd.querySelectorAll('[data-filtro]').forEach(function(x){x.classList.toggle('on',x===b)});
     cd.querySelectorAll('.docs li').forEach(function(li){li.hidden=!!f&&li.getAttribute('data-cat')!==f});
+    if(f){cd.querySelector('.docs').classList.add('tudo');var m=cd.querySelector('[data-mais]');if(m)m.hidden=true}
   })});
+  // ver mais documentos
+  document.querySelectorAll('[data-mais]').forEach(function(b){b.addEventListener('click',function(){var u=b.closest('.cd').querySelector('.docs');u.classList.add('tudo');b.hidden=true})});
   // minha carteira (salva no navegador)
   function cart(){try{return JSON.parse(localStorage.getItem('carteira')||'[]')}catch(e){return []}}
   function salva(c){try{localStorage.setItem('carteira',JSON.stringify(c))}catch(e){}}

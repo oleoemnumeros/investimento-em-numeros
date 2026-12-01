@@ -56,6 +56,13 @@ def brl_abrev(v: float) -> str:
     return f"{s}R$ {nf(a, 0)}"
 
 
+TIPO_PROV = {"JRS CAP PROPRIO": "JCP", "JRS CAP PRÓPRIO": "JCP", "DIVIDENDO": "Dividendo", "RENDIMENTO": "Rendimento", "RESTITUICAO CAPITAL": "Restituição de capital"}
+
+
+def tipo_prov(t: str) -> str:
+    return TIPO_PROV.get((t or "").upper(), (t or "").title())
+
+
 def pct(v: float | None, casas: int = 1, sinal: bool = False) -> str:
     if v is None:
         return "–"
@@ -146,7 +153,9 @@ class Base:
             if not f or f <= 0:
                 continue
             tipo = (e.get("tipo") or "").upper()
-            if "GRUP" in tipo:
+            if tipo not in ("DESDOBRAMENTO", "BONIFICACAO", "GRUPAMENTO"):
+                continue
+            if tipo == "GRUPAMENTO":
                 mult_preco = 1 / f          # ex.: fator 0,1 (10 viram 1) → preços antigos × 10
             else:
                 mult_preco = 1 / (1 + f / 100)
@@ -218,13 +227,31 @@ def ultimo_ate(d: dict, ate: str):
     return (max(ks), d[max(ks)]) if ks else (None, None)
 
 
+def escala_acoes(B: Base, cnpj: str, ac: dict | None):
+    """Algumas empresas informam a quantidade de ações em milhares no ITR; a B3 dá o total em unidades e serve de régua."""
+    if not ac:
+        return ac
+    tot = ac.get("on", 0) + ac.get("pn", 0)
+    b3 = None
+    for t in B.emp[cnpj]["tickers"]:
+        b3 = num_br((B.prov.get(t["ticker"][:4]) or {}).get("acoes_totais"))
+        if b3:
+            break
+    if tot and b3 and 300 < b3 / tot < 3000:
+        return {k: v * 1000 for k, v in ac.items()}
+    return ac
+
+
 def valor_mercado(B: Base, cnpj: str, data: str, acoes: dict):
     """Soma por classe: preço da classe × ações em circulação da classe."""
     e = B.emp[cnpj]
     por_classe = {}
-    for t in e["tickers"]:
-        if t["classe"] == "UNIT":
-            continue
+    tks = [(t["ticker"], t["classe"]) for t in e["tickers"] if t["classe"] != "UNIT"]
+    if not tks:   # só a unit consta no cadastro: usa as ações ON e PN negociadas com o mesmo código (ex.: KLBN3 e KLBN4)
+        raiz = e["tickers"][0]["ticker"][:4]
+        tks = [(raiz + "3", "ON"), (raiz + "4", "PN")]
+    for tk, classe in tks:
+        t = {"ticker": tk, "classe": classe}
         s = B.serie(t["ticker"])
         if not s:
             continue
@@ -255,6 +282,7 @@ def indicadores(B: Base, cnpj: str, data: str, disponivel: bool = True):
     _, ac = ultimo_ate(b.get("acoes") or {}, data)
     if not ac:
         _, ac = ultimo_ate(b.get("acoes") or {}, "9999")
+    ac = escala_acoes(B, cnpj, ac)
     vm = valor_mercado(B, cnpj, data, ac)
     if not vm or not bal:
         return None
@@ -327,9 +355,9 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
 <p>Família em Números: {fam}</p></footer></body></html>"""
 
 
-def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=230, rot_y=lambda v: nf(v, 2)):
+def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=280, rot_y=lambda v: nf(v, 2), teto=None):
     """Gráfico de linha simples: pontos = [(data, valor)]."""
-    pts = [(d, v) for d, v in pontos if v is not None]
+    pts = [(d, v) for d, v in pontos if v is not None and (teto is None or v <= teto)]
     if len(pts) < 2:
         return ""
     vs = [v for _, v in pts]
@@ -338,7 +366,7 @@ def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=230, rot_y=lambd
         hi = lo + 1
     pad = (hi - lo) * 0.08
     lo, hi = lo - pad, hi + pad
-    PL, PR, PT, PB = 54, 10, 14, 28
+    PL, PR, PT, PB = 70, 12, 16, 34
     x = lambda i: PL + (w - PL - PR) * i / (len(pts) - 1)
     y = lambda v: PT + (h - PT - PB) * (1 - (v - lo) / (hi - lo))
     g = ""
@@ -349,7 +377,7 @@ def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=230, rot_y=lambd
     for k in range(4):
         i = round((n - 1) * k / 3)
         d = pts[i][0]
-        g += f'<text x="{x(i):.1f}" y="{h - 8}" text-anchor="{"start" if k == 0 else "end" if k == 3 else "middle"}">{MESES[int(d[5:7]) - 1]}/{d[2:4]}</text>'
+        g += f'<text x="{x(i):.1f}" y="{h - 6}" text-anchor="{"start" if k == 0 else "end" if k == 3 else "middle"}">{MESES[int(d[5:7]) - 1]}/{d[2:4]}</text>'
     tr = "".join(("L" if i else "M") + f"{x(i):.1f} {y(v):.1f}" for i, (_, v) in enumerate(pts))
     g += f'<path d="{tr}L{x(n - 1):.1f} {h - PB}L{PL} {h - PB}Z" fill="{cor}" opacity=".09"/><path d="{tr}" fill="none" stroke="{cor}" stroke-width="2.2" stroke-linejoin="round"/>'
     g += f'<circle cx="{x(n - 1):.1f}" cy="{y(pts[-1][1]):.1f}" r="4" fill="{cor}"/>'
@@ -430,9 +458,11 @@ def pg_acao(B: Base, tk: str) -> str:
     # histórico dos múltiplos
     hgraf = ""
     if len(hist) >= 12:
-        gpl = svg_linha([(d, v) for d, v, _ in hist if v and v < 200], f"P/L mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 1))
+        vals = sorted(v for _, v, _ in hist if v and v > 0)
+        teto = vals[len(vals) // 2] * 4 if vals else None
+        gpl = svg_linha([(d, v) for d, v, _ in hist if v and v > 0], f"P/L mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 1), teto=teto)
         gpv = svg_linha([(d, v) for d, _, v in hist if v], f"P/VP mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 2))
-        hgraf = (f'<div class="g2"><section class="cd"><h2>P/L ao longo do tempo</h2><p class="sm">Último pregão de cada mês, com o balanço conhecido na data</p>{gpl}</section>'
+        hgraf = (f'<div class="g2"><section class="cd"><h2>P/L ao longo do tempo</h2><p class="sm">Último pregão de cada mês, com o balanço conhecido na data. Meses com prejuízo ou P/L muito alto ficam de fora.</p>{gpl}</section>'
                  f'<section class="cd"><h2>P/VP ao longo do tempo</h2><p class="sm">Último pregão de cada mês</p>{gpv}</section></div>')
 
     # resultados trimestrais
@@ -446,19 +476,20 @@ def pg_acao(B: Base, tk: str) -> str:
             bal = bal or {}
             ebitda = v.get("ebit", 0) + v.get("da", 0) if "ebit" in v else None
             dl = (bal.get("divida", 0) - bal.get("caixa", 0)) if not b.get("fin") else None
-            linhas += (f'<tr><td>{trimestre_rot(fim)}</td><td>{brl_abrev(v.get("receita", 0))}</td>'
-                       + ("" if b.get("fin") else f'<td>{brl_abrev(ebitda) if ebitda is not None else "–"}</td>')
-                       + f'<td>{brl_abrev(v.get("lucro_ctrl", v.get("lucro", 0)))}</td>'
-                       + ("" if b.get("fin") else f'<td>{brl_abrev(dl) if dl is not None else "–"}</td>') + "</tr>")
+            ba = lambda x: brl_abrev(x).replace("R$ ", "")
+            linhas += (f'<tr><td>{trimestre_rot(fim)}</td><td>{ba(v.get("receita", 0))}</td>'
+                       + ("" if b.get("fin") else f'<td>{ba(ebitda) if ebitda is not None else "–"}</td>')
+                       + f'<td>{ba(v.get("lucro_ctrl", v.get("lucro", 0)))}</td>'
+                       + ("" if b.get("fin") else f'<td>{ba(dl) if dl is not None else "–"}</td>') + "</tr>")
         cab = "<th>Trimestre</th><th>Receita</th>" + ("" if b.get("fin") else "<th>EBITDA</th>") + "<th>Lucro</th>" + ("" if b.get("fin") else "<th>Dív. líq.</th>")
-        res = (f'<section class="cd"><h2>Resultados trimestrais</h2><p class="sm">Consolidado, CVM (ITR e DFP). Lucro atribuído aos controladores.</p>'
+        res = (f'<section class="cd"><h2>Resultados trimestrais</h2><p class="sm">R$, consolidado, CVM (ITR e DFP). Lucro atribuído aos controladores.</p>'
                f'<div class="tw"><table class="tb"><thead><tr>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></section>')
 
     # proventos
     pv = B.proventos(tk)
     prov = ""
     if pv:
-        linhas = "".join(f'<tr><td>{esc(x["tipo"].title())}</td><td>{data_br(x["com"])}</td><td>{data_br(x["pag"]) or "a definir"}</td><td>{nf(x["valor"], 4)}</td></tr>' for x in pv[:12])
+        linhas = "".join(f'<tr><td>{esc(tipo_prov(x["tipo"]))}</td><td>{data_br(x["com"])}</td><td>{data_br(x["pag"]) or "a definir"}</td><td>{nf(x["valor"], 4)}</td></tr>' for x in pv[:12])
         prov = (f'<section class="cd"><h2>Dividendos e JCP</h2><p class="sm">Total com data-com nos últimos 12 meses: <strong>{brl(tot12, 2)} por ação</strong>. Fonte: B3</p>'
                 f'<div class="tw"><table class="tb"><thead><tr><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead><tbody>{linhas}</tbody></table></div></section>')
     duas = f'<div class="g2">{res}{prov}</div>' if res or prov else ""
@@ -472,11 +503,12 @@ def pg_acao(B: Base, tk: str) -> str:
             tag = {"Fato Relevante": ("FATO RELEVANTE", "fr"), "Comunicado ao Mercado": ("COMUNICADO", "cm"), "Aviso aos Acionistas": ("AVISO AOS ACIONISTAS", "av")}[cat]
             titulo = assunto or tipo or cat
             itens += (f'<li data-cat="{tag[1]}"><span class="dt">{data_br(d_ent[:10])}</span><span class="tag {tag[1]}">{tag[0]}</span>'
-                      f'<span class="tit">{esc(titulo)}</span><a href="{esc(link)}" rel="nofollow noopener">Baixar PDF</a></li>')
+                      f'<a class="tit" href="{esc(link)}" rel="nofollow noopener">{esc(titulo)}</a></li>')
         dhtml = (f'<section class="cd"><div class="cab"><div><h2>Fatos relevantes e comunicados</h2><p class="sm">Documentos entregues à CVM, do mais recente ao mais antigo</p></div>'
                  f'<div class="seg" role="group" aria-label="Filtrar documentos"><button type="button" class="on" data-filtro="">Todos</button>'
                  f'<button type="button" data-filtro="fr">Fatos relevantes</button><button type="button" data-filtro="cm">Comunicados</button>'
-                 f'<button type="button" data-filtro="av">Avisos</button></div></div><ul class="docs">{itens}</ul></section>')
+                 f'<button type="button" data-filtro="av">Avisos</button></div></div><ul class="docs">{itens}</ul>'
+                 f'<p class="sm">Toque no título para abrir o documento na CVM.</p><button type="button" class="btn on mais" data-mais>Ver mais documentos</button></section>')
 
     # acionistas
     ac = B.acion.get(cnpj)
@@ -484,7 +516,7 @@ def pg_acao(B: Base, tk: str) -> str:
     if ac and ac["lista"]:
         mx = max(x["total"] for x in ac["lista"]) or 1
         itens = ""
-        for x in ac["lista"][:12]:
+        for x in [x for x in ac["lista"] if x["total"] >= 0.01][:12]:
             nome = x["nome"]
             link = (f'<a href="/acionistas/{slug_acionista(x)}/">{esc(nome)}</a>' if pagina_acionista(x) else esc(nome))
             extra = ' <span class="ctrl">controlador</span>' if x["controlador"] else ""
@@ -528,9 +560,23 @@ def indicadores_cache(B, cnpj):
 
 
 # ---------------------------------------------------------------- acionistas
+SUFIXOS = re.compile(r"\b(inc|ltd|ltda|llc|lp|plc|corp|corporation|co|company|s ?a|s ?a ?r ?l|limited|the)\b")
+
+
+PREFIXOS_ACIONISTA = re.compile(r"^(fundos?( de investimento)? (administrados?|geridos?|sob gest[aã]o)( pel[ao]s?| por)?|carteiras? (administradas?|geridas?) por)\s+", re.I)
+
+
+def nome_acionista(nome: str) -> str:
+    """Nome para exibir: sem observações entre parênteses nem 'fundos geridos por'."""
+    n = re.sub(r"\s*[\(\[].*?[\)\]]", "", nome).strip(" -–,;")
+    n = re.sub(r"\s+[-–]\s+[A-Z0-9]{3,}$", "", n)
+    return PREFIXOS_ACIONISTA.sub("", n).strip() or nome
+
+
 def chave_acionista(x) -> str:
-    doc = re.sub(r"\D", "", x.get("doc") or "")
-    return doc if len(doc) == 14 else "n:" + slugify(x["nome"])
+    n = unicodedata.normalize("NFD", nome_acionista(x["nome"])).encode("ascii", "ignore").decode().lower()
+    n = SUFIXOS.sub(" ", re.sub(r"[^a-z0-9 ]+", " ", n))
+    return re.sub(r"[^a-z0-9]", "", n)
 
 
 def pagina_acionista(x) -> bool:
@@ -558,7 +604,8 @@ def monta_acionistas(B: Base) -> dict:
                 continue
             k = chave_acionista(x)
             g = grupos.setdefault(k, {"nomes": {}, "pos": []})
-            g["nomes"][x["nome"]] = g["nomes"].get(x["nome"], 0) + 1
+            nm = nome_acionista(x["nome"])
+            g["nomes"][nm] = g["nomes"].get(nm, 0) + 1
             g["pos"].append((cnpj, x, a["data"]))
     usados = set()
     for k, g in grupos.items():
@@ -577,7 +624,7 @@ def pg_acionista(B: Base, g: dict) -> str:
     linhas = ""
     for cnpj, x, d in sorted(g["pos"], key=lambda p: -p[1]["total"]):
         tk = principal(B, cnpj)
-        linhas += (f'<tr><td><a href="/acoes/{tk.lower()}/">{esc(tk)}</a> <span class="sm">{esc(B.emp[cnpj]["nome"])}</span></td>'
+        linhas += (f'<tr><td class="nm"><a href="/acoes/{tk.lower()}/"><strong>{esc(tk)}</strong></a><br><span class="sm">{esc(B.emp[cnpj]["nome"])}</span></td>'
                    f'<td>{pct(x["on"], 2) if x["on"] is not None else "–"}</td><td>{pct(x["pn"], 2) if x["pn"] is not None else "–"}</td>'
                    f'<td><strong>{pct(x["total"], 2)}</strong></td><td>{"sim" if x["controlador"] else ""}</td><td>{data_br(d)}</td></tr>')
     n = len(g["pos"])
@@ -608,7 +655,7 @@ def pg_inicio(B: Base, acoes: list) -> str:
         dia = (s[-1][4] / s[-2][4] - 1) * 100 if len(s) >= 2 and s[-2][4] else None
         linhas.append((i["vm"] if i else 0, tk, cnpj, i, dia))
     linhas.sort(key=lambda x: -x[0])
-    tab = "".join(f'<tr><td><a href="/acoes/{tk.lower()}/"><strong>{tk}</strong></a> <span class="sm">{esc(B.emp[c]["nome"][:28])}</span></td>'
+    tab = "".join(f'<tr><td class="nm"><a href="/acoes/{tk.lower()}/"><strong>{tk}</strong></a><br><span class="sm">{esc(B.emp[c]["nome"][:34])}</span></td>'
                   f'<td>{brl(B.ultimo(tk)[4])}</td><td class="{"up" if (d or 0) > 0 else "dn" if (d or 0) < 0 else ""}">{pct(d, 1, True)}</td>'
                   f'<td>{mult(i["pl_x"]) if i else "–"}</td><td>{mult(i["pvp"]) if i else "–"}</td><td>{pct(B.dy12(tk)[1])}</td></tr>'
                   for _, tk, c, i, d in linhas)
@@ -638,12 +685,12 @@ def pg_proventos(B: Base, acoes: list) -> str:
                 prox.append((x["com"], tk, x))
             elif x["com"] >= (dt.date.fromisoformat(hoje) - dt.timedelta(days=30)).isoformat():
                 rec.append((x["com"], tk, x))
-    linha = lambda c, tk, x: (f'<tr><td><a href="/acoes/{tk.lower()}/">{tk}</a></td><td>{esc(x["tipo"].title())}</td><td>{data_br(x["com"])}</td>'
+    linha = lambda c, tk, x: (f'<tr><td><a href="/acoes/{tk.lower()}/">{tk}</a></td><td>{esc(tipo_prov(x["tipo"]))}</td><td>{data_br(x["com"])}</td>'
                               f'<td>{data_br(x["pag"]) or "a definir"}</td><td>{nf(x["valor"], 4)}</td></tr>')
     cab = "<thead><tr><th>Ação</th><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead>"
     corpo = (f'<section class="cd hero"><div><p class="eyebrow">Proventos</p><h1>Dividendos e JCP</h1><p class="lede">Datas-com à frente e proventos anunciados nos últimos 30 dias. Fonte: B3.</p></div></section>'
-             f'<section class="cd"><h2>Próximas datas-com</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(prox))}</tbody></table></div></section>'
-             f'<section class="cd"><h2>Últimos 30 dias</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(rec, reverse=True))}</tbody></table></div></section>')
+             f'<section class="cd"><h2>Próximas datas-com</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(prox, key=lambda p: (p[0], p[1])))}</tbody></table></div></section>'
+             f'<section class="cd"><h2>Últimos 30 dias</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(rec, key=lambda p: (p[0], p[1]), reverse=True))}</tbody></table></div></section>')
     return pagina(B, "/proventos/", "Dividendos e JCP: próximas datas-com", "Próximas datas-com e proventos recentes de todas as ações da B3.", corpo, "/proventos/")
 
 
