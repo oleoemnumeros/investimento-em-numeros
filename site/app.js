@@ -16,6 +16,11 @@
   })});
   document.querySelectorAll('[data-mais]').forEach(function(b){b.addEventListener('click',function(){
     var cd=b.closest('.cd'),on=cd.querySelector('[data-filtro].on');docs(cd,on?on.getAttribute('data-filtro'):'',true)})});
+  // barras: toque mostra o valor
+  document.querySelectorAll('[data-dica]').forEach(function(p){var cd=p.closest('.cd');
+    cd.querySelectorAll('svg.graf rect').forEach(function(r){r.style.cursor='pointer';r.addEventListener('click',function(){
+      cd.querySelectorAll('svg.graf rect.sel').forEach(function(x){x.classList.remove('sel')});r.classList.add('sel');
+      var t=r.querySelector('title');p.textContent=t?t.textContent:''})})});
   // minha carteira (salva no navegador)
   function cart(){try{return JSON.parse(localStorage.getItem('carteira')||'[]')}catch(e){return []}}
   function salva(c){try{localStorage.setItem('carteira',JSON.stringify(c))}catch(e){}}
