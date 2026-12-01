@@ -11,3 +11,4 @@ for doc, ano in (("ITR", 2026), ("ITR", 2025)):
             if r["CNPJ_CIA"] in CN and r["ORDEM_EXERC"] == "ÚLTIMO" and r["DT_REFER"] in ("2026-09-30", "2025-09-30"):
                 out.append("|".join([CN[r["CNPJ_CIA"]], esc, r["VERSAO"], r["DT_INI_EXERC"], r["DT_FIM_EXERC"], r["CD_CONTA"], r["DS_CONTA"], r["VL_CONTA"], r["ESCALA_MOEDA"]]))
 open("sonda/saida.txt", "w").write("\n".join(out))
+# v2
