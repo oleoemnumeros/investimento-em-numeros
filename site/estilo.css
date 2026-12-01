@@ -88,9 +88,11 @@ svg.graf rect.sel{fill:#1d4e89}.dica{min-height:1.4em;font-weight:600;color:var(
 .filtro .f-lin{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 10px}
 .filtro label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px}
 .filtro select,.filtro input{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--linha);border-radius:8px;background:#fff;color:var(--navy)}
-.f-regra{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--linha)}
-.f-regra label{flex-direction:row}.f-regra input{width:96px}
-.f-nome{min-width:150px;font-weight:600;color:var(--navy)}.f-nome small{font-weight:400;color:var(--muted)}
+.filtro select{max-width:100%;min-width:0}.filtro .f-lin label{min-width:0;max-width:100%}
+.f-regra{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center;gap:6px 8px;padding:10px 0;border-bottom:1px solid var(--linha)}
+.f-regra label{flex-direction:row;min-width:0}.f-regra input{width:100%;min-width:0;box-sizing:border-box}
+.f-nome{grid-column:1/-1;font-weight:600;color:var(--navy)}.f-nome small{font-weight:400;color:var(--muted)}
+@media(min-width:720px){.f-regra{grid-template-columns:190px 120px auto 120px auto;justify-content:start}.f-nome{grid-column:auto}}
 .f-ate{color:var(--muted);font-size:14px}
 .f-x{border:0;background:var(--fundo);border-radius:50%;width:34px;height:34px;font-size:20px;line-height:1;cursor:pointer;color:var(--navy)}
 .f-ord{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;white-space:nowrap}
