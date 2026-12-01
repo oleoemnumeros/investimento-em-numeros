@@ -34,7 +34,7 @@
       var rv=c.querySelector('[data-r="v"]'),rm=c.querySelector('[data-r="m"]');
       if(v===null||!isFinite(v)){rv.textContent=tipo==='graham'?'não se aplica (LPA ou VPA ≤ 0)':'–';rm.textContent='–';rm.className='';return}
       var m=(v/preco-1)*100;rv.textContent=brl(v);
-      rm.textContent=(m>0?'+':m<0?'−':'')+Math.abs(m).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+      rm.textContent=(m>0?'+':m<0?'−':'')+Math.abs(m).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
       rm.className=m>0?'up':m<0?'dn':'';
     }
     c.querySelectorAll('input').forEach(function(i){i.addEventListener('input',calc)});calc();
