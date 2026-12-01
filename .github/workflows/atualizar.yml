@@ -23,9 +23,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Sem domínio próprio por enquanto: endereço do GitHub Pages. Com o domínio, troque as duas linhas.
-  SITE_BASE: https://oleoemnumeros.github.io/investimento-em-numeros
-  SITE_PREFIXO: /investimento-em-numeros
+  SITE_BASE: https://investimentoemnumeros.com.br
+  SITE_PREFIXO: ""
 
 jobs:
   dados:
