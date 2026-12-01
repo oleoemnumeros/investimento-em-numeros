@@ -25,6 +25,8 @@ from comum import le_json  # noqa: E402
 BASE = os.environ.get("SITE_BASE", "https://investimentoemnumeros.com.br").rstrip("/")
 # Enquanto o site estiver em oleoemnumeros.github.io/investimento-em-numeros/, os links internos precisam desse prefixo.
 PREFIXO = os.environ.get("SITE_PREFIXO", "").rstrip("/")
+# Contador de visitas (GoatCounter: sem cookies, não precisa de aviso de LGPD)
+GOAT = '<script data-goatcounter="https://investimentoemnumeros.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>'
 NOME = "Investimento em Números"
 ANOS_PRECO = 10
 DISPONIVEL_DIAS = 45   # um balanço trimestral é considerado conhecido 45 dias depois do fim do trimestre
@@ -410,7 +412,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
 <link rel="canonical" href="{BASE}{caminho}"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/estilo.css?v={CSS_V}"><script src="/app.js?v={CSS_V}" defer></script></head>
+<link rel="stylesheet" href="/estilo.css?v={CSS_V}"><script src="/app.js?v={CSS_V}" defer></script>{GOAT}</head>
 <body><header class="topo"><div class="w topo-in">
 <a class="marca" href="/"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="7" fill="none" stroke="#3fb37f" stroke-width="2"/><rect x="8" y="15" width="3.5" height="8" fill="#3fb37f"/><rect x="13.3" y="9" width="3.5" height="14" fill="#fff"/><rect x="18.6" y="12" width="3.5" height="11" fill="#3fb37f"/></svg><span>Investimento <b>em Números</b></span></a>
 <nav aria-label="Principal">{nav}</nav>
