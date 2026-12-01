@@ -21,6 +21,24 @@
     cd.querySelectorAll('svg.graf rect').forEach(function(r){r.style.cursor='pointer';r.addEventListener('click',function(){
       cd.querySelectorAll('svg.graf rect.sel').forEach(function(x){x.classList.remove('sel')});r.classList.add('sel');
       var t=r.querySelector('title');p.textContent=t?t.textContent:''})})});
+  // calculadoras (Bazin e Graham): recalcula a cada número digitado
+  function numBR(t){t=(t||'').trim().replace(/\s/g,'');if(!t)return null;if(t.indexOf(',')>=0)t=t.replace(/\./g,'').replace(',','.');var v=parseFloat(t);return isNaN(v)?null:v}
+  function brl(v){return 'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+  document.querySelectorAll('[data-calc]').forEach(function(c){
+    var preco=parseFloat(c.getAttribute('data-preco')),tipo=c.getAttribute('data-calc');
+    var get=function(k){var i=c.querySelector('[data-c="'+k+'"]');return i?numBR(i.value):null};
+    function calc(){
+      var v=null;
+      if(tipo==='bazin'){var d=get('d'),t=get('t');if(d!==null&&t)v=d/(t/100)}
+      else{var l=get('l'),p=get('p'),f=get('f');if(l>0&&p>0&&f>0)v=Math.sqrt(f*l*p)}
+      var rv=c.querySelector('[data-r="v"]'),rm=c.querySelector('[data-r="m"]');
+      if(v===null||!isFinite(v)){rv.textContent=tipo==='graham'?'não se aplica (LPA ou VPA ≤ 0)':'–';rm.textContent='–';rm.className='';return}
+      var m=(v/preco-1)*100;rv.textContent=brl(v);
+      rm.textContent=(m>0?'+':m<0?'−':'')+Math.abs(m).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+      rm.className=m>0?'up':m<0?'dn':'';
+    }
+    c.querySelectorAll('input').forEach(function(i){i.addEventListener('input',calc)});calc();
+  });
   // minha carteira (salva no navegador)
   function cart(){try{return JSON.parse(localStorage.getItem('carteira')||'[]')}catch(e){return []}}
   function salva(c){try{localStorage.setItem('carteira',JSON.stringify(c))}catch(e){}}

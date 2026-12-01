@@ -104,3 +104,8 @@ svg.graf{max-height:380px}
 .termo-tit{font-size:1rem;margin:20px 0 2px}.termo{margin-top:14px}
 .pay-tit{font-size:1rem;margin:22px 0 0}
 #f-tab td.hist{background:#f3f6fb;font-weight:600}
+.calc h3{font-size:1rem;margin:0 0 2px}.calc .formula{font-family:ui-monospace,Menlo,monospace;font-size:14px;color:var(--navy);background:var(--fundo);display:inline-block;padding:3px 8px;border-radius:6px;margin:4px 0 10px}
+.calc-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.calc-in label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.calc-in input{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--linha);border-radius:8px;color:var(--navy);min-width:0}
+.calc-res{margin:10px 0 0;font-size:15px}.calc-res strong{font-size:18px}.calc-res .up{color:var(--up)}.calc-res .dn{color:var(--dn)}
