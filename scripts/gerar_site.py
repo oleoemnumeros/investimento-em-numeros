@@ -431,7 +431,7 @@ def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=280, rot_y=lambd
     if hi == lo:
         hi = lo + 1
     pad = (hi - lo) * 0.08
-    lo, hi = lo - pad, hi + pad
+    lo, hi = (max(lo - pad, 0) if lo >= 0 else lo - pad), hi + pad
     PL, PR, PT, PB = 70, 12, 16, 34
     x = lambda i: PL + (w - PL - PR) * i / (len(pts) - 1)
     y = lambda v: PT + (h - PT - PB) * (1 - (v - lo) / (hi - lo))
