@@ -26,7 +26,7 @@ BASE = os.environ.get("SITE_BASE", "https://investimentoemnumeros.com.br").rstri
 # Enquanto o site estiver em oleoemnumeros.github.io/investimento-em-numeros/, os links internos precisam desse prefixo.
 PREFIXO = os.environ.get("SITE_PREFIXO", "").rstrip("/")
 NOME = "Investimento em Números"
-ANOS_PRECO = 6
+ANOS_PRECO = 10
 DISPONIVEL_DIAS = 45   # um balanço trimestral é considerado conhecido 45 dias depois do fim do trimestre
 FAMILIA = (("Óleo", "https://oleoemnumeros.com.br/"), ("Comex", "https://comexemnumeros.com.br/"), ("Economia", "https://economiaemnumeros.com.br/"),
            ("Voo", "https://vooemnumeros.com.br/"), ("Imóveis", "https://imoveisemnumeros.com.br/"))
@@ -101,6 +101,10 @@ def trimestre_rot(fim: str) -> str:
 
 
 # ---------------------------------------------------------------- dados
+def _dias(a, b):
+    return (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days
+
+
 class Base:
     def __init__(self):
         self.emp = le_json(DADOS / "empresas.json", {})
@@ -162,7 +166,42 @@ class Base:
             else:
                 mult_preco = 1 / (1 + f / 100)
             out.append((br_iso(e["com"]), mult_preco))
+        out += [x for x in self._saltos_inferidos(tk) if all(abs(_dias(x[0], d)) > 10 for d, _ in out)]
         return sorted(out)
+
+    RAZOES = (2, 3, 4, 5, 6, 8, 10, 20, 25, 50, 100)
+
+    def _saltos_inferidos(self, tk):
+        """Desdobramentos e grupamentos que faltam na lista da B3, inferidos da cotação: salto de um pregão para o outro
+        perto de uma razão exata (2, 3, 4, 5, 8, 10…), mantido nos 5 pregões seguintes, em ação com volume mediano de
+        pelo menos R$ 500 mil por dia e num dia em que o mercado (BOVA11) não variou mais de 5%. Devolve [(último pregão antes do evento, multiplicador para os preços até ele)]."""
+        s = self.serie(tk)
+        out = []
+        for i in range(5, len(s) - 5):
+            v0, v1 = s[i - 1][4], s[i][4]
+            if not v0 or not v1 or _dias(s[i - 1][0], s[i][0]) > 10:
+                continue
+            r = v1 / v0
+            if 0.62 < r < 1.6:
+                continue
+            antes = sorted(l[4] for l in s[i - 5:i])[2]
+            depois = sorted(l[4] for l in s[i:i + 5])[2]
+            if not antes:
+                continue
+            rm = depois / antes
+            perto = lambda x, alvo, tol: abs(x / alvo - 1) < tol
+            k = next((k for k in self.RAZOES
+                      if (perto(r, 1 / k, 0.06 if k <= 3 else 0.08) and perto(rm, 1 / k, 0.2))
+                      or (perto(r, k, 0.06 if k <= 3 else 0.08) and perto(rm, k, 0.2))), None)
+            if not k:
+                continue
+            if sorted(l[5] for l in s[max(0, i - 20):i])[len(s[max(0, i - 20):i]) // 2] < 500_000:
+                continue   # pouco negociada: salto não prova evento
+            m0, m1 = self.preco_em("BOVA11", s[i - 1][0]), self.preco_em("BOVA11", s[i][0])
+            if m0 and m1 and abs(m1 / m0 - 1) > 0.05:
+                continue
+            out.append((s[i - 1][0], 1 / k if r < 1 else k))
+        return out
 
     def serie_ajustada(self, tk):
         """Fechamentos ajustados por desdobramentos, grupamentos e bonificações (proventos em dinheiro não)."""
@@ -360,7 +399,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "1"
+CSS_V = "2"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
@@ -413,6 +452,98 @@ def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=280, rot_y=lambd
               f'<text x="{w - PR}" y="{y(m) - 7:.1f}" text-anchor="end" style="fill:#0f1d2b;font-weight:600">média {esc(rot_y(m))}</text>')
     g += f'<circle cx="{x(n - 1):.1f}" cy="{y(pts[-1][1]):.1f}" r="4" fill="{cor}"/>'
     return f'<svg class="graf" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(aria)}">{g}</svg>'
+
+
+PERIODOS = (("1a", "12 meses", 365, 1), ("5a", "5 anos", 365 * 5, 5), ("10a", "10 anos", 365 * 10 + 3, 10))
+
+
+def seletor_periodo():
+    return ('<div class="seg" role="group" aria-label="Período">'
+            + "".join(f'<button type="button"{" class=on" if i == 0 else ""} data-per="{k}">{r}</button>' for i, (k, r, _, _) in enumerate(PERIODOS))
+            + "</div>")
+
+
+def graficos_periodo(serie, nome):
+    """Um gráfico por período (12 meses, 5 e 10 anos); o botão escolhido mostra o seu."""
+    out = ""
+    for i, (k, r, dias, passo) in enumerate(PERIODOS):
+        lim = (dt.date.fromisoformat(serie[-1][0]) - dt.timedelta(days=dias)).isoformat()
+        pts = [p for p in serie if p[0] >= lim]
+        pts = pts[::passo] + ([pts[-1]] if passo > 1 and (len(pts) - 1) % passo else [])
+        out += f'<div data-per-graf="{k}"{" hidden" if i else ""}>{svg_linha(pts, f"{nome} em {r}", rot_y=lambda v: nf(v, 2))}</div>'
+    return out
+
+
+def svg_barras(itens, aria, rot_y=lambda v: nf(v, 2), rot_barra=None, cor="#0f6b42", w=600, h=280):
+    """Barras na linha do tempo: itens = [(rótulo do eixo ou "", valor, dica)]."""
+    if not itens:
+        return ""
+    bruto = max(v for _, v, _ in itens) or 1
+    mag = 10 ** math.floor(math.log10(bruto / 3))
+    passo = next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag * 3 >= bruto)
+    hi = passo * 3
+    PL, PR, PT, PB = 64, 10, 24 if rot_barra else 14, 34
+    n = len(itens)
+    larg = (w - PL - PR) / n
+    y = lambda v: PT + (h - PT - PB) * (1 - v / hi)
+    g = ""
+    for k in range(4):
+        v = hi * k / 3
+        g += f'<line x1="{PL}" y1="{y(v):.1f}" x2="{w - PR}" y2="{y(v):.1f}" stroke="#e3e9ef"/><text x="{PL - 6}" y="{y(v) + 4:.1f}" text-anchor="end">{esc(rot_y(v)) if k else "0"}</text>'
+    esp = max(larg * 0.18, 0.6)
+    for i, (rot, v, dica) in enumerate(itens):
+        x0 = PL + i * larg
+        if v > 0:
+            g += f'<rect x="{x0 + esp / 2:.1f}" y="{y(v):.1f}" width="{max(larg - esp, 0.8):.1f}" height="{h - PB - y(v):.1f}" fill="{cor}" rx="{1.5 if larg > 6 else 0}"><title>{esc(dica)}</title></rect>'
+            if rot_barra:
+                g += f'<text x="{x0 + larg / 2:.1f}" y="{y(v) - 6:.1f}" text-anchor="middle" style="font-size:13px">{esc(rot_barra(v))}</text>'
+        if rot:
+            g += f'<text x="{x0 + larg / 2:.1f}" y="{h - 8}" text-anchor="middle">{esc(rot)}</text>'
+    return f'<svg class="graf" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(aria)}">{g}</svg>'
+
+
+def barras_proventos(B, tk, pv, hoje, anos=10):
+    """Proventos por ação (R$, ajustados por desdobramentos e grupamentos) por mês e por ano da data-com."""
+    if not pv:
+        return ""
+    ano_fim = int(hoje[:4])
+    ini = max(ano_fim - anos, min(int(x["com"][:4]) for x in pv))
+    fat = B.ajustes.get(tk) or []
+    por_mes = {}
+    for x in pv:
+        if int(x["com"][:4]) < ini:
+            continue
+        m = 1.0
+        for d, f in fat:
+            if x["com"] <= d:
+                m *= f
+        por_mes[x["com"][:7]] = por_mes.get(x["com"][:7], 0.0) + x["valor"] * m
+    if not por_mes:
+        return ""
+    por_ano = {}
+    for k, v in por_mes.items():
+        por_ano[int(k[:4])] = por_ano.get(int(k[:4]), 0.0) + v
+    anos_l = list(range(ini, ano_fim + 1))
+    r4 = lambda v: nf(v, 2) if v >= 0.1 or v == 0 else nf(v, 3)
+    it_ano = [(f"{a % 100:02d}" if len(anos_l) > 8 else str(a), por_ano.get(a, 0.0),
+               f"{a}{' (até agora)' if a == ano_fim else ''}: R$ {nf(por_ano.get(a, 0.0), 4)} por ação") for a in anos_l]
+    it_mes = []
+    for a in anos_l:
+        for mm in range(1, 13):
+            if a == ano_fim and mm > int(hoje[5:7]):
+                break
+            v = por_mes.get(f"{a}-{mm:02d}", 0.0)
+            rot = (f"{a % 100:02d}" if mm == 1 and (len(anos_l) <= 6 or a % 2 == 0) else "")
+            it_mes.append((rot, v, f"{MESES[mm - 1]}/{a}: R$ {nf(v, 4)} por ação"))
+    g_ano = svg_barras(it_ano, f"Proventos por ação de {tk} por ano", rot_y=r4, rot_barra=r4)
+    g_mes = svg_barras(it_mes, f"Proventos por ação de {tk} por mês", rot_y=r4)
+    ult3 = [por_ano.get(a, 0.0) for a in anos_l if a < ano_fim][-3:]
+    return (f'<section class="cd"><div class="cab"><h2>Proventos ao longo do tempo</h2><div class="seg" role="group" aria-label="Agrupar por">'
+            f'<button type="button" class="on" data-per="ano">Ano</button><button type="button" data-per="mes">Mês</button></div></div>'
+            f'<p class="sm">Dividendos + JCP em R$ por ação, somados pela data-com e ajustados por desdobramentos e grupamentos. '
+            f'{ano_fim} vai até hoje.{f" Média dos últimos {len(ult3)} anos completos: <strong>R$ {nf(sum(ult3) / len(ult3), 2)} por ação</strong>." if ult3 else ""}</p>'
+            f'<div data-per-graf="ano">{g_ano}</div><div data-per-graf="mes" hidden>{g_mes}</div>'
+            f'<p class="sm dica" data-dica>Toque numa barra para ver o valor.</p></section>')
 
 
 def termometro(atual, hist, nome="P/L"):
@@ -484,7 +615,7 @@ def pg_acao(B: Base, tk: str) -> str:
     classe = next(t["classe"] for t in e["tickers"] if t["ticker"] == tk)
     seg = next((t["segmento"] for t in e["tickers"] if t["ticker"] == tk), "")
     ind = indicadores(B, cnpj, B.ult_pregao)
-    hist = historico_pl(B, cnpj, 5)
+    hist = historico_pl(B, cnpj, 10)
     tot12, dy = B.dy12(tk)
 
     hero = f"""<section class="cd hero"><div>
@@ -494,11 +625,8 @@ def pg_acao(B: Base, tk: str) -> str:
 <div class="chips">{chip(var_pct(s, 30), 'mês')}{chip(var_pct(s, 365), '12 meses')}<span class="chip">fechamento de {data_br(ult[0]) if ult else '–'}</span></div>
 </div><div class="acoes-btn"><button type="button" class="btn" data-carteira="{esc(tk)}">+ Minha carteira</button></div></section>"""
 
-    g1 = svg_linha([(d, v) for d, v in s if d >= (dt.date.fromisoformat(s[-1][0]) - dt.timedelta(days=365)).isoformat()], f"Cotação de {tk} em 12 meses", rot_y=lambda v: nf(v, 2)) if s else ""
-    g5 = svg_linha(s[::5], f"Cotação de {tk} em 5 anos", rot_y=lambda v: nf(v, 2)) if s else ""
-    graf = (f'<section class="cd"><div class="cab"><h2>Cotação</h2><div class="seg" role="group" aria-label="Período">'
-            f'<button type="button" class="on" data-per="1a">12 meses</button><button type="button" data-per="5a">5 anos</button></div></div>'
-            f'<p class="sm">Fechamento em R$, ajustado por desdobramentos e grupamentos</p><div data-per-graf="1a">{g1}</div><div data-per-graf="5a" hidden>{g5}</div></section>')
+    graf = (f'<section class="cd"><div class="cab"><h2>Cotação</h2>{seletor_periodo()}</div>'
+            f'<p class="sm">Fechamento em R$, ajustado por desdobramentos e grupamentos</p>{graficos_periodo(s, f"Cotação de {tk}")}</section>') if s else ""
 
     if ind:
         fin = ind["fin"]
@@ -579,7 +707,8 @@ def pg_acao(B: Base, tk: str) -> str:
                 f'<div class="tw"><table class="tb"><thead><tr><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead><tbody>{linhas}</tbody></table></div>'
                 f'<p class="sm">A B3 informa a data de pagamento só dos proventos mais recentes.</p></section>')
     cal = calendario_proventos(pv, B.ult_pregao)
-    duas = f'{res}<div class="g2">{prov}{cal}</div>' if res or prov else ""
+    barras = barras_proventos(B, tk, pv, B.ult_pregao)
+    duas = f'{res}<div class="g2">{prov}{cal}</div>{barras}' if res or prov else ""
 
     # documentos
     docs = B.docs.get(cnpj) or []
@@ -765,14 +894,10 @@ def pg_inicio(B: Base, acoes: list) -> str:
     graf = ""
     if s:
         sa = [(l[0], l[4]) for l in s]
-        um = (dt.date.fromisoformat(sa[-1][0]) - dt.timedelta(days=365)).isoformat()
-        g1 = svg_linha([(d, v) for d, v in sa if d >= um], "Ibovespa (BOVA11) em 12 meses")
-        g5 = svg_linha(sa[::5], "Ibovespa (BOVA11) em 5 anos")
         dia = (sa[-1][1] / sa[-2][1] - 1) * 100 if len(sa) > 1 else None
-        graf = (f'<section class="cd"><div class="cab"><div><p class="eyebrow">Ibovespa</p><h2>Como a bolsa andou</h2></div><div class="seg" role="group" aria-label="Período">'
-                f'<button type="button" class="on" data-per="1a">12 meses</button><button type="button" data-per="5a">5 anos</button></div></div>'
+        graf = (f'<section class="cd"><div class="cab"><div><p class="eyebrow">Ibovespa</p><h2>Como a bolsa andou</h2></div>{seletor_periodo()}</div>'
                 f'<div class="chips">{chip(dia, "dia")}{chip(var_pct(sa, 30), "mês")}{chip(var_pct(sa, 365), "12 meses")}<span class="chip">fechamento de {data_br(sa[-1][0])}</span></div>'
-                f'<div data-per-graf="1a">{g1}</div><div data-per-graf="5a" hidden>{g5}</div>'
+                f'{graficos_periodo(sa, "Ibovespa (BOVA11)")}'
                 f'<p class="sm">Medido pelo BOVA11, o fundo de índice que replica o Ibovespa (em R$ por cota).</p></section>')
     com_dia = []
     for tk in acoes:

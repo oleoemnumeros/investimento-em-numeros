@@ -46,7 +46,7 @@ jobs:
       - name: Cotações (B3)
         id: precos
         continue-on-error: true
-        run: python scripts/precos.py --desde 2019
+        run: python scripts/precos.py --desde 2016
 
       - name: Empresas, balanços, documentos e acionistas (CVM)
         id: cvm

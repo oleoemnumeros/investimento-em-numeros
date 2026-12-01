@@ -16,7 +16,7 @@ from collections import defaultdict
 from comum import CVM, DADOS, baixa, csv_do_zip, grava_json, le_json, log, nomes_zip, num
 
 HOJE = dt.date.today()
-ANO_INI_BALANCO = 2019
+ANO_INI_BALANCO = 2015
 CATEGORIAS_DOC = {"Fato Relevante", "Comunicado ao Mercado", "Aviso aos Acionistas"}
 
 

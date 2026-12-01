@@ -82,3 +82,4 @@ main{display:flex;flex-direction:column;gap:16px;padding-top:14px;padding-bottom
 .calp-c{height:10px;border-radius:5px;background:#e3e9ef}.calp-c.on{background:#1d6fd1}
 .tb td.nm,.tb th.nm{text-align:left}
 a.btn{display:inline-flex;align-items:center;text-decoration:none}
+svg.graf rect.sel{fill:#1d4e89}.dica{min-height:1.4em;font-weight:600;color:var(--navy)}
