@@ -399,7 +399,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "2"
+CSS_V = "3"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
@@ -421,35 +421,73 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
 <p>Família em Números: {fam}</p></footer></body></html>"""
 
 
+def escala_y(lo, hi, n=4, zero=False):
+    """Marcas redondas para o eixo Y (1, 2, 2,5 ou 5 × 10^k) e o nº de casas decimais para escrevê-las."""
+    if hi <= lo:
+        hi = lo + 1
+    mag = 10 ** math.floor(math.log10((hi - lo) / n))
+    opcoes = []
+    for passo in (m * mag * f for f in (0.1, 1, 10) for m in (1, 2, 2.5, 5)):
+        a = 0.0 if zero else math.floor(lo / passo + 1e-9) * passo
+        b = math.ceil(hi / passo - 1e-9) * passo
+        k = round((b - a) / passo) + 1
+        if 4 <= k <= 7:   # pouco espaço sobrando, sem encher de linhas
+            opcoes.append(((b - a) / (hi - lo) + 0.05 * k, passo, a, b))
+    _, passo, a, b = min(opcoes)
+    marcas = [a + passo * i for i in range(int(round((b - a) / passo)) + 1)]
+    casas = 0
+    while casas < 4 and abs(round(passo, casas) - passo) > passo * 1e-6:
+        casas += 1
+    return a, b, marcas, casas
+
+
+def marcas_x(datas):
+    """Índices e rótulos do eixo X em datas redondas: trimestres (até 14 meses), anos (até 6 anos) ou anos pares."""
+    if not datas:
+        return []
+    meses = (int(datas[-1][:4]) - int(datas[0][:4])) * 12 + int(datas[-1][5:7]) - int(datas[0][5:7])
+    out, visto = [], set()
+    for i, d in enumerate(datas):
+        a, m = int(d[:4]), int(d[5:7])
+        if (a, m) in visto:
+            continue
+        visto.add((a, m))
+        if i == 0:
+            continue   # o primeiro mês costuma estar incompleto
+        if meses <= 14:
+            if m in (1, 4, 7, 10):
+                out.append((i, f"{MESES[m - 1]}/{a % 100:02d}"))
+        elif m == 1 and (meses <= 72 or a % 2 == 0):
+            out.append((i, str(a)))
+    return out
+
+
 def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=280, rot_y=lambda v: nf(v, 2), teto=None, media=False):
     """Gráfico de linha simples: pontos = [(data, valor)]."""
     pts = [(d, v) for d, v in pontos if v is not None and (teto is None or v <= teto)]
     if len(pts) < 2:
         return ""
     vs = [v for _, v in pts]
-    lo, hi = min(vs), max(vs)
-    if hi == lo:
-        hi = lo + 1
-    pad = (hi - lo) * 0.08
-    lo, hi = (max(lo - pad, 0) if lo >= 0 else lo - pad), hi + pad
-    PL, PR, PT, PB = 70, 12, 16, 34
+    lo, hi, marcas, casas = escala_y(min(vs), max(vs))
+    PL, PR, PT, PB = 62, 14, 16, 34
     x = lambda i: PL + (w - PL - PR) * i / (len(pts) - 1)
     y = lambda v: PT + (h - PT - PB) * (1 - (v - lo) / (hi - lo))
     g = ""
-    for k in range(4):
-        v = lo + (hi - lo) * k / 3
-        g += f'<line x1="{PL}" y1="{y(v):.1f}" x2="{w - PR}" y2="{y(v):.1f}" stroke="#e3e9ef"/><text x="{PL - 6}" y="{y(v) + 4:.1f}" text-anchor="end">{esc(rot_y(v))}</text>'
+    for v in marcas:
+        g += f'<line x1="{PL}" y1="{y(v):.1f}" x2="{w - PR}" y2="{y(v):.1f}" stroke="#e3e9ef"/><text x="{PL - 8}" y="{y(v) + 5:.1f}" text-anchor="end">{nf(v, casas)}</text>'
     n = len(pts)
-    for k in range(4):
-        i = round((n - 1) * k / 3)
-        d = pts[i][0]
-        g += f'<text x="{x(i):.1f}" y="{h - 6}" text-anchor="{"start" if k == 0 else "end" if k == 3 else "middle"}">{MESES[int(d[5:7]) - 1]}/{d[2:4]}</text>'
+    ult = -99
+    for i, rot in marcas_x([d for d, _ in pts]):
+        if x(i) - ult < 70 or x(i) > w - PR - 22:
+            continue
+        ult = x(i)
+        g += f'<line x1="{x(i):.1f}" y1="{h - PB}" x2="{x(i):.1f}" y2="{h - PB + 5}" stroke="#c5d0da"/><text x="{x(i):.1f}" y="{h - 8}" text-anchor="middle">{rot}</text>'
     tr = "".join(("L" if i else "M") + f"{x(i):.1f} {y(v):.1f}" for i, (_, v) in enumerate(pts))
     g += f'<path d="{tr}L{x(n - 1):.1f} {h - PB}L{PL} {h - PB}Z" fill="{cor}" opacity=".09"/><path d="{tr}" fill="none" stroke="{cor}" stroke-width="2.2" stroke-linejoin="round"/>'
     if media:
         m = sum(vs_ok := [v for _, v in pts]) / len(vs_ok)
         g += (f'<line x1="{PL}" y1="{y(m):.1f}" x2="{w - PR}" y2="{y(m):.1f}" stroke="#566879" stroke-width="1.6" stroke-dasharray="6 5"/>'
-              f'<text x="{w - PR}" y="{y(m) - 7:.1f}" text-anchor="end" style="fill:#0f1d2b;font-weight:600">média {esc(rot_y(m))}</text>')
+              f'<text x="{w - PR}" y="{y(m) - 7:.1f}" text-anchor="end" style="fill:#0f1d2b;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round">média {esc(rot_y(m))}</text>')
     g += f'<circle cx="{x(n - 1):.1f}" cy="{y(pts[-1][1]):.1f}" r="4" fill="{cor}"/>'
     return f'<svg class="graf" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(aria)}">{g}</svg>'
 
@@ -478,18 +516,14 @@ def svg_barras(itens, aria, rot_y=lambda v: nf(v, 2), rot_barra=None, cor="#0f6b
     """Barras na linha do tempo: itens = [(rótulo do eixo ou "", valor, dica)]."""
     if not itens:
         return ""
-    bruto = max(v for _, v, _ in itens) or 1
-    mag = 10 ** math.floor(math.log10(bruto / 3))
-    passo = next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag * 3 >= bruto)
-    hi = passo * 3
+    _, hi, marcas, casas = escala_y(0, max(v for _, v, _ in itens) or 1, n=3, zero=True)
     PL, PR, PT, PB = 64, 10, 24 if rot_barra else 14, 34
     n = len(itens)
     larg = (w - PL - PR) / n
     y = lambda v: PT + (h - PT - PB) * (1 - v / hi)
     g = ""
-    for k in range(4):
-        v = hi * k / 3
-        g += f'<line x1="{PL}" y1="{y(v):.1f}" x2="{w - PR}" y2="{y(v):.1f}" stroke="#e3e9ef"/><text x="{PL - 6}" y="{y(v) + 4:.1f}" text-anchor="end">{esc(rot_y(v)) if k else "0"}</text>'
+    for v in marcas:
+        g += f'<line x1="{PL}" y1="{y(v):.1f}" x2="{w - PR}" y2="{y(v):.1f}" stroke="#e3e9ef"/><text x="{PL - 8}" y="{y(v) + 5:.1f}" text-anchor="end">{nf(v, casas) if v else "0"}</text>'
     esp = max(larg * 0.18, 0.6)
     for i, (rot, v, dica) in enumerate(itens):
         x0 = PL + i * larg
