@@ -1,0 +1,107 @@
+name: Atualizar dados e publicar
+
+on:
+  # Depois do fechamento do pregão (o arquivo da B3 costuma sair à noite) e de novo cedo, caso tenha atrasado.
+  schedule:
+    - cron: "37 23 * * 1-5"
+    - cron: "13 10 * * 1-6"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - "site/**"
+      - ".github/workflows/atualizar.yml"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: atualizar-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Sem domínio próprio por enquanto: endereço do GitHub Pages. Com o domínio, troque as duas linhas.
+  SITE_BASE: https://oleoemnumeros.github.io/investimento-em-numeros
+  SITE_PREFIXO: /investimento-em-numeros
+
+jobs:
+  dados:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      falhou: ${{ steps.precos.outcome == 'failure' || steps.cvm.outcome == 'failure' || steps.proventos.outcome == 'failure' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: pip install requests==2.32.3
+
+      - name: Cotações (B3)
+        id: precos
+        continue-on-error: true
+        run: python scripts/precos.py --desde 2019
+
+      - name: Empresas, balanços, documentos e acionistas (CVM)
+        id: cvm
+        continue-on-error: true
+        run: python scripts/cvm.py
+
+      - name: Proventos (B3)
+        id: proventos
+        continue-on-error: true
+        run: python scripts/proventos.py
+
+      - name: Salvar dados
+        run: |
+          git config user.name "Investimento em Números (robô)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if ! git diff --cached --quiet; then
+            git commit -m "Dados atualizados: $(date -u +%Y-%m-%d)"
+            git pull --rebase && git push
+          fi
+
+      - name: Testar a geração do site
+        run: python scripts/gerar_site.py --saida docs
+
+  publicar:
+    needs: dados
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Gerar site
+        run: |
+          pip install requests==2.32.3
+          python scripts/gerar_site.py --saida docs
+
+      - name: Empacotar site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Publicar no GitHub Pages
+        id: publicar
+        uses: actions/deploy-pages@v4
+
+      - name: Falhar se algum robô falhou
+        if: needs.dados.outputs.falhou == 'true'
+        run: exit 1

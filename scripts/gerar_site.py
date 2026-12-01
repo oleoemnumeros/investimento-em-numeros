@@ -1,0 +1,760 @@
+"""Gera o site estático do Investimento em Números a partir de data/.
+
+Uso: python scripts/gerar_site.py [--saida docs]
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import bisect
+import datetime as dt
+import html
+import json
+import math
+import re
+import shutil
+import unicodedata
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+DADOS = RAIZ / "data"
+import sys  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from comum import le_json  # noqa: E402
+
+BASE = os.environ.get("SITE_BASE", "https://investimentoemnumeros.com.br").rstrip("/")
+# Enquanto o site estiver em oleoemnumeros.github.io/investimento-em-numeros/, os links internos precisam desse prefixo.
+PREFIXO = os.environ.get("SITE_PREFIXO", "").rstrip("/")
+NOME = "Investimento em Números"
+ANOS_PRECO = 6
+DISPONIVEL_DIAS = 45   # um balanço trimestral é considerado conhecido 45 dias depois do fim do trimestre
+FAMILIA = (("Óleo", "https://oleoemnumeros.com.br/"), ("Comex", "https://comexemnumeros.com.br/"), ("Economia", "https://economiaemnumeros.com.br/"),
+           ("Voo", "https://vooemnumeros.com.br/"), ("Imóveis", "https://imoveisemnumeros.com.br/"))
+NAO_ACIONISTA = re.compile(r"^(outros|a[çc][õo]es em tesouraria|tesouraria|demais|free float)", re.I)
+MESES = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
+
+
+# ---------------------------------------------------------------- formatação
+def esc(t) -> str:
+    return html.escape(str(t), quote=True)
+
+
+def nf(v: float, casas: int = 1) -> str:
+    s = f"{v:,.{casas}f}"
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def brl(v: float, casas: int = 2) -> str:
+    return f"R$ {nf(v, casas)}"
+
+
+def brl_abrev(v: float) -> str:
+    a, s = abs(v), "−" if v < 0 else ""
+    for lim, nome in ((1e12, "tri"), (1e9, "bi"), (1e6, "mi"), (1e3, "mil")):
+        if a >= lim:
+            return f"{s}R$ {nf(a / lim, 1)} {nome}"
+    return f"{s}R$ {nf(a, 0)}"
+
+
+TIPO_PROV = {"JRS CAP PROPRIO": "JCP", "JRS CAP PRÓPRIO": "JCP", "DIVIDENDO": "Dividendo", "RENDIMENTO": "Rendimento", "RESTITUICAO CAPITAL": "Restituição de capital"}
+
+
+def tipo_prov(t: str) -> str:
+    return TIPO_PROV.get((t or "").upper(), (t or "").title())
+
+
+def pct(v: float | None, casas: int = 1, sinal: bool = False) -> str:
+    if v is None:
+        return "–"
+    return (("+" if v > 0 else "−" if v < 0 else "") if sinal else ("−" if v < 0 else "")) + nf(abs(v), casas) + "%"
+
+
+def mult(v: float | None, casas: int = 1) -> str:
+    return "–" if v is None else nf(v, casas)
+
+
+def data_br(d: str) -> str:
+    return f"{d[8:10]}/{d[5:7]}/{d[:4]}" if d and len(d) >= 10 else (d or "")
+
+
+def br_iso(d: str) -> str:
+    """dd/mm/aaaa -> aaaa-mm-dd (vazio se não der)."""
+    m = re.match(r"(\d{2})/(\d{2})/(\d{4})", d or "")
+    return f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else ""
+
+
+def num_br(t) -> float | None:
+    try:
+        return float(str(t).replace(".", "").replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+
+
+def slugify(t: str) -> str:
+    t = unicodedata.normalize("NFD", t).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:80]
+
+
+def trimestre_rot(fim: str) -> str:
+    m = int(fim[5:7])
+    return f"{(m - 1) // 3 + 1}º tri/{fim[2:4]}"
+
+
+# ---------------------------------------------------------------- dados
+class Base:
+    def __init__(self):
+        self.emp = le_json(DADOS / "empresas.json", {})
+        self.bal = le_json(DADOS / "balancos.json.gz", {})
+        self.docs = le_json(DADOS / "documentos.json.gz", {})
+        self.acion = le_json(DADOS / "acionistas.json", {})
+        self.prov = le_json(DADOS / "proventos.json", {})
+        self.ativos = le_json(DADOS / "precos" / "ativos.json", {})
+        hoje = dt.date.today()
+        self.precos = {}
+        for ano in range(hoje.year - ANOS_PRECO, hoje.year + 1):
+            for tk, linhas in (le_json(DADOS / "precos" / f"{ano}.json.gz", {}) or {}).items():
+                self.precos.setdefault(tk, []).extend(linhas)
+        for tk in self.precos:
+            self.precos[tk].sort(key=lambda l: l[0])
+        datas = sorted({l[0] for tk in ("PETR4", "VALE3", "ITUB4", "BBAS3") for l in self.precos.get(tk, [])})
+        self.ult_pregao = datas[-1] if datas else ""
+        # ticker -> empresa
+        self.tk_emp = {}
+        for cnpj, e in self.emp.items():
+            for t in e["tickers"]:
+                self.tk_emp[t["ticker"]] = cnpj
+        self.ajustes = {tk: self._fatores_ajuste(tk) for tk in self.tk_emp}
+
+    # -------- preços
+    def serie(self, tk):
+        return self.precos.get(tk, [])
+
+    def preco_em(self, tk, d):
+        s = self.serie(tk)
+        i = bisect.bisect_right(s, [d, math.inf]) - 1
+        return s[i][4] if i >= 0 else None
+
+    def ultimo(self, tk):
+        s = self.serie(tk)
+        return s[-1] if s else None
+
+    def _eventos_acoes(self, tk):
+        isin = (self.ativos.get(tk) or {}).get("isin")
+        p = self.prov.get(tk[:4]) or {}
+        return [e for e in p.get("acoes", []) if e.get("isin") == isin and br_iso(e.get("com") or "")]
+
+    def _fatores_ajuste(self, tk):
+        """[(data-com, multiplicador de preço para datas até a data-com)] para desdobramentos, grupamentos e bonificações.
+        A B3 informa o fator em %: desdobramento/bonificação de 100% = 1 ação nova para cada 1 (preço ÷ 2);
+        grupamento informa o fator de conversão (ex.: 10 ações viram 1 → fator 0,1)."""
+        out = []
+        for e in self._eventos_acoes(tk):
+            f = num_br(e.get("fator"))
+            if not f or f <= 0:
+                continue
+            tipo = (e.get("tipo") or "").upper()
+            if tipo not in ("DESDOBRAMENTO", "BONIFICACAO", "GRUPAMENTO"):
+                continue
+            if tipo == "GRUPAMENTO":
+                mult_preco = 1 / f          # ex.: fator 0,1 (10 viram 1) → preços antigos × 10
+            else:
+                mult_preco = 1 / (1 + f / 100)
+            out.append((br_iso(e["com"]), mult_preco))
+        return sorted(out)
+
+    def serie_ajustada(self, tk):
+        """Fechamentos ajustados por desdobramentos, grupamentos e bonificações (proventos em dinheiro não)."""
+        s = self.serie(tk)
+        fat = self.ajustes.get(tk) or []
+        out = []
+        for l in s:
+            m = 1.0
+            for d, f in fat:
+                if l[0] <= d:
+                    m *= f
+            out.append((l[0], l[4] * m))
+        return out
+
+    # -------- proventos
+    def proventos(self, tk):
+        isin = (self.ativos.get(tk) or {}).get("isin")
+        p = self.prov.get(tk[:4]) or {}
+        out = []
+        for x in p.get("dinheiro", []):
+            if x.get("isin") != isin:
+                continue
+            v = num_br(x.get("valor"))
+            com = br_iso(x.get("com") or "")
+            if v is None or not com:
+                continue
+            out.append({"tipo": x.get("tipo") or "", "com": com, "pag": br_iso(x.get("pagamento") or ""), "valor": v})
+        out.sort(key=lambda x: x["com"], reverse=True)
+        return out
+
+    def dy12(self, tk, d=None):
+        d = d or self.ult_pregao
+        ini = (dt.date.fromisoformat(d) - dt.timedelta(days=365)).isoformat()
+        tot = sum(x["valor"] for x in self.proventos(tk) if ini < x["com"] <= d)
+        p = self.preco_em(tk, d)
+        return (tot, tot / p * 100) if p else (tot, None)
+
+
+# ---------------------------------------------------------------- indicadores
+def quartos(q: dict):
+    """Trimestres em ordem, como lista de (fim, valores)."""
+    return sorted(q.items())
+
+
+def ltm(q: dict, ate: str):
+    """Soma dos 4 trimestres que terminam no último trimestre <= ate, se forem consecutivos."""
+    lst = [x for x in quartos(q) if x[0] <= ate]
+    if len(lst) < 4:
+        return None, None
+    ult = lst[-4:]
+    ds = [dt.date.fromisoformat(f) for f, _ in ult]
+    for a, b in zip(ds, ds[1:]):
+        if not 80 <= (b - a).days <= 100:
+            return None, None
+    soma = {}
+    for _, v in ult:
+        for k, x in v.items():
+            soma[k] = soma.get(k, 0) + x
+    return ult[-1][0], soma
+
+
+def ultimo_ate(d: dict, ate: str):
+    ks = [k for k in d if k <= ate]
+    return (max(ks), d[max(ks)]) if ks else (None, None)
+
+
+def escala_acoes(B: Base, cnpj: str, ac: dict | None):
+    """Algumas empresas informam a quantidade de ações em milhares no ITR; a B3 dá o total em unidades e serve de régua."""
+    if not ac:
+        return ac
+    tot = ac.get("on", 0) + ac.get("pn", 0)
+    b3 = None
+    for t in B.emp[cnpj]["tickers"]:
+        b3 = num_br((B.prov.get(t["ticker"][:4]) or {}).get("acoes_totais"))
+        if b3:
+            break
+    if tot and b3 and 300 < b3 / tot < 3000:
+        return {k: v * 1000 for k, v in ac.items()}
+    return ac
+
+
+def valor_mercado(B: Base, cnpj: str, data: str, acoes: dict):
+    """Soma por classe: preço da classe × ações em circulação da classe."""
+    e = B.emp[cnpj]
+    por_classe = {}
+    tks = [(t["ticker"], t["classe"]) for t in e["tickers"] if t["classe"] != "UNIT"]
+    if not tks:   # só a unit consta no cadastro: usa as ações ON e PN negociadas com o mesmo código (ex.: KLBN3 e KLBN4)
+        raiz = e["tickers"][0]["ticker"][:4]
+        tks = [(raiz + "3", "ON"), (raiz + "4", "PN")]
+    for tk, classe in tks:
+        t = {"ticker": tk, "classe": classe}
+        s = B.serie(t["ticker"])
+        if not s:
+            continue
+        p = B.preco_em(t["ticker"], data)
+        if p is None:
+            continue
+        vol = sum(l[5] for l in s[-60:])
+        if t["classe"] not in por_classe or vol > por_classe[t["classe"]][1]:
+            por_classe[t["classe"]] = (p, vol)
+    if not por_classe or not acoes:
+        return None
+    on = max(acoes.get("on", 0) - acoes.get("on_tes", 0), 0)
+    pn = max(acoes.get("pn", 0) - acoes.get("pn_tes", 0), 0)
+    p_on = (por_classe.get("ON") or por_classe.get("PN"))[0]
+    p_pn = (por_classe.get("PN") or por_classe.get("ON"))[0]
+    v = on * p_on + pn * p_pn
+    return v if v > 0 else None
+
+
+def indicadores(B: Base, cnpj: str, data: str, disponivel: bool = True):
+    """Indicadores na data, com o último balanço conhecido nela (fim do trimestre + 45 dias, se disponivel=True)."""
+    b = B.bal.get(cnpj) or {}
+    corte = (dt.date.fromisoformat(data) - dt.timedelta(days=DISPONIVEL_DIAS)).isoformat() if disponivel else data
+    fim, s = ltm(b.get("q") or {}, corte)
+    if not fim:
+        return None
+    _, bal = ultimo_ate(b.get("bal") or {}, fim)
+    _, ac = ultimo_ate(b.get("acoes") or {}, data)
+    if not ac:
+        _, ac = ultimo_ate(b.get("acoes") or {}, "9999")
+    ac = escala_acoes(B, cnpj, ac)
+    vm = valor_mercado(B, cnpj, data, ac)
+    if not vm or not bal:
+        return None
+    fin = b.get("fin")
+    luc = s.get("lucro_ctrl", s.get("lucro"))
+    pl = bal.get("pl_ctrl", bal.get("pl"))
+    out = {"fim": fim, "vm": vm, "lucro": luc, "receita": s.get("receita"), "pl": pl, "fin": fin,
+           "pl_x": vm / luc if luc and luc > 0 else None,
+           "pvp": vm / pl if pl and pl > 0 else None,
+           "roe": luc / pl * 100 if luc is not None and pl and pl > 0 else None,
+           "ml": luc / s["receita"] * 100 if luc is not None and s.get("receita") else None}
+    if not fin:
+        ebitda = s.get("ebit", 0) + s.get("da", 0) if "ebit" in s else None
+        dl = bal.get("divida", 0) - bal.get("caixa", 0)
+        out.update({"ebitda": ebitda, "dl": dl,
+                    "ev_ebitda": (vm + dl) / ebitda if ebitda and ebitda > 0 else None,
+                    "dl_ebitda": dl / ebitda if ebitda and ebitda > 0 else None,
+                    "mebitda": ebitda / s["receita"] * 100 if ebitda is not None and s.get("receita") else None})
+    return out
+
+
+def historico_pl(B: Base, cnpj: str, anos: int = 5):
+    """P/L e P/VP no último pregão de cada mês."""
+    tk = principal(B, cnpj)
+    s = B.serie(tk)
+    if not s:
+        return []
+    fins = {}
+    for l in s:
+        fins[l[0][:7]] = l[0]
+    lim = (dt.date.fromisoformat(B.ult_pregao) - dt.timedelta(days=365 * anos)).isoformat()
+    out = []
+    for m, d in sorted(fins.items()):
+        if d < lim:
+            continue
+        i = indicadores(B, cnpj, d)
+        if i:
+            out.append((d, i["pl_x"], i["pvp"]))
+    return out
+
+
+def principal(B: Base, cnpj: str) -> str:
+    """Ticker mais negociado da empresa nos últimos 60 pregões."""
+    tks = [t["ticker"] for t in B.emp[cnpj]["tickers"] if B.serie(t["ticker"])]
+    if not tks:
+        return B.emp[cnpj]["tickers"][0]["ticker"]
+    return max(tks, key=lambda t: sum(l[5] for l in B.serie(t)[-60:]))
+
+
+# ---------------------------------------------------------------- html
+CSS_V = "1"
+
+
+def pagina(B, caminho, titulo, desc, corpo, ativo=""):
+    nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
+                  (("/", "Ações"), ("/acionistas/", "Acionistas"), ("/proventos/", "Proventos"), ("/sobre/", "Sobre")))
+    fam = " · ".join(f'<a href="{u}">{n}</a>' for n, u in FAMILIA)
+    return f"""<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
+<link rel="canonical" href="{BASE}{caminho}"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/estilo.css?v={CSS_V}"><script src="/app.js?v={CSS_V}" defer></script></head>
+<body><header class="topo"><div class="w topo-in">
+<a class="marca" href="/"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="7" fill="none" stroke="#3fb37f" stroke-width="2"/><rect x="8" y="15" width="3.5" height="8" fill="#3fb37f"/><rect x="13.3" y="9" width="3.5" height="14" fill="#fff"/><rect x="18.6" y="12" width="3.5" height="11" fill="#3fb37f"/></svg><span>Investimento <b>em Números</b></span></a>
+<nav aria-label="Principal">{nav}</nav>
+<label class="busca"><span class="sr">Buscar ticker ou empresa</span><input id="busca" type="search" placeholder="Buscar ticker ou empresa" autocomplete="off" data-indice="/busca.json"><ul id="busca-res" class="busca-res"></ul></label>
+</div></header>
+<main class="w">{corpo}</main>
+<footer class="w rodape"><p>Dados públicos da B3 (cotações e proventos) e da CVM (balanços, documentos e acionistas), organizados automaticamente. Último pregão: {data_br(B.ult_pregao)}. <strong>Sem recomendação de investimento.</strong></p>
+<p>Família em Números: {fam}</p></footer></body></html>"""
+
+
+def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=280, rot_y=lambda v: nf(v, 2), teto=None):
+    """Gráfico de linha simples: pontos = [(data, valor)]."""
+    pts = [(d, v) for d, v in pontos if v is not None and (teto is None or v <= teto)]
+    if len(pts) < 2:
+        return ""
+    vs = [v for _, v in pts]
+    lo, hi = min(vs), max(vs)
+    if hi == lo:
+        hi = lo + 1
+    pad = (hi - lo) * 0.08
+    lo, hi = lo - pad, hi + pad
+    PL, PR, PT, PB = 70, 12, 16, 34
+    x = lambda i: PL + (w - PL - PR) * i / (len(pts) - 1)
+    y = lambda v: PT + (h - PT - PB) * (1 - (v - lo) / (hi - lo))
+    g = ""
+    for k in range(4):
+        v = lo + (hi - lo) * k / 3
+        g += f'<line x1="{PL}" y1="{y(v):.1f}" x2="{w - PR}" y2="{y(v):.1f}" stroke="#e3e9ef"/><text x="{PL - 6}" y="{y(v) + 4:.1f}" text-anchor="end">{esc(rot_y(v))}</text>'
+    n = len(pts)
+    for k in range(4):
+        i = round((n - 1) * k / 3)
+        d = pts[i][0]
+        g += f'<text x="{x(i):.1f}" y="{h - 6}" text-anchor="{"start" if k == 0 else "end" if k == 3 else "middle"}">{MESES[int(d[5:7]) - 1]}/{d[2:4]}</text>'
+    tr = "".join(("L" if i else "M") + f"{x(i):.1f} {y(v):.1f}" for i, (_, v) in enumerate(pts))
+    g += f'<path d="{tr}L{x(n - 1):.1f} {h - PB}L{PL} {h - PB}Z" fill="{cor}" opacity=".09"/><path d="{tr}" fill="none" stroke="{cor}" stroke-width="2.2" stroke-linejoin="round"/>'
+    g += f'<circle cx="{x(n - 1):.1f}" cy="{y(pts[-1][1]):.1f}" r="4" fill="{cor}"/>'
+    return f'<svg class="graf" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(aria)}">{g}</svg>'
+
+
+def termometro(atual, hist, nome="P/L"):
+    vals = sorted(v for _, v, *_ in hist if v is not None and 0 < v < 200)
+    if atual is None or len(vals) < 12:
+        return ""
+    abaixo = sum(1 for v in vals if v > atual) / len(vals) * 100
+    pos = sum(1 for v in vals if v < atual) / len(vals) * 100
+    anos = round((dt.date.fromisoformat(hist[-1][0]) - dt.date.fromisoformat(hist[0][0])).days / 365)
+    med = vals[len(vals) // 2]
+    frase = (f"mais baixo que em {nf(abaixo, 0)}% dos meses dos últimos {anos} anos" if abaixo >= 50
+             else f"mais alto que em {nf(100 - abaixo, 0)}% dos meses dos últimos {anos} anos")
+    return (f'<div class="termo"><p><strong>Termômetro do {nome}:</strong> {mult(atual)} hoje, {frase}</p>'
+            f'<div class="termo-barra"><span style="left:{min(max(pos, 1), 99):.0f}%"></span></div>'
+            f'<div class="termo-leg"><span>mín.: {mult(vals[0])}</span><span>mediana: {mult(med)}</span><span>máx.: {mult(vals[-1])}</span></div></div>')
+
+
+def var_pct(s, dias):
+    if len(s) < 2:
+        return None
+    alvo = (dt.date.fromisoformat(s[-1][0]) - dt.timedelta(days=dias)).isoformat()
+    i = bisect.bisect_right([d for d, _ in s], alvo) - 1
+    return (s[-1][1] / s[i][1] - 1) * 100 if i >= 0 and s[i][1] else None
+
+
+def chip(v, rot):
+    if v is None:
+        return ""
+    cls = "up" if v > 0 else "dn" if v < 0 else ""
+    return f'<span class="chip {cls}">{rot} {pct(v, 1, True)}</span>'
+
+
+def pg_acao(B: Base, tk: str) -> str:
+    cnpj = B.tk_emp[tk]
+    e = B.emp[cnpj]
+    s = B.serie_ajustada(tk)
+    ult = B.ultimo(tk)
+    hoje_var = (s[-1][1] / s[-2][1] - 1) * 100 if len(s) >= 2 and s[-2][1] else None
+    classe = next(t["classe"] for t in e["tickers"] if t["ticker"] == tk)
+    seg = next((t["segmento"] for t in e["tickers"] if t["ticker"] == tk), "")
+    ind = indicadores(B, cnpj, B.ult_pregao)
+    hist = historico_pl(B, cnpj, 5)
+    tot12, dy = B.dy12(tk)
+
+    hero = f"""<section class="cd hero"><div>
+<p class="eyebrow">Ação {esc(classe)} · {esc(e['setor'] or 'setor não informado')}{' · ' + esc(seg) if seg else ''}</p>
+<h1>{esc(tk)} <span>{esc(e['nome'])}</span></h1>
+<div class="preco"><strong>{brl(ult[4]) if ult else '–'}</strong>{f'<span class="{"up" if hoje_var > 0 else "dn"}">{"▲" if hoje_var > 0 else "▼"} {pct(abs(hoje_var), 1)} no dia</span>' if hoje_var else ''}</div>
+<div class="chips">{chip(var_pct(s, 30), 'mês')}{chip(var_pct(s, 365), '12 meses')}<span class="chip">fechamento de {data_br(ult[0]) if ult else '–'}</span></div>
+</div><div class="acoes-btn"><button type="button" class="btn" data-carteira="{esc(tk)}">+ Minha carteira</button></div></section>"""
+
+    g1 = svg_linha([(d, v) for d, v in s if d >= (dt.date.fromisoformat(s[-1][0]) - dt.timedelta(days=365)).isoformat()], f"Cotação de {tk} em 12 meses", rot_y=lambda v: nf(v, 2)) if s else ""
+    g5 = svg_linha(s[::5], f"Cotação de {tk} em 5 anos", rot_y=lambda v: nf(v, 2)) if s else ""
+    graf = (f'<section class="cd"><div class="cab"><h2>Cotação</h2><div class="seg" role="group" aria-label="Período">'
+            f'<button type="button" class="on" data-per="1a">12 meses</button><button type="button" data-per="5a">5 anos</button></div></div>'
+            f'<p class="sm">Fechamento em R$, ajustado por desdobramentos e grupamentos</p><div data-per-graf="1a">{g1}</div><div data-per-graf="5a" hidden>{g5}</div></section>')
+
+    if ind:
+        fin = ind["fin"]
+        it = [("P/L", mult(ind["pl_x"])), ("P/VP", mult(ind["pvp"])), ("ROE", pct(ind["roe"])), ("Margem líquida", pct(ind["ml"]))]
+        if not fin:
+            it[2:2] = [("EV/EBITDA", mult(ind.get("ev_ebitda"))), ("Dív. líq./EBITDA", mult(ind.get("dl_ebitda")))]
+            it.append(("Margem EBITDA", pct(ind.get("mebitda"))))
+        it.append(("DY 12 meses", pct(dy)))
+        it.append(("Valor de mercado", brl_abrev(ind["vm"])))
+        tiles = "".join(f'<div class="ind"><p>{n}</p><strong>{v}</strong></div>' for n, v in it)
+        nota = (f'Preço de {data_br(B.ult_pregao)} com o balanço até o {trimestre_rot(ind["fim"])} (12 meses).'
+                + (" Empresa financeira: EBITDA e dívida líquida não se aplicam." if fin else ""))
+        indic = (f'<section class="cd"><h2>Indicadores</h2><p class="sm">{nota}</p><div class="inds">{tiles}</div>'
+                 f'{termometro(ind["pl_x"], hist)}</section>')
+    else:
+        indic = '<section class="cd"><h2>Indicadores</h2><p class="sm">Sem balanços trimestrais suficientes na CVM para calcular os indicadores.</p></section>'
+
+    # histórico dos múltiplos
+    hgraf = ""
+    if len(hist) >= 12:
+        vals = sorted(v for _, v, _ in hist if v and v > 0)
+        teto = vals[len(vals) // 2] * 4 if vals else None
+        gpl = svg_linha([(d, v) for d, v, _ in hist if v and v > 0], f"P/L mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 1), teto=teto)
+        gpv = svg_linha([(d, v) for d, _, v in hist if v], f"P/VP mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 2))
+        hgraf = (f'<div class="g2"><section class="cd"><h2>P/L ao longo do tempo</h2><p class="sm">Último pregão de cada mês, com o balanço conhecido na data. Meses com prejuízo ou P/L muito alto ficam de fora.</p>{gpl}</section>'
+                 f'<section class="cd"><h2>P/VP ao longo do tempo</h2><p class="sm">Último pregão de cada mês</p>{gpv}</section></div>')
+
+    # resultados trimestrais
+    b = B.bal.get(cnpj) or {}
+    qs = quartos(b.get("q") or {})[-8:][::-1]
+    res = ""
+    if qs:
+        linhas = ""
+        for fim, v in qs:
+            _, bal = ultimo_ate(b.get("bal") or {}, fim)
+            bal = bal or {}
+            ebitda = v.get("ebit", 0) + v.get("da", 0) if "ebit" in v else None
+            dl = (bal.get("divida", 0) - bal.get("caixa", 0)) if not b.get("fin") else None
+            ba = lambda x: brl_abrev(x).replace("R$ ", "")
+            linhas += (f'<tr><td>{trimestre_rot(fim)}</td><td>{ba(v.get("receita", 0))}</td>'
+                       + ("" if b.get("fin") else f'<td>{ba(ebitda) if ebitda is not None else "–"}</td>')
+                       + f'<td>{ba(v.get("lucro_ctrl", v.get("lucro", 0)))}</td>'
+                       + ("" if b.get("fin") else f'<td>{ba(dl) if dl is not None else "–"}</td>') + "</tr>")
+        cab = "<th>Trimestre</th><th>Receita</th>" + ("" if b.get("fin") else "<th>EBITDA</th>") + "<th>Lucro</th>" + ("" if b.get("fin") else "<th>Dív. líq.</th>")
+        res = (f'<section class="cd"><h2>Resultados trimestrais</h2><p class="sm">R$, consolidado, CVM (ITR e DFP). Lucro atribuído aos controladores.</p>'
+               f'<div class="tw"><table class="tb"><thead><tr>{cab}</tr></thead><tbody>{linhas}</tbody></table></div></section>')
+
+    # proventos
+    pv = B.proventos(tk)
+    prov = ""
+    if pv:
+        linhas = "".join(f'<tr><td>{esc(tipo_prov(x["tipo"]))}</td><td>{data_br(x["com"])}</td><td>{data_br(x["pag"]) or "a definir"}</td><td>{nf(x["valor"], 4)}</td></tr>' for x in pv[:12])
+        prov = (f'<section class="cd"><h2>Dividendos e JCP</h2><p class="sm">Total com data-com nos últimos 12 meses: <strong>{brl(tot12, 2)} por ação</strong>. Fonte: B3</p>'
+                f'<div class="tw"><table class="tb"><thead><tr><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead><tbody>{linhas}</tbody></table></div></section>')
+    duas = f'<div class="g2">{res}{prov}</div>' if res or prov else ""
+
+    # documentos
+    docs = B.docs.get(cnpj) or []
+    dhtml = ""
+    if docs:
+        itens = ""
+        for d_ent, cat, tipo, esp, assunto, link in docs[:40]:
+            tag = {"Fato Relevante": ("FATO RELEVANTE", "fr"), "Comunicado ao Mercado": ("COMUNICADO", "cm"), "Aviso aos Acionistas": ("AVISO AOS ACIONISTAS", "av")}[cat]
+            titulo = assunto or tipo or cat
+            itens += (f'<li data-cat="{tag[1]}"><span class="dt">{data_br(d_ent[:10])}</span><span class="tag {tag[1]}">{tag[0]}</span>'
+                      f'<a class="tit" href="{esc(link)}" rel="nofollow noopener">{esc(titulo)}</a></li>')
+        dhtml = (f'<section class="cd"><div class="cab"><div><h2>Fatos relevantes e comunicados</h2><p class="sm">Documentos entregues à CVM, do mais recente ao mais antigo</p></div>'
+                 f'<div class="seg" role="group" aria-label="Filtrar documentos"><button type="button" class="on" data-filtro="">Todos</button>'
+                 f'<button type="button" data-filtro="fr">Fatos relevantes</button><button type="button" data-filtro="cm">Comunicados</button>'
+                 f'<button type="button" data-filtro="av">Avisos</button></div></div><ul class="docs">{itens}</ul>'
+                 f'<p class="sm">Toque no título para abrir o documento na CVM.</p><button type="button" class="btn on mais" data-mais>Ver mais documentos</button></section>')
+
+    # acionistas
+    ac = B.acion.get(cnpj)
+    ahtml = ""
+    if ac and ac["lista"]:
+        mx = max(x["total"] for x in ac["lista"]) or 1
+        itens = ""
+        for x in [x for x in ac["lista"] if x["total"] >= 0.01][:12]:
+            nome = x["nome"]
+            link = (f'<a href="/acionistas/{slug_acionista(x)}/">{esc(nome)}</a>' if pagina_acionista(x) else esc(nome))
+            extra = ' <span class="ctrl">controlador</span>' if x["controlador"] else ""
+            itens += (f'<div class="ac"><div class="ac-l"><span>{link}{extra}</span><span>{pct(x["total"], 2)}</span></div>'
+                      f'<div class="ac-b"><i style="width:{x["total"] / mx * 100:.1f}%"></i></div></div>')
+        ahtml = (f'<section class="cd"><h2>Principais acionistas</h2><p class="sm">Formulário de Referência (CVM), posição de {data_br(ac["data"])}, '
+                 f'% do total de ações. Clique no acionista para ver em que mais ele investe.</p><div class="acs">{itens}</div></section>')
+
+    # pares
+    pares = sorted((c for c, x in B.emp.items() if x["setor"] == e["setor"] and c != cnpj and B.bal.get(c)), key=lambda c: -(indicadores_cache(B, c) or {}).get("vm", 0))[:6]
+    phtml = ""
+    if pares and e["setor"]:
+        linhas = ""
+        for c in [cnpj] + pares:
+            i = indicadores_cache(B, c)
+            if not i:
+                continue
+            t = principal(B, c)
+            nome = f'<strong>{esc(t)}</strong>' if c == cnpj else f'<a href="/acoes/{t.lower()}/">{esc(t)}</a>'
+            linhas += (f'<tr{" class=hl" if c == cnpj else ""}><td>{nome}</td><td>{mult(i["pl_x"])}</td><td>{mult(i["pvp"])}</td>'
+                       f'<td>{mult(i.get("ev_ebitda"))}</td><td>{pct(i["roe"])}</td><td>{pct(B.dy12(t)[1])}</td><td>{brl_abrev(i["vm"])}</td></tr>')
+        phtml = (f'<section class="cd"><h2>Comparação com o setor</h2><p class="sm">{esc(e["setor"])} · mesmo dia de preço, balanço mais recente de cada empresa</p>'
+                 f'<div class="tw"><table class="tb"><thead><tr><th>Ação</th><th>P/L</th><th>P/VP</th><th>EV/EBITDA</th><th>ROE</th><th>DY 12m</th><th>Valor de mercado</th></tr></thead>'
+                 f'<tbody>{linhas}</tbody></table></div></section>')
+
+    outros = [t["ticker"] for t in e["tickers"] if t["ticker"] != tk and B.serie(t["ticker"])]
+    ohtml = (f'<p class="sm">Outras ações da empresa: ' + " · ".join(f'<a href="/acoes/{t.lower()}/">{t}</a>' for t in outros) + "</p>") if outros else ""
+    corpo = (f'<p class="sm migalha"><a href="/">Ações</a> › {esc(tk)}</p>{hero}<div class="g2">{graf}{indic}</div>{hgraf}{duas}{dhtml}'
+             f'<div class="g2">{ahtml}{phtml}</div>{ohtml}')
+    desc = (f"{tk} ({e['nome']}): cotação, P/L, P/VP, dividendos, fatos relevantes, resultados trimestrais e principais acionistas. Dados da B3 e da CVM.")
+    return pagina(B, f"/acoes/{tk.lower()}/", f"{tk}: cotação, indicadores, dividendos e fatos relevantes", desc, corpo)
+
+
+_CACHE_IND = {}
+
+
+def indicadores_cache(B, cnpj):
+    if cnpj not in _CACHE_IND:
+        _CACHE_IND[cnpj] = indicadores(B, cnpj, B.ult_pregao)
+    return _CACHE_IND[cnpj]
+
+
+# ---------------------------------------------------------------- acionistas
+SUFIXOS = re.compile(r"\b(inc|ltd|ltda|llc|lp|plc|corp|corporation|co|company|s ?a|s ?a ?r ?l|limited|the)\b")
+
+
+PREFIXOS_ACIONISTA = re.compile(r"^(fundos?( de investimento)? (administrados?|geridos?|sob gest[aã]o)( pel[ao]s?| por)?|carteiras? (administradas?|geridas?) por)\s+", re.I)
+
+
+def nome_acionista(nome: str) -> str:
+    """Nome para exibir: sem observações entre parênteses nem 'fundos geridos por'."""
+    n = re.sub(r"\s*[\(\[].*?[\)\]]", "", nome).strip(" -–,;")
+    n = re.sub(r"\s+[-–]\s+[A-Z0-9]{3,}$", "", n)
+    return PREFIXOS_ACIONISTA.sub("", n).strip() or nome
+
+
+def chave_acionista(x) -> str:
+    n = unicodedata.normalize("NFD", nome_acionista(x["nome"])).encode("ascii", "ignore").decode().lower()
+    n = SUFIXOS.sub(" ", re.sub(r"[^a-z0-9 ]+", " ", n))
+    return re.sub(r"[^a-z0-9]", "", n)
+
+
+def pagina_acionista(x) -> bool:
+    """Só empresas, fundos e entidades (pessoa jurídica) ganham página; pessoas físicas, não."""
+    if NAO_ACIONISTA.match(x["nome"]):
+        return False
+    tipo = (x.get("tipo") or "").lower()
+    if "fís" in tipo or "fis" in tipo or tipo.startswith("pf"):
+        return False
+    return "jur" in tipo or tipo.startswith("pj") or len(re.sub(r"\D", "", x.get("doc") or "")) == 14 or "estrangeir" in tipo
+
+
+_SLUGS = {}
+
+
+def slug_acionista(x) -> str:
+    return _SLUGS.get(chave_acionista(x)) or slugify(x["nome"])
+
+
+def monta_acionistas(B: Base) -> dict:
+    grupos = {}
+    for cnpj, a in B.acion.items():
+        for x in a["lista"]:
+            if not pagina_acionista(x) or x["total"] < 1:
+                continue
+            k = chave_acionista(x)
+            g = grupos.setdefault(k, {"nomes": {}, "pos": []})
+            nm = nome_acionista(x["nome"])
+            g["nomes"][nm] = g["nomes"].get(nm, 0) + 1
+            g["pos"].append((cnpj, x, a["data"]))
+    usados = set()
+    for k, g in grupos.items():
+        nome = max(g["nomes"], key=g["nomes"].get)
+        g["nome"] = nome
+        s = slugify(nome) or k
+        while s in usados:
+            s += "-2"
+        usados.add(s)
+        _SLUGS[k] = s
+        g["slug"] = s
+    return grupos
+
+
+def pg_acionista(B: Base, g: dict) -> str:
+    linhas = ""
+    for cnpj, x, d in sorted(g["pos"], key=lambda p: -p[1]["total"]):
+        tk = principal(B, cnpj)
+        linhas += (f'<tr><td class="nm"><a href="/acoes/{tk.lower()}/"><strong>{esc(tk)}</strong></a><br><span class="sm">{esc(B.emp[cnpj]["nome"])}</span></td>'
+                   f'<td>{pct(x["on"], 2) if x["on"] is not None else "–"}</td><td>{pct(x["pn"], 2) if x["pn"] is not None else "–"}</td>'
+                   f'<td><strong>{pct(x["total"], 2)}</strong></td><td>{"sim" if x["controlador"] else ""}</td><td>{data_br(d)}</td></tr>')
+    n = len(g["pos"])
+    corpo = (f'<p class="sm migalha"><a href="/acionistas/">Acionistas</a> › {esc(g["nome"])}</p>'
+             f'<section class="cd hero"><div><p class="eyebrow">Acionista</p><h1>{esc(g["nome"])}</h1>'
+             f'<p class="lede">Participação relevante em {n} {"empresa" if n == 1 else "empresas"} listadas na B3, segundo o Formulário de Referência de cada uma.</p></div></section>'
+             f'<section class="cd"><h2>Onde investe</h2><p class="sm">Participações informadas pelas empresas à CVM (em geral, a partir de 5% de uma classe de ações).</p>'
+             f'<div class="tw"><table class="tb"><thead><tr><th>Empresa</th><th>% ON</th><th>% PN</th><th>% total</th><th>Controlador</th><th>Posição em</th></tr></thead><tbody>{linhas}</tbody></table></div></section>')
+    return pagina(B, f"/acionistas/{g['slug']}/", f"{g['nome']}: participações em empresas da B3", f"Empresas da B3 em que {g['nome']} tem participação relevante, com percentual de ações ON, PN e total.", corpo, "/acionistas/")
+
+
+def pg_acionistas(B: Base, grupos: dict) -> str:
+    lst = sorted(grupos.values(), key=lambda g: (-len(g["pos"]), g["nome"]))
+    linhas = "".join(f'<tr><td><a href="/acionistas/{g["slug"]}/">{esc(g["nome"])}</a></td><td>{len(g["pos"])}</td></tr>' for g in lst)
+    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Acionistas</p><h1>Quem são os grandes acionistas da bolsa</h1>'
+             f'<p class="lede">Gestoras, fundos de pensão, empresas e governos com participação relevante em empresas da B3. Clique para ver a carteira de cada um.</p></div></section>'
+             f'<section class="cd"><div class="tw"><table class="tb"><thead><tr><th>Acionista</th><th>Empresas</th></tr></thead><tbody>{linhas}</tbody></table></div></section>')
+    return pagina(B, "/acionistas/", "Grandes acionistas das empresas da B3", "Lista de gestoras, fundos e empresas com participação relevante em companhias abertas brasileiras.", corpo, "/acionistas/")
+
+
+# ---------------------------------------------------------------- início e proventos
+def pg_inicio(B: Base, acoes: list) -> str:
+    linhas = []
+    for tk in acoes:
+        cnpj = B.tk_emp[tk]
+        i = indicadores_cache(B, cnpj)
+        s = B.serie(tk)
+        dia = (s[-1][4] / s[-2][4] - 1) * 100 if len(s) >= 2 and s[-2][4] else None
+        linhas.append((i["vm"] if i else 0, tk, cnpj, i, dia))
+    linhas.sort(key=lambda x: -x[0])
+    tab = "".join(f'<tr><td class="nm"><a href="/acoes/{tk.lower()}/"><strong>{tk}</strong></a><br><span class="sm">{esc(B.emp[c]["nome"][:34])}</span></td>'
+                  f'<td>{brl(B.ultimo(tk)[4])}</td><td class="{"up" if (d or 0) > 0 else "dn" if (d or 0) < 0 else ""}">{pct(d, 1, True)}</td>'
+                  f'<td>{mult(i["pl_x"]) if i else "–"}</td><td>{mult(i["pvp"]) if i else "–"}</td><td>{pct(B.dy12(tk)[1])}</td></tr>'
+                  for _, tk, c, i, d in linhas)
+    com_dia = [(x[4], x[1]) for x in linhas if x[4] is not None and sum(l[5] for l in B.serie(x[1])[-1:]) > 5e6]
+    altas = sorted(com_dia, reverse=True)[:5]
+    baixas = sorted(com_dia)[:5]
+    lista = lambda xs: "".join(f'<li><a href="/acoes/{t.lower()}/">{t}</a><span class="{"up" if v > 0 else "dn"}">{pct(v, 1, True)}</span></li>' for v, t in xs)
+    # fatos relevantes recentes
+    recentes = sorted(((d[0], c, d) for c, ds in B.docs.items() for d in ds[:5] if d[1] == "Fato Relevante" and c in B.emp), reverse=True)[:12]
+    fr = "".join(f'<li><span class="dt">{data_br(d[0][:10])}</span><a href="/acoes/{principal(B, c).lower()}/">{principal(B, c)}</a><span class="tit">{esc(d[4] or d[2])}</span></li>' for _, c, d in recentes)
+    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Bolsa brasileira</p><h1>Ações da B3 em números</h1>'
+             f'<p class="lede">Cotação, indicadores, balanços, fatos relevantes, proventos e acionistas de {len(acoes)} ações, com dados públicos da B3 e da CVM. Fechamento de {data_br(B.ult_pregao)}.</p></div></section>'
+             f'<div class="g3"><section class="cd"><h2>Maiores altas do dia</h2><ul class="mini">{lista(altas)}</ul></section>'
+             f'<section class="cd"><h2>Maiores baixas do dia</h2><ul class="mini">{lista(baixas)}</ul></section>'
+             f'<section class="cd"><h2>Fatos relevantes recentes</h2><ul class="mini fr">{fr}</ul></section></div>'
+             f'<section class="cd"><h2>Todas as ações</h2><p class="sm">Do maior valor de mercado para o menor</p><div class="tw"><table class="tb">'
+             f'<thead><tr><th>Ação</th><th>Preço</th><th>Dia</th><th>P/L</th><th>P/VP</th><th>DY 12m</th></tr></thead><tbody>{tab}</tbody></table></div></section>')
+    return pagina(B, "/", "Ações da B3: cotação, indicadores, dividendos e fatos relevantes", "Cotação, P/L, P/VP, dividendos, fatos relevantes e acionistas de todas as ações da B3, com dados públicos.", corpo, "/")
+
+
+def pg_proventos(B: Base, acoes: list) -> str:
+    hoje = B.ult_pregao
+    prox, rec = [], []
+    for tk in acoes:
+        for x in B.proventos(tk):
+            if x["com"] >= hoje:
+                prox.append((x["com"], tk, x))
+            elif x["com"] >= (dt.date.fromisoformat(hoje) - dt.timedelta(days=30)).isoformat():
+                rec.append((x["com"], tk, x))
+    linha = lambda c, tk, x: (f'<tr><td><a href="/acoes/{tk.lower()}/">{tk}</a></td><td>{esc(tipo_prov(x["tipo"]))}</td><td>{data_br(x["com"])}</td>'
+                              f'<td>{data_br(x["pag"]) or "a definir"}</td><td>{nf(x["valor"], 4)}</td></tr>')
+    cab = "<thead><tr><th>Ação</th><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead>"
+    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Proventos</p><h1>Dividendos e JCP</h1><p class="lede">Datas-com à frente e proventos anunciados nos últimos 30 dias. Fonte: B3.</p></div></section>'
+             f'<section class="cd"><h2>Próximas datas-com</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(prox, key=lambda p: (p[0], p[1])))}</tbody></table></div></section>'
+             f'<section class="cd"><h2>Últimos 30 dias</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(rec, key=lambda p: (p[0], p[1]), reverse=True))}</tbody></table></div></section>')
+    return pagina(B, "/proventos/", "Dividendos e JCP: próximas datas-com", "Próximas datas-com e proventos recentes de todas as ações da B3.", corpo, "/proventos/")
+
+
+def pg_sobre(B: Base) -> str:
+    corpo = ('<section class="cd hero"><div><p class="eyebrow">Sobre</p><h1>Como o site funciona</h1></div></section><section class="cd"><ul class="lista">'
+             '<li><strong>Cotações:</strong> arquivo oficial de cotações da B3 (COTAHIST), atualizado a cada pregão. O gráfico é ajustado por desdobramentos e grupamentos.</li>'
+             '<li><strong>Balanços:</strong> ITR e DFP da CVM (dados abertos), consolidado quando existe. Trimestres calculados pela diferença dos valores acumulados no ano.</li>'
+             '<li><strong>Indicadores:</strong> preço do último pregão com o lucro dos últimos 12 meses e o patrimônio do último balanço. EBITDA = lucro operacional (antes do resultado financeiro) + depreciação e amortização do fluxo de caixa. Dívida líquida = empréstimos e financiamentos − caixa e aplicações. Pode diferir do número divulgado pela empresa.</li>'
+             '<li><strong>Histórico de P/L e P/VP:</strong> usa, em cada data, só os balanços conhecidos até ela (fim do trimestre + 45 dias).</li>'
+             '<li><strong>Proventos:</strong> B3 (página de cada empresa listada).</li>'
+             '<li><strong>Fatos relevantes e comunicados:</strong> documentos entregues à CVM (IPE). A base aberta da CVM é atualizada semanalmente.</li>'
+             '<li><strong>Acionistas:</strong> Formulário de Referência (CVM), posição acionária. Pessoas físicas não ganham página própria.</li>'
+             '<li>Não fazemos recomendação de investimento. Os dados são públicos e organizados automaticamente; confira sempre a fonte antes de decidir.</li></ul></section>')
+    return pagina(B, "/sobre/", "Como o site funciona", "Fontes e métodos do Investimento em Números.", corpo, "/sobre/")
+
+
+# ---------------------------------------------------------------- saída
+def escrever(saida: Path, caminho: str, conteudo: str):
+    destino = saida / caminho.lstrip("/")
+    if caminho.endswith("/"):
+        destino = destino / "index.html"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    if PREFIXO and destino.suffix == ".html":
+        conteudo = re.sub(r'(href|src|data-indice)="/(?!/)', lambda m: f'{m.group(1)}="{PREFIXO}/', conteudo)
+    if PREFIXO and destino.name == "busca.json":
+        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/')
+    destino.write_text(conteudo, encoding="utf-8")
+
+
+def gerar(saida: Path) -> int:
+    B = Base()
+    if saida.exists():
+        shutil.rmtree(saida)
+    saida.mkdir(parents=True)
+    for f in (RAIZ / "site").iterdir():
+        shutil.copy(f, saida / f.name)
+    lim = (dt.date.fromisoformat(B.ult_pregao) - dt.timedelta(days=30)).isoformat()
+    acoes = sorted(tk for tk in B.tk_emp if B.serie(tk) and B.serie(tk)[-1][0] >= lim)
+    grupos = monta_acionistas(B)
+    paginas = ["/", "/acionistas/", "/proventos/", "/sobre/"]
+    escrever(saida, "/", pg_inicio(B, acoes))
+    escrever(saida, "/acionistas/", pg_acionistas(B, grupos))
+    escrever(saida, "/proventos/", pg_proventos(B, acoes))
+    escrever(saida, "/sobre/", pg_sobre(B))
+    for tk in acoes:
+        escrever(saida, f"/acoes/{tk.lower()}/", pg_acao(B, tk))
+        paginas.append(f"/acoes/{tk.lower()}/")
+    for g in grupos.values():
+        escrever(saida, f"/acionistas/{g['slug']}/", pg_acionista(B, g))
+        paginas.append(f"/acionistas/{g['slug']}/")
+    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
+    escrever(saida, "/busca.json", json.dumps(busca, ensure_ascii=False, separators=(",", ":")))
+    hoje = dt.date.today().isoformat()
+    escrever(saida, "/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+             + "".join(f"<url><loc>{BASE}{p}</loc><lastmod>{hoje}</lastmod></url>" for p in paginas) + "</urlset>")
+    escrever(saida, "/robots.txt", f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n")
+    if not PREFIXO:
+        escrever(saida, "/CNAME", BASE.split("//")[1] + "\n")
+    escrever(saida, "/.nojekyll", "")
+    print(f"{len(paginas)} páginas geradas em {saida} (último pregão {B.ult_pregao}, {len(acoes)} ações, {len(grupos)} acionistas)")
+    return 0
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--saida", default=str(RAIZ / "docs"))
+    raise SystemExit(gerar(Path(ap.parse_args().saida)))

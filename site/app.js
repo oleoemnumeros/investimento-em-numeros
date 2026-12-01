@@ -1,0 +1,31 @@
+(function(){
+  // período do gráfico
+  document.querySelectorAll('[data-per]').forEach(function(b){b.addEventListener('click',function(){
+    var cd=b.closest('.cd');cd.querySelectorAll('[data-per]').forEach(function(x){x.classList.toggle('on',x===b)});
+    cd.querySelectorAll('[data-per-graf]').forEach(function(g){g.hidden=g.getAttribute('data-per-graf')!==b.getAttribute('data-per')});
+  })});
+  // filtro de documentos
+  document.querySelectorAll('[data-filtro]').forEach(function(b){b.addEventListener('click',function(){
+    var cd=b.closest('.cd'),f=b.getAttribute('data-filtro');cd.querySelectorAll('[data-filtro]').forEach(function(x){x.classList.toggle('on',x===b)});
+    cd.querySelectorAll('.docs li').forEach(function(li){li.hidden=!!f&&li.getAttribute('data-cat')!==f});
+    if(f){cd.querySelector('.docs').classList.add('tudo');var m=cd.querySelector('[data-mais]');if(m)m.hidden=true}
+  })});
+  // ver mais documentos
+  document.querySelectorAll('[data-mais]').forEach(function(b){b.addEventListener('click',function(){var u=b.closest('.cd').querySelector('.docs');u.classList.add('tudo');b.hidden=true})});
+  // minha carteira (salva no navegador)
+  function cart(){try{return JSON.parse(localStorage.getItem('carteira')||'[]')}catch(e){return []}}
+  function salva(c){try{localStorage.setItem('carteira',JSON.stringify(c))}catch(e){}}
+  document.querySelectorAll('[data-carteira]').forEach(function(b){
+    var tk=b.getAttribute('data-carteira');function pinta(){var on=cart().indexOf(tk)>=0;b.classList.toggle('on',on);b.textContent=on?'✓ Na minha carteira':'+ Minha carteira'}
+    pinta();b.addEventListener('click',function(){var c=cart(),i=c.indexOf(tk);if(i>=0)c.splice(i,1);else c.push(tk);salva(c);pinta()});
+  });
+  // busca
+  var inp=document.getElementById('busca'),res=document.getElementById('busca-res'),idx=null;
+  function norm(t){return (t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()}
+  if(inp){inp.addEventListener('input',function(){
+    var q=norm(inp.value.trim());if(!q){res.innerHTML='';return}
+    function mostra(){var r=idx.filter(function(x){return norm(x[0]).indexOf(q)>=0||norm(x[1]).indexOf(q)>=0}).slice(0,8);
+      res.innerHTML=r.map(function(x){var a=document.createElement('a');a.href=x[2];a.textContent=x[0]+' · '+x[1];return '<li>'+a.outerHTML+'</li>'}).join('')}
+    if(idx)mostra();else fetch(inp.getAttribute('data-indice')).then(function(r){return r.json()}).then(function(d){idx=d;mostra()});
+  })}
+})();
