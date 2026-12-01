@@ -11,6 +11,7 @@ import datetime as dt
 import html
 import json
 import math
+from decimal import ROUND_HALF_UP, Decimal
 import re
 import shutil
 import unicodedata
@@ -412,7 +413,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "10"
+CSS_V = "11"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
@@ -971,12 +972,26 @@ def calculadoras(B, tk, cnpj, ind, preco):
         return ""
     v = lambda x, c=2: "" if x is None else nf(x, c).replace(".", "")
     unid = "por unit" if n and n > 1 else "por ação"
+    # resultado já calculado no HTML (quem lê sem JavaScript, como o Google, vê o número); o navegador recalcula ao editar
+    def meio_acima(x, casas):   # arredonda como o navegador (meio para cima sobre o número escrito por extenso)
+        return float(Decimal(repr(x)).quantize(Decimal(1).scaleb(-casas), rounding=ROUND_HALF_UP))
+    def res(valor, vazio="–"):
+        if valor is None:
+            return vazio, "–", ""
+        m = (valor / preco - 1) * 100
+        return (brl(meio_acima(valor, 2)), f'{"+" if m > 0 else "−" if m < 0 else ""}{nf(meio_acima(abs(m), 1), 1)}%',
+                ("up" if m > 0 else "dn" if m < 0 else ""))
+    # mesmos números arredondados que aparecem nos campos, para o navegador chegar ao mesmo resultado
+    m5r, lr, vr = (round(media5, 4) if media5 else None), (round(lpa, 2) if lpa is not None else None), (round(vpa, 2) if vpa is not None else None)
+    bz_v, bz_m, bz_c = res(m5r / 0.06 if m5r else None)
+    gr_v, gr_m, gr_c = res(math.sqrt(22.5 * lr * vr) if lr and vr and lr > 0 and vr > 0 else None,
+                           "não se aplica (LPA ou VPA ≤ 0)")
     bazin = (f'<div class="calc" data-calc="bazin" data-preco="{preco}"><h3>Fórmula de Bazin</h3>'
              f'<p class="formula">dividendos médios por ano ÷ taxa mínima desejada</p>'
              f'<div class="calc-in"><label>Dividendos + JCP médios {unid} (R$)<input inputmode="decimal" data-c="d" value="{v(media5, 4)}"></label>'
              f'<label>Taxa (% ao ano)<input inputmode="decimal" data-c="t" value="6"></label></div>'
-             f'<p class="calc-res">Resultado da fórmula: <strong data-r="v">–</strong></p>'
-             f'<p class="calc-res">Diferença para o preço de {brl(preco)}: <strong data-r="m">–</strong></p>'
+             f'<p class="calc-res">Resultado da fórmula: <strong data-r="v">{bz_v}</strong></p>'
+             f'<p class="calc-res">Diferença para o preço de {brl(preco)}: <strong data-r="m" class="{bz_c}">{bz_m}</strong></p>'
              f'<p class="sm">Preenchido com a média de {anos5[0] if anos5 else ""} a {anos5[-1] if anos5 else ""} (anos completos, pela data-com, ajustada por desdobramentos): '
              + " · ".join(f"{a}: {nf(dps.get(a, 0.0), 2)}" for a in anos5) +
              '. 2025 pode incluir antecipações de dezembro por causa da nova tributação. Troque os números para testar outros cenários.</p></div>') if media5 else ""
@@ -985,8 +1000,8 @@ def calculadoras(B, tk, cnpj, ind, preco):
               f'<div class="calc-in"><label>LPA, lucro {unid} em 12 meses (R$)<input inputmode="decimal" data-c="l" value="{v(lpa)}"></label>'
               f'<label>VPA, patrimônio {unid} (R$)<input inputmode="decimal" data-c="p" value="{v(vpa)}"></label>'
               f'<label>Fator (15 × 1,5)<input inputmode="decimal" data-c="f" value="22,5"></label></div>'
-              f'<p class="calc-res">Resultado da fórmula: <strong data-r="v">–</strong></p>'
-              f'<p class="calc-res">Diferença para o preço de {brl(preco)}: <strong data-r="m">–</strong></p>'
+              f'<p class="calc-res">Resultado da fórmula: <strong data-r="v">{gr_v}</strong></p>'
+              f'<p class="calc-res">Diferença para o preço de {brl(preco)}: <strong data-r="m" class="{gr_c}">{gr_m}</strong></p>'
               f'<p class="sm">LPA e VPA com o lucro dos últimos 12 meses e o patrimônio do último balanço (controladores), divididos pelas ações em circulação'
               f'{f" e multiplicados por {n} (ações por unit)" if n and n > 1 else ""}. A fórmula não funciona com prejuízo ou patrimônio negativo.</p></div>') if lpa is not None and vpa is not None else ""
     if not bazin and not graham:
