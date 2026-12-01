@@ -16,6 +16,7 @@ from collections import defaultdict
 from comum import CVM, DADOS, baixa, csv_do_zip, grava_json, le_json, log, nomes_zip, num
 
 HOJE = dt.date.today()
+ANO_INI_BALANCO = 2019
 CATEGORIAS_DOC = {"Fato Relevante", "Comunicado ao Mercado", "Aviso aos Acionistas"}
 
 
@@ -73,124 +74,145 @@ def _conta_lucro(linhas):
     return lucro, atrib
 
 
-def balancos(emp: dict) -> dict:
-    """Valores trimestrais (DRE e D&A, por diferença do acumulado no ano) e saldos de balanço, de ITR e DFP."""
-    alvo = set(emp)
-    # acumulado: (cnpj, dt_ini, dt_fim) -> {conta: valor}; balanço: (cnpj, dt_refer) -> {...}
-    acum = defaultdict(dict)
-    saldos = defaultdict(dict)
-    acoes = {}
-    fin = {}
-    versao = {}
+def extrai(doc: str, ano: int, anual: bool, alvo: set) -> dict | None:
+    """Extrai de um zip ITR/DFP: acumulados de DRE e D&A, saldos de balanço, ações e tipo (financeira ou não)."""
+    try:
+        z = baixa(f"{CVM}/DOC/{doc}/DADOS/{doc.lower()}_cia_aberta_{ano}.zip", timeout=600)
+    except FileNotFoundError:
+        return None
+    acum, saldos, acoes, fin = defaultdict(dict), defaultdict(dict), {}, {}
+    pre = f"{doc.lower()}_cia_aberta_"
+    nomes = nomes_zip(z)
 
-    def pega(z, nome, tipo, anual):
-        cons = {}
-        if nome not in nomes_zip(z):
+    def ultimas_versoes(nome):
+        cons, versao = {}, {}
+        if nome not in nomes:
             return cons
         for r in csv_do_zip(z, nome):
             if r["CNPJ_CIA"] not in alvo or r["ORDEM_EXERC"] != "ÚLTIMO":
                 continue
             k = (r["CNPJ_CIA"], r["DT_REFER"])
             v = int(r["VERSAO"] or 0)
-            if v < versao.get((tipo, anual) + k, -1):
+            if v < versao.get(k, -1):
                 continue
-            if v > versao.get((tipo, anual) + k, -1):
-                versao[(tipo, anual) + k] = v
-                cons.pop(k, None)
-            cons.setdefault(k, []).append(r)
+            if v > versao.get(k, -1):
+                versao[k] = v
+                cons[k] = []
+            cons[k].append(r)
         return cons
 
-    for ano in range(HOJE.year - 3, HOJE.year + 1):
+    for dem in ("DRE", "BPA", "BPP", "DFC_MI"):
+        por = {}
+        for esc in ("con", "ind"):
+            for k, rows in ultimas_versoes(f"{pre}{dem}_{esc}_{ano}.csv").items():
+                por.setdefault(k, rows)   # consolidado primeiro; individual só se não houver consolidado
+        for (cnpj, dref), rows in por.items():
+            mult = 1000.0 if rows[0]["ESCALA_MOEDA"].upper() == "MIL" else 1.0
+            if dem in ("DRE", "DFC_MI"):
+                grupos = defaultdict(list)
+                for r in rows:
+                    grupos[(r["DT_INI_EXERC"], r["DT_FIM_EXERC"])].append(r)
+                if dem == "DRE":
+                    d301 = next((r["DS_CONTA"] for r in rows if r["CD_CONTA"] == "3.01"), "")
+                    fin[cnpj] = not d301.lower().startswith("receita de venda")
+                for (ini, fim), rr in grupos.items():
+                    reg = acum[f"{cnpj}|{ini}|{fim}"]
+                    if dem == "DRE":
+                        lucro, atrib = _conta_lucro([(r["CD_CONTA"], r["DS_CONTA"]) for r in rr])
+                        val = {r["CD_CONTA"]: num(r["VL_CONTA"]) for r in rr}
+                        reg["receita"] = (val.get("3.01") or 0) * mult
+                        if not fin[cnpj]:
+                            reg["ebit"] = (val.get("3.05") or 0) * mult
+                        if lucro:
+                            reg["lucro"] = (val.get(lucro) or 0) * mult
+                            reg["lucro_ctrl"] = ((val.get(atrib) if atrib else None) or val.get(lucro) or 0) * mult
+                    else:
+                        reg["da"] = mult * sum(abs(num(r["VL_CONTA"]) or 0) for r in rr if r["CD_CONTA"].startswith("6.01.01.")
+                                               and re.search(r"deprecia|amortiza|exaust", r["DS_CONTA"], re.I)
+                                               and not re.search(r"custo.{0,20}(capta|transa)|ágio|agio|juros|arrendamento financeiro", r["DS_CONTA"], re.I))
+            else:
+                reg = saldos[f"{cnpj}|{dref}"]
+                val = {r["CD_CONTA"]: (num(r["VL_CONTA"]) or 0) * mult for r in rows}
+                ds = {r["CD_CONTA"]: r["DS_CONTA"].lower() for r in rows}
+                if dem == "BPA":
+                    reg["ativo"] = val.get("1", 0)
+                    reg["caixa"] = val.get("1.01.01", 0) + val.get("1.01.02", 0)
+                else:
+                    pl = next((c for c in val if c.count(".") == 1 and ds[c].startswith("patrimônio líquido")), None)
+                    if pl:
+                        reg["pl"] = val[pl]
+                        nc = next((c for c in val if c.startswith(pl + ".") and "não controladores" in ds[c]), None)
+                        reg["pl_ctrl"] = val[pl] - (val.get(nc, 0) if nc else 0)
+                    reg["divida"] = val.get("2.01.04", 0) + val.get("2.02.01", 0)
+    nome_cc = f"{pre}composicao_capital_{ano}.csv"
+    if nome_cc in nomes:
+        for r in csv_do_zip(z, nome_cc):
+            if r["CNPJ_CIA"] in alvo:
+                acoes[f"{r['CNPJ_CIA']}|{r['DT_REFER']}"] = {
+                    "on": num(r["QT_ACAO_ORDIN_CAP_INTEGR"]) or 0, "pn": num(r["QT_ACAO_PREF_CAP_INTEGR"]) or 0,
+                    "on_tes": num(r["QT_ACAO_ORDIN_TESOURO"]) or 0, "pn_tes": num(r["QT_ACAO_PREF_TESOURO"]) or 0}
+    return {"acum": dict(acum), "saldos": dict(saldos), "acoes": acoes, "fin": fin}
+
+
+def balancos(emp: dict) -> dict:
+    """Valores trimestrais (DRE e D&A, por diferença do acumulado no exercício) e saldos de balanço, de ITR e DFP.
+    Anos fechados há mais de um ano ficam guardados em data/cache/ e não são baixados de novo."""
+    alvo = set(emp)
+    acum, saldos, acoes, fin = {}, {}, {}, {}
+    for ano in range(ANO_INI_BALANCO, HOJE.year + 1):
         for doc, anual in (("DFP", True), ("ITR", False)):
             if anual and ano == HOJE.year:
                 continue
-            try:
-                z = baixa(f"{CVM}/DOC/{doc}/DADOS/{doc.lower()}_cia_aberta_{ano}.zip", timeout=600)
-            except FileNotFoundError:
-                log(f"  {doc} {ano}: não publicado")
-                continue
-            pre = f"{doc.lower()}_cia_aberta_"
-            for dem in ("DRE", "BPA", "BPP", "DFC_MI"):
-                por = {}
-                for esc in ("con", "ind"):
-                    for k, rows in pega(z, f"{pre}{dem}_{esc}_{ano}.csv", f"{dem}_{esc}", anual).items():
-                        por.setdefault(k, rows)   # consolidado primeiro; individual só se não houver consolidado
-                for (cnpj, dref), rows in por.items():
-                    mult = 1000.0 if rows[0]["ESCALA_MOEDA"].upper() == "MIL" else 1.0
-                    if dem == "DRE":
-                        d301 = next((r["DS_CONTA"] for r in rows if r["CD_CONTA"] == "3.01"), "")
-                        fin[cnpj] = not d301.lower().startswith("receita de venda")
-                        grupos = defaultdict(list)
-                        for r in rows:
-                            grupos[(r["DT_INI_EXERC"], r["DT_FIM_EXERC"])].append(r)
-                        for (ini, fim), rr in grupos.items():
-                            linhas = [(r["CD_CONTA"], r["DS_CONTA"]) for r in rr]
-                            lucro, atrib = _conta_lucro(linhas)
-                            val = {r["CD_CONTA"]: num(r["VL_CONTA"]) for r in rr}
-                            reg = acum[(cnpj, ini, fim)]
-                            reg["receita"] = (val.get("3.01") or 0) * mult
-                            if not fin[cnpj]:
-                                reg["ebit"] = (val.get("3.05") or 0) * mult
-                            if lucro:
-                                reg["lucro"] = (val.get(lucro) or 0) * mult
-                                reg["lucro_ctrl"] = (val.get(atrib) if atrib else val.get(lucro) or 0) * mult
-                    elif dem == "DFC_MI":
-                        grupos = defaultdict(list)
-                        for r in rows:
-                            grupos[(r["DT_INI_EXERC"], r["DT_FIM_EXERC"])].append(r)
-                        for (ini, fim), rr in grupos.items():
-                            da = sum(abs(num(r["VL_CONTA"]) or 0) for r in rr if r["CD_CONTA"].startswith("6.01.01.")
-                                     and re.search(r"deprecia|amortiza|exaust", r["DS_CONTA"], re.I)
-                                     and not re.search(r"custo.{0,20}(capta|transa)|ágio|agio|juros|arrendamento financeiro", r["DS_CONTA"], re.I))
-                            acum[(cnpj, ini, fim)]["da"] = da * mult
-                    else:
-                        reg = saldos[(cnpj, dref)]
-                        val = {r["CD_CONTA"]: (num(r["VL_CONTA"]) or 0) * mult for r in rows}
-                        ds = {r["CD_CONTA"]: r["DS_CONTA"].lower() for r in rows}
-                        if dem == "BPA":
-                            reg["ativo"] = val.get("1", 0)
-                            reg["caixa"] = val.get("1.01.01", 0) + val.get("1.01.02", 0)
-                        else:
-                            pl = next((c for c in val if c.count(".") == 1 and ds[c].startswith("patrimônio líquido")), None)
-                            if pl:
-                                reg["pl"] = val[pl]
-                                nc = next((c for c in val if c.startswith(pl + ".") and "não controladores" in ds[c]), None)
-                                reg["pl_ctrl"] = val[pl] - (val.get(nc, 0) if nc else 0)
-                            reg["divida"] = val.get("2.01.04", 0) + val.get("2.02.01", 0)
-            if "composicao_capital" in " ".join(nomes_zip(z)):
-                for r in csv_do_zip(z, f"{pre}composicao_capital_{ano}.csv"):
-                    if r["CNPJ_CIA"] in alvo:
-                        acoes[(r["CNPJ_CIA"], r["DT_REFER"])] = {
-                            "on": num(r["QT_ACAO_ORDIN_CAP_INTEGR"]) or 0, "pn": num(r["QT_ACAO_PREF_CAP_INTEGR"]) or 0,
-                            "on_tes": num(r["QT_ACAO_ORDIN_TESOURO"]) or 0, "pn_tes": num(r["QT_ACAO_PREF_TESOURO"]) or 0}
-            log(f"  {doc} {ano}: ok")
+            cache = DADOS / "cache" / f"{doc.lower()}_{ano}.json.gz"
+            parte = le_json(cache) if ano < HOJE.year - 1 else None
+            if parte is None:
+                parte = extrai(doc, ano, anual, alvo)
+                if parte is None:
+                    log(f"  {doc} {ano}: não publicado")
+                    continue
+                if ano < HOJE.year - 1:
+                    grava_json(cache, parte, gz=True)
+                log(f"  {doc} {ano}: baixado")
+            for k, v in parte["acum"].items():
+                acum.setdefault(k, {}).update(v)
+            for k, v in parte["saldos"].items():
+                saldos.setdefault(k, {}).update(v)
+            acoes.update(parte["acoes"])
+            fin.update(parte["fin"])
 
-    # trimestres: valor do trimestre = acumulado até o fim menos acumulado até o fim anterior (mesmo início de exercício)
+    # trimestres: valor do trimestre = acumulado até o fim menos acumulado até 3 meses antes (mesmo início de exercício)
     out = {c: {"fin": fin.get(c, False), "q": {}, "bal": {}, "acoes": {}} for c in alvo}
     por_ini = defaultdict(list)
-    for (cnpj, ini, fim), reg in acum.items():
-        por_ini[(cnpj, ini)].append((fim, reg))
+    for chave, reg in acum.items():
+        cnpj, ini, fim = chave.split("|")
+        if cnpj in out:
+            por_ini[(cnpj, ini)].append((fim, reg))
     for (cnpj, ini), lst in por_ini.items():
         lst.sort()
         ant = None
+        d0 = dt.date.fromisoformat(ini)
         for fim, reg in lst:
-            meses = (dt.date.fromisoformat(fim).year - dt.date.fromisoformat(ini).year) * 12 + dt.date.fromisoformat(fim).month - dt.date.fromisoformat(ini).month + 1
+            d1 = dt.date.fromisoformat(fim)
+            meses = (d1.year - d0.year) * 12 + d1.month - d0.month + 1
             if meses % 3 or meses > 12:
                 continue
             if meses > 3:
-                # precisa do acumulado até exatamente 3 meses antes, no mesmo exercício
                 if ant is None or ant[2] != meses - 3:
                     ant = (fim, reg, meses)
                     continue
-                q = {k: v - ant[1].get(k, 0) for k, v in reg.items() if k in ant[1]}
+                q = {k: v - ant[1][k] for k, v in reg.items() if k in ant[1]}
             else:
                 q = dict(reg)
             out[cnpj]["q"].setdefault(fim, {}).update({k: round(v) for k, v in q.items()})
             ant = (fim, reg, meses)
-    for (cnpj, d), reg in saldos.items():
-        out[cnpj]["bal"][d] = {k: round(v) for k, v in reg.items()}
-    for (cnpj, d), reg in acoes.items():
-        out[cnpj]["acoes"][d] = reg
+    for chave, reg in saldos.items():
+        cnpj, d = chave.split("|")
+        if cnpj in out:
+            out[cnpj]["bal"][d] = {k: round(v) for k, v in reg.items()}
+    for chave, reg in acoes.items():
+        cnpj, d = chave.split("|")
+        if cnpj in out:
+            out[cnpj]["acoes"][d] = reg
     for c in out:
         for k in ("q", "bal", "acoes"):
             out[c][k] = dict(sorted(out[c][k].items()))
