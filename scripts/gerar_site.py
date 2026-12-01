@@ -408,7 +408,7 @@ CSS_V = "6"
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Início"), ("/acoes/", "Ações"), ("/filtro/", "Filtro"), ("/acionistas/", "Acionistas"), ("/proventos/", "Proventos"), ("/sobre/", "Sobre")))
+                  (("/", "Início"), ("/acoes/", "Ações"), ("/filtro/", "Filtro"), ("/sobre/", "Sobre")))
     fam = " · ".join(f'<a href="{u}">{n}</a>' for n, u in FAMILIA)
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
