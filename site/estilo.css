@@ -85,3 +85,14 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 svg.graf rect.sel{fill:#1d4e89}.dica{min-height:1.4em;font-weight:600;color:var(--navy)}
 .graf .tit-eixo{font-size:15px;fill:var(--navy);font-weight:600;letter-spacing:.01em}
 .oper h3{font-size:1rem;margin:0 0 6px}.oper{min-width:0}.oper-g{gap:22px}.oper .chips{margin-bottom:2px}
+.filtro .f-lin{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 10px}
+.filtro label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px}
+.filtro select,.filtro input{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--linha);border-radius:8px;background:#fff;color:var(--navy)}
+.f-regra{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--linha)}
+.f-regra label{flex-direction:row}.f-regra input{width:96px}
+.f-nome{min-width:150px;font-weight:600;color:var(--navy)}.f-nome small{font-weight:400;color:var(--muted)}
+.f-ate{color:var(--muted);font-size:14px}
+.f-x{border:0;background:var(--fundo);border-radius:50%;width:34px;height:34px;font-size:20px;line-height:1;cursor:pointer;color:var(--navy)}
+.f-ord{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;white-space:nowrap}
+.f-tot{font-size:15px;margin:14px 0 6px}
+button.chip{border:0;cursor:pointer;font:inherit;font-size:13px;margin:2px 0}
