@@ -123,6 +123,7 @@ def extrai(doc: str, ano: int, anual: bool, alvo: set) -> dict | None:
                         reg["receita"] = (val.get("3.01") or 0) * mult
                         if not fin[cnpj]:
                             reg["ebit"] = (val.get("3.05") or 0) * mult
+                            reg["bruto"] = (val.get("3.03") or 0) * mult
                         if lucro:
                             reg["lucro"] = (val.get(lucro) or 0) * mult
                             reg["lucro_ctrl"] = ((val.get(atrib) if atrib else None) or val.get(lucro) or 0) * mult
