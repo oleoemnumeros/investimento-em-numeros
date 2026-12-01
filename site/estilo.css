@@ -83,3 +83,4 @@ main{display:flex;flex-direction:column;gap:16px;padding-top:14px;padding-bottom
 .tb td.nm,.tb th.nm{text-align:left}
 a.btn{display:inline-flex;align-items:center;text-decoration:none}
 svg.graf rect.sel{fill:#1d4e89}.dica{min-height:1.4em;font-weight:600;color:var(--navy)}
+.graf .tit-eixo{font-size:15px;fill:var(--navy);font-weight:600;letter-spacing:.01em}
