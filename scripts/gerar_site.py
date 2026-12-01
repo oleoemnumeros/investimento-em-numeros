@@ -399,7 +399,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "3"
+CSS_V = "4"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
@@ -462,14 +462,25 @@ def marcas_x(datas):
     return out
 
 
-def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=280, rot_y=lambda v: nf(v, 2), teto=None, media=False):
+def titulos_eixos(w, h, PL, PR, PT, PB, titulo_y, titulo_x):
+    """Títulos dos eixos: Y na vertical, à esquerda; X centralizado embaixo."""
+    out = ""
+    if titulo_y:
+        cy = PT + (h - PT - PB) / 2
+        out += f'<text class="tit-eixo" x="16" y="{cy:.1f}" text-anchor="middle" transform="rotate(-90 16 {cy:.1f})">{esc(titulo_y)}</text>'
+    if titulo_x:
+        out += f'<text class="tit-eixo" x="{PL + (w - PL - PR) / 2:.1f}" y="{h - 4}" text-anchor="middle">{esc(titulo_x)}</text>'
+    return out
+
+
+def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=300, rot_y=lambda v: nf(v, 2), teto=None, media=False, titulo_y="", titulo_x="Data"):
     """Gráfico de linha simples: pontos = [(data, valor)]."""
     pts = [(d, v) for d, v in pontos if v is not None and (teto is None or v <= teto)]
     if len(pts) < 2:
         return ""
     vs = [v for _, v in pts]
     lo, hi, marcas, casas = escala_y(min(vs), max(vs))
-    PL, PR, PT, PB = 62, 14, 16, 34
+    PL, PR, PT, PB = 84, 14, 16, 58
     x = lambda i: PL + (w - PL - PR) * i / (len(pts) - 1)
     y = lambda v: PT + (h - PT - PB) * (1 - (v - lo) / (hi - lo))
     g = ""
@@ -481,7 +492,8 @@ def svg_linha(pontos, aria, unidade="", cor="#0f6b42", w=600, h=280, rot_y=lambd
         if x(i) - ult < 70 or x(i) > w - PR - 22:
             continue
         ult = x(i)
-        g += f'<line x1="{x(i):.1f}" y1="{h - PB}" x2="{x(i):.1f}" y2="{h - PB + 5}" stroke="#c5d0da"/><text x="{x(i):.1f}" y="{h - 8}" text-anchor="middle">{rot}</text>'
+        g += f'<line x1="{x(i):.1f}" y1="{h - PB}" x2="{x(i):.1f}" y2="{h - PB + 5}" stroke="#c5d0da"/><text x="{x(i):.1f}" y="{h - PB + 25}" text-anchor="middle">{rot}</text>'
+    g += titulos_eixos(w, h, PL, PR, PT, PB, titulo_y, titulo_x)
     tr = "".join(("L" if i else "M") + f"{x(i):.1f} {y(v):.1f}" for i, (_, v) in enumerate(pts))
     g += f'<path d="{tr}L{x(n - 1):.1f} {h - PB}L{PL} {h - PB}Z" fill="{cor}" opacity=".09"/><path d="{tr}" fill="none" stroke="{cor}" stroke-width="2.2" stroke-linejoin="round"/>'
     if media:
@@ -501,23 +513,23 @@ def seletor_periodo():
             + "</div>")
 
 
-def graficos_periodo(serie, nome):
+def graficos_periodo(serie, nome, titulo_y="Preço (R$)"):
     """Um gráfico por período (12 meses, 5 e 10 anos); o botão escolhido mostra o seu."""
     out = ""
     for i, (k, r, dias, passo) in enumerate(PERIODOS):
         lim = (dt.date.fromisoformat(serie[-1][0]) - dt.timedelta(days=dias)).isoformat()
         pts = [p for p in serie if p[0] >= lim]
         pts = pts[::passo] + ([pts[-1]] if passo > 1 and (len(pts) - 1) % passo else [])
-        out += f'<div data-per-graf="{k}"{" hidden" if i else ""}>{svg_linha(pts, f"{nome} em {r}", rot_y=lambda v: nf(v, 2))}</div>'
+        out += f'<div data-per-graf="{k}"{" hidden" if i else ""}>{svg_linha(pts, f"{nome} em {r}", rot_y=lambda v: nf(v, 2), titulo_y=titulo_y)}</div>'
     return out
 
 
-def svg_barras(itens, aria, rot_y=lambda v: nf(v, 2), rot_barra=None, cor="#0f6b42", w=600, h=280):
+def svg_barras(itens, aria, rot_y=lambda v: nf(v, 2), rot_barra=None, cor="#0f6b42", w=600, h=300, titulo_y="", titulo_x=""):
     """Barras na linha do tempo: itens = [(rótulo do eixo ou "", valor, dica)]."""
     if not itens:
         return ""
     _, hi, marcas, casas = escala_y(0, max(v for _, v, _ in itens) or 1, n=3, zero=True)
-    PL, PR, PT, PB = 64, 10, 24 if rot_barra else 14, 34
+    PL, PR, PT, PB = 84, 10, 24 if rot_barra else 14, 58
     n = len(itens)
     larg = (w - PL - PR) / n
     y = lambda v: PT + (h - PT - PB) * (1 - v / hi)
@@ -532,7 +544,8 @@ def svg_barras(itens, aria, rot_y=lambda v: nf(v, 2), rot_barra=None, cor="#0f6b
             if rot_barra:
                 g += f'<text x="{x0 + larg / 2:.1f}" y="{y(v) - 6:.1f}" text-anchor="middle" style="font-size:13px">{esc(rot_barra(v))}</text>'
         if rot:
-            g += f'<text x="{x0 + larg / 2:.1f}" y="{h - 8}" text-anchor="middle">{esc(rot)}</text>'
+            g += f'<text x="{x0 + larg / 2:.1f}" y="{h - PB + 25}" text-anchor="middle">{esc(rot)}</text>'
+    g += titulos_eixos(w, h, PL, PR, PT, PB, titulo_y, titulo_x)
     return f'<svg class="graf" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(aria)}">{g}</svg>'
 
 
@@ -569,8 +582,8 @@ def barras_proventos(B, tk, pv, hoje, anos=10):
             v = por_mes.get(f"{a}-{mm:02d}", 0.0)
             rot = (f"{a % 100:02d}" if mm == 1 and (len(anos_l) <= 6 or a % 2 == 0) else "")
             it_mes.append((rot, v, f"{MESES[mm - 1]}/{a}: R$ {nf(v, 4)} por ação"))
-    g_ano = svg_barras(it_ano, f"Proventos por ação de {tk} por ano", rot_y=r4, rot_barra=r4)
-    g_mes = svg_barras(it_mes, f"Proventos por ação de {tk} por mês", rot_y=r4)
+    g_ano = svg_barras(it_ano, f"Proventos por ação de {tk} por ano", rot_y=r4, rot_barra=r4, titulo_y="R$ por ação", titulo_x="Ano")
+    g_mes = svg_barras(it_mes, f"Proventos por ação de {tk} por mês", rot_y=r4, titulo_y="R$ por ação", titulo_x="Mês")
     ult3 = [por_ano.get(a, 0.0) for a in anos_l if a < ano_fim][-3:]
     return (f'<section class="cd"><div class="cab"><h2>Proventos ao longo do tempo</h2><div class="seg" role="group" aria-label="Agrupar por">'
             f'<button type="button" class="on" data-per="ano">Ano</button><button type="button" data-per="mes">Mês</button></div></div>'
@@ -660,7 +673,7 @@ def pg_acao(B: Base, tk: str) -> str:
 </div><div class="acoes-btn"><button type="button" class="btn" data-carteira="{esc(tk)}">+ Minha carteira</button></div></section>"""
 
     graf = (f'<section class="cd"><div class="cab"><h2>Cotação</h2>{seletor_periodo()}</div>'
-            f'<p class="sm">Fechamento em R$, ajustado por desdobramentos e grupamentos</p>{graficos_periodo(s, f"Cotação de {tk}")}</section>') if s else ""
+            f'<p class="sm">Fechamento em R$, ajustado por desdobramentos e grupamentos</p>{graficos_periodo(s, f"Cotação de {tk}", "Preço (R$ por ação)")}</section>') if s else ""
 
     if ind:
         fin = ind["fin"]
@@ -683,8 +696,8 @@ def pg_acao(B: Base, tk: str) -> str:
     if len(hist) >= 12:
         vals = sorted(v for _, v, _ in hist if v and v > 0)
         teto = vals[len(vals) // 2] * 4 if vals else None
-        gpl = svg_linha([(d, v) for d, v, _ in hist if v and v > 0], f"P/L mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 1), teto=teto, media=True)
-        gpv = svg_linha([(d, v) for d, _, v in hist if v], f"P/VP mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 2), media=True)
+        gpl = svg_linha([(d, v) for d, v, _ in hist if v and v > 0], f"P/L mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 1), teto=teto, media=True, titulo_y="P/L (vezes)")
+        gpv = svg_linha([(d, v) for d, _, v in hist if v], f"P/VP mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 2), media=True, titulo_y="P/VP (vezes)")
         hgraf = (f'<div class="g2"><section class="cd"><h2>P/L ao longo do tempo</h2><p class="sm">Último pregão de cada mês, com o balanço conhecido na data. Meses com prejuízo ou P/L muito alto ficam de fora. Tracejado: média do período.</p>{gpl}</section>'
                  f'<section class="cd"><h2>P/VP ao longo do tempo</h2><p class="sm">Último pregão de cada mês. Tracejado: média do período.</p>{gpv}</section></div>')
 
@@ -931,7 +944,7 @@ def pg_inicio(B: Base, acoes: list) -> str:
         dia = (sa[-1][1] / sa[-2][1] - 1) * 100 if len(sa) > 1 else None
         graf = (f'<section class="cd"><div class="cab"><div><p class="eyebrow">Ibovespa</p><h2>Como a bolsa andou</h2></div>{seletor_periodo()}</div>'
                 f'<div class="chips">{chip(dia, "dia")}{chip(var_pct(sa, 30), "mês")}{chip(var_pct(sa, 365), "12 meses")}<span class="chip">fechamento de {data_br(sa[-1][0])}</span></div>'
-                f'{graficos_periodo(sa, "Ibovespa (BOVA11)")}'
+                f'{graficos_periodo(sa, "Ibovespa (BOVA11)", "BOVA11 (R$ por cota)")}'
                 f'<p class="sm">Medido pelo BOVA11, o fundo de índice que replica o Ibovespa (em R$ por cota).</p></section>')
     com_dia = []
     for tk in acoes:
