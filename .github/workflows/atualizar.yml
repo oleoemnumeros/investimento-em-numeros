@@ -7,7 +7,7 @@ on:
     - cron: "13 10 * * 1-6"
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, v1]
     paths:
       - "scripts/**"
       - "site/**"
@@ -19,20 +19,20 @@ permissions:
   id-token: write
 
 concurrency:
-  group: atualizar
+  group: atualizar-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  # Sem domínio próprio por enquanto: endereço do GitHub Pages. Com o domínio, troque as duas linhas.
+  SITE_BASE: https://oleoemnumeros.github.io/investimento-em-numeros
+  SITE_PREFIXO: /investimento-em-numeros
+
 jobs:
-  atualizar:
+  dados:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    env:
-      # Sem domínio próprio por enquanto: endereço do GitHub Pages. Com o domínio, troque as duas linhas.
-      SITE_BASE: https://oleoemnumeros.github.io/investimento-em-numeros
-      SITE_PREFIXO: /investimento-em-numeros
-    environment:
-      name: github-pages
-      url: ${{ steps.publicar.outputs.page_url }}
+    outputs:
+      falhou: ${{ steps.precos.outcome == 'failure' || steps.cvm.outcome == 'failure' || steps.proventos.outcome == 'failure' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -68,8 +68,30 @@ jobs:
             git pull --rebase && git push
           fi
 
-      - name: Gerar site
+      - name: Testar a geração do site
         run: python scripts/gerar_site.py --saida docs
+
+  publicar:
+    needs: dados
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Gerar site
+        run: |
+          pip install requests==2.32.3
+          python scripts/gerar_site.py --saida docs
 
       - name: Empacotar site
         uses: actions/upload-pages-artifact@v3
@@ -81,5 +103,5 @@ jobs:
         uses: actions/deploy-pages@v4
 
       - name: Falhar se algum robô falhou
-        if: steps.precos.outcome == 'failure' || steps.cvm.outcome == 'failure' || steps.proventos.outcome == 'failure'
+        if: needs.dados.outputs.falhou == 'true'
         run: exit 1
