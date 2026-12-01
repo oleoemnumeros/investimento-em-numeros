@@ -1,0 +1,1332 @@
+BB|con|1|2026-01-01|2026-09-30|3.01|Receitas de Intermediação Financeira|242664529.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.01|Receitas de Intermediação Financeira|81917415.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.01.01|Receita de Juros|242664529.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.01.01|Receita de Juros|81917415.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.02|Despesas de Intermediação Financeira|-168021199.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.02|Despesas de Intermediação Financeira|-56737394.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.02.01|Despesa de Juros|-168021199.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.02.01|Despesa de Juros|-56737394.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.03|Resultado Bruto de Intermediação Financeira|74643330.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.03|Resultado Bruto de Intermediação Financeira|25180021.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04|Outras Despesas e Receitas Operacionais|-74066868.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04|Outras Despesas e Receitas Operacionais|-27328686.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|-56309284.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|-21911464.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.02|Receitas de Prestação de Serviços|27225293.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.02|Receitas de Prestação de Serviços|9290597.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.03|Despesas com Pessoal|-21187039.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.03|Despesas com Pessoal|-6906380.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.04|Outras Despesas de Administrativas|-7067084.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.04|Outras Despesas de Administrativas|-2486944.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.05|Despesas Tributárias|-6859234.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.05|Despesas Tributárias|-2215125.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.06|Outras Receitas Operacionais|8964473.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.06|Outras Receitas Operacionais|2438829.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.06.01|Ganhos líquidos sobre instrumentos financeiros|-1612459.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.06.01|Ganhos líquidos sobre instrumentos financeiros|-226781.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.06.02|Resultado líquido em operações de câmbio e em conversão de transações em moedas estrangeiras|613998.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.06.02|Resultado líquido em operações de câmbio e em conversão de transações em moedas estrangeiras|-313005.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.06.03|Outras|9962934.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.06.03|Outras|2978615.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.07|Outras Despesas Operacionais|-24520416.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.07|Outras Despesas Operacionais|-7421504.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.07.01|Amortização de ativos intangíveis|-2242285.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.07.01|Amortização de ativos intangíveis|-781314.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.07.02|Provisões trabalhistas, fiscais e cíveis|-6571523.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.07.02|Provisões trabalhistas, fiscais e cíveis|-1083508.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.07.03|Depreciação|-2714077.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.07.03|Depreciação|-917396.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.07.04|Outras|-12992531.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.07.04|Outras|-4639286.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.04.08|Resultado da Equivalência Patrimonial|5686423.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.04.08|Resultado da Equivalência Patrimonial|1883305.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|576462.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|-2148665.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|7557287.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|3919453.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.06.01|Corrente|-4338359.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.06.01|Corrente|-1490338.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.06.02|Diferido|11895646.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.06.02|Diferido|5409791.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|8133749.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|1770788.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|8133749.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|1770788.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.09.01|Atribuído aos Sócios da Empresa Controladora|0.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.09.01|Atribuído aos Sócios da Empresa Controladora|0.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.09.02|Atribuído aos Sócios não Controladores|0.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.09.02|Atribuído aos Sócios não Controladores|0.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|0.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|0.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.11|Lucro ou Prejuízo Líquido Consolidado do Período|8133749.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.11|Lucro ou Prejuízo Líquido Consolidado do Período|1770788.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.11.01|Atribuído aos Sócios da Empresa Controladora|5776488.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.11.01|Atribuído aos Sócios da Empresa Controladora|981680.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.11.02|Atribuído aos Sócios não Controladores|2357261.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.11.02|Atribuído aos Sócios não Controladores|789108.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.99|Lucro por Ação (R$/Ação)|1.0100000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.99|Lucro por Ação (R$/Ação)|0.1700000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.99.01.01|ON|0.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.99.01.01|ON|0.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BB|con|1|2026-01-01|2026-09-30|3.99.02.01|ON|0.0000000000|MIL
+BB|con|1|2026-07-01|2026-09-30|3.99.02.01|ON|0.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.01|Receitas de Intermediação Financeira|233682083.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.01|Receitas de Intermediação Financeira|78472483.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.01.01|Receita de Juros e Similares|225078032.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.01.01|Receita de Juros e Similares|76341373.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.01.02|Ganhos / (Perdas) Líquidos de Operações em Moeda Estrangeira|5340159.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.01.02|Ganhos / (Perdas) Líquidos de Operações em Moeda Estrangeira|211084.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.01.03|Ganhos / (Perdas) Líquidos de Ativos Financeiros ao VJORA|42930.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.01.03|Ganhos / (Perdas) Líquidos de Ativos Financeiros ao VJORA|31215.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.01.04|Ganhos / (Perda) Líquidos de Ativos e Passivos Financeiros ao valor justo por meio do resultado|3220962.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.01.04|Ganhos / (Perda) Líquidos de Ativos e Passivos Financeiros ao valor justo por meio do resultado|1888811.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.02|Despesas de Intermediação Financeira|-168494939.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.02|Despesas de Intermediação Financeira|-57459125.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.02.01|Despesa de Juros e Similares|-168494939.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.02.01|Despesa de Juros e Similares|-57459125.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.03|Resultado Bruto de Intermediação Financeira|65187144.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.03|Resultado Bruto de Intermediação Financeira|21013358.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04|Outras Despesas e Receitas Operacionais|-42417756.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04|Outras Despesas e Receitas Operacionais|-13411296.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|-25404260.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|-8479327.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.01.01|Perda Esperada de Empréstimos e Adiantamentos|-23895730.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.01.01|Perda Esperada de Empréstimos e Adiantamentos|-8119625.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.01.02|Perda Esperada com Demais Ativos Financeiros|-1508530.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.01.02|Perda Esperada com Demais Ativos Financeiros|-359702.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.02|Receitas de Prestação de Serviços|23773236.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.02|Receitas de Prestação de Serviços|7983282.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.03|Despesas com Pessoal|-18652109.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.03|Despesas com Pessoal|-6331886.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.04|Outras Despesas de Administrativas|-12187746.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.04|Outras Despesas de Administrativas|-4194182.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.05|Despesas Tributárias|-6577402.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.05|Despesas Tributárias|-2232366.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.06|Outras Receitas Operacionais|49218684.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.06|Outras Receitas Operacionais|16632030.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.06.01|Receita de seguros e previdência|49218684.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.06.01|Receita de seguros e previdência|16632030.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.07|Outras Despesas Operacionais|-54033912.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.07|Outras Despesas Operacionais|-17251218.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.07.01|Depreciação e Amortização|-5032327.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.07.01|Depreciação e Amortização|-1681121.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.07.02|Despesa de seguros e previdência|-39764151.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.07.02|Despesa de seguros e previdência|-13343654.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.07.03|Outras Receitas / (Despesas) Operacionais|-9237434.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.07.03|Outras Receitas / (Despesas) Operacionais|-2226443.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.04.08|Resultado da Equivalência Patrimonial|1445753.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.04.08|Resultado da Equivalência Patrimonial|462371.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|22769388.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|7602062.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|-2857288.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|-166315.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.06.01|Corrente|6176224.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.06.01|Corrente|923761.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.06.02|Diferido|-9033512.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.06.02|Diferido|-1090076.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|19912100.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|7435747.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|19912100.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|7435747.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|0.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|0.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.11|Lucro ou Prejuízo Líquido Consolidado do Período|19912100.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.11|Lucro ou Prejuízo Líquido Consolidado do Período|7435747.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.11.01|Atribuído aos Sócios da Empresa Controladora|19647948.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.11.01|Atribuído aos Sócios da Empresa Controladora|7330161.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.11.02|Atribuído aos Sócios não Controladores|264152.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.11.02|Atribuído aos Sócios não Controladores|105586.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.99|Lucro por Ação (R$/Ação)|0.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.99|Lucro por Ação (R$/Ação)|0.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.99.01.01|ON|1.7700000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.99.01.01|ON|0.6600000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.99.01.02|PN|1.9500000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.99.01.02|PN|0.7300000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.99.02.01|ON|1.7700000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.99.02.01|ON|0.6600000000|MIL
+BBDC|con|2|2026-01-01|2026-09-30|3.99.02.02|PN|1.9500000000|MIL
+BBDC|con|2|2026-07-01|2026-09-30|3.99.02.02|PN|0.7300000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.01|Receitas da Intermediação Financeira|309396000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.01|Receitas da Intermediação Financeira|110278000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.01.01|Receitas de Juros e Similares|223607000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.01.01|Receitas de Juros e Similares|78709000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.01.02|Resultado de Ativos e Passivos Financeiros ao Valor Justo por meio do Resultado|33787000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.01.02|Resultado de Ativos e Passivos Financeiros ao Valor Justo por meio do Resultado|14168000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.01.03|Ajuste ao Valor Justo de Ativos e Passivos Financeiros|0.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.01.03|Ajuste ao Valor Justo de Ativos e Passivos Financeiros|0.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.01.04|Resultado de Operações de Câmbio e Variação Cambial de Transações no Exterior|3502000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.01.04|Resultado de Operações de Câmbio e Variação Cambial de Transações no Exterior|-641000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.01.05|Receitas de Prestação de Serviços e Tarifas Bancárias|36252000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.01.05|Receitas de Prestação de Serviços e Tarifas Bancárias|12240000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.01.06|Resultado de Contratos de Seguro e Previdência Privada|7170000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.01.06|Resultado de Contratos de Seguro e Previdência Privada|2380000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.01.07|Outras Receitas / (Despesas)|5078000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.01.07|Outras Receitas / (Despesas)|3422000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.01.08|Outras Receitas|0.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.01.08|Outras Receitas|0.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.01.09|Despesas de Juros e Rendimentos|0.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.01.09|Despesas de Juros e Rendimentos|0.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.02|Despesas da Intermediação Financeira|-198334000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.02|Despesas da Intermediação Financeira|-70972000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.02.01|Despesas de Juros e Similares|-170886000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.02.01|Despesas de Juros e Similares|-61921000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.02.02|(Perda) de Crédito Esperada com Operações de Crédito e Arrendamento Financeiro|-25323000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.02.02|(Perda) de Crédito Esperada com Operações de Crédito e Arrendamento Financeiro|-8434000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.02.03|(Perda) de Crédito Esperada com demais Ativos Financeiros, líquida|-2125000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.02.03|(Perda) de Crédito Esperada com demais Ativos Financeiros, líquida|-617000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.02.04|(Despesas) / Recuperação de Sinistros|0.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.02.04|(Despesas) / Recuperação de Sinistros|0.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.03|Resultado Bruto Intermediação Financeira|111062000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.03|Resultado Bruto Intermediação Financeira|39306000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.04|Outras Despesas/Receitas Operacionais|-69791000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.04|Outras Despesas/Receitas Operacionais|-25017000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.04.01|Receitas de Prestação de Serviços|0.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.04.01|Receitas de Prestação de Serviços|0.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.04.02|Despesas de Pessoal|0.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.04.02|Despesas de Pessoal|0.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.04.03|Outras Despesas Administrativas|-63181000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.04.03|Outras Despesas Administrativas|-22275000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.04.03.01|Despesas Gerais e  Administrativas|-63181000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.04.03.01|Despesas Gerais e  Administrativas|-22275000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.04.04|Despesas Tributárias|-8877000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.04.04|Despesas Tributárias|-3070000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.04.05|Outras Receitas Operacionais|0.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.04.05|Outras Receitas Operacionais|0.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.04.06|Outras Despesas Operacionais|0.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.04.06|Outras Despesas Operacionais|0.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.04.06.01|Perdas Esperadas de Ativos Financeiros e de Sinistros|0.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.04.06.01|Perdas Esperadas de Ativos Financeiros e de Sinistros|0.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.04.07|Resultado da Equivalência Patrimonial|2267000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.04.07|Resultado da Equivalência Patrimonial|328000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.05|Resultado Antes dos Tributos sobre o Lucro|41271000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.05|Resultado Antes dos Tributos sobre o Lucro|14289000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|-4802000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|-2019000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.06.01|Corrente|-10689000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.06.01|Corrente|-4794000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.06.02|Diferido|5887000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.06.02|Diferido|2775000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.07|Resultado Líquido das Operações Continuadas|36469000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.07|Resultado Líquido das Operações Continuadas|12270000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.08.01|Lucro/Prejuízo Líquido das Operações Descontinuadas|0.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.08.01|Lucro/Prejuízo Líquido das Operações Descontinuadas|0.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.08.02|Ganhos/Perdas Líquidas sobre Ativos de Operações Descontinuadas|0.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.08.02|Ganhos/Perdas Líquidas sobre Ativos de Operações Descontinuadas|0.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.09|Lucro/Prejuízo Consolidado do Período|36469000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.09|Lucro/Prejuízo Consolidado do Período|12270000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.09.01|Atribuído a Sócios da Empresa Controladora|35842000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.09.01|Atribuído a Sócios da Empresa Controladora|12227000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.09.02|Atribuído a Sócios Não Controladores|627000.0000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.09.02|Atribuído a Sócios Não Controladores|43000.0000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.99|Lucro por Ação - (R$ / Ação)|12.9400000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.99|Lucro por Ação - (R$ / Ação)|4.4200000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.99.01|Lucro Básico por Ação|6.5000000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.99.01|Lucro Básico por Ação|2.2200000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.99.01.01|ON|3.2500000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.99.01.01|ON|1.1100000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.99.01.02|PN|3.2500000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.99.01.02|PN|1.1100000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.99.02|Lucro Diluído por Ação|6.4400000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.99.02|Lucro Diluído por Ação|2.2000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.99.02.01|ON|3.2200000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.99.02.01|ON|1.1000000000|MIL
+ITAU|con|1|2026-01-01|2026-09-30|3.99.02.02|PN|3.2200000000|MIL
+ITAU|con|1|2026-07-01|2026-09-30|3.99.02.02|PN|1.1000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.01|Receitas da Intermediação Financeira|123390448.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.01|Receitas da Intermediação Financeira|37916734.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.01.01|Receitas com Juros e Similares|123390448.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.01.01|Receitas com Juros e Similares|37916734.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.02|Despesas da Intermediação Financeira|-80461192.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.02|Despesas da Intermediação Financeira|-26897745.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.02.01|Despesas com Juros e Similares|-80461192.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.02.01|Despesas com Juros e Similares|-26897745.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.03|Resultado Bruto Intermediação Financeira|42929256.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.03|Resultado Bruto Intermediação Financeira|11018989.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04|Outras Despesas/Receitas Operacionais|-31401630.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04|Outras Despesas/Receitas Operacionais|-7595401.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.01|Receitas de Prestação de Serviços|19337858.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.01|Receitas de Prestação de Serviços|6606503.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.02|Despesas de Pessoal|-8341531.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.02|Despesas de Pessoal|-2679349.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.03|Outras Despesas Administrativas|-7248210.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.03|Outras Despesas Administrativas|-2341293.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.04|Despesas Tributárias|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.04|Despesas Tributárias|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.05|Outras Receitas Operacionais|-6582134.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.05|Outras Receitas Operacionais|330747.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.05.01|Receitas de instrumentos de patrimônio|54602.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.05.01|Receitas de instrumentos de patrimônio|23759.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.05.02|Ganhos (perdas) com ativos e passivos financeiros (líquidos)|18455076.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.05.02|Ganhos (perdas) com ativos e passivos financeiros (líquidos)|183510.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.05.03|Variações cambiais (líquidas)|-17527698.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.05.03|Variações cambiais (líquidas)|2808459.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.05.04|Outras despesas operacionais (líquidas)|-7672276.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.05.04|Outras despesas operacionais (líquidas)|-2727364.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.05.05|Res. na alien. de ativos não classif. como ativos não correntes mantidos para venda|9539.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.05.05|Res. na alien. de ativos não classif. como ativos não correntes mantidos para venda|21949.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.05.06|Res. na alien. e desp. com ativos não correntes mantidos para venda não classif. como operações|98623.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.05.06|Res. na alien. e desp. com ativos não correntes mantidos para venda não classif. como operações|20434.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.05.07|Outras despesas operacionais (líquidas)|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.05.07|Outras despesas operacionais (líquidas)|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.06|Outras Despesas Operacionais|-28900042.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.06|Outras Despesas Operacionais|-9628478.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.06.01|Depreciação e amortização|-1981649.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.06.01|Depreciação e amortização|-658612.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.06.02|Provisões (líquidas)|-4657780.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.06.02|Provisões (líquidas)|-1189383.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.06.03|Perdas com ativos financeiros (líquidas)|-22038561.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.06.03|Perdas com ativos financeiros (líquidas)|-7579654.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.06.04|Perdas com outros ativos (líquidas)|-222052.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.06.04|Perdas com outros ativos (líquidas)|-200829.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.06.05|Perdas com outros ativos (líquidas)|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.06.05|Perdas com outros ativos (líquidas)|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.06.06|Resultado na alienação de ativos não classificados como ativos não correntes mantidos para venda|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.06.06|Resultado na alienação de ativos não classificados como ativos não correntes mantidos para venda|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.06.07|Resultado na alienação e despesas com ativos não correntes mantidos para venda não classificados op.|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.06.07|Resultado na alienação e despesas com ativos não correntes mantidos para venda não classificados op.|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.07|Resultado da Equivalência Patrimonial|332429.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.07|Resultado da Equivalência Patrimonial|116469.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.04.07.01|Resultado de Equivalência Patrimonial|332429.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.04.07.01|Resultado de Equivalência Patrimonial|116469.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.05|Resultado Antes dos Tributos sobre o Lucro|11527626.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.05|Resultado Antes dos Tributos sobre o Lucro|3423588.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|-2440998.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|-581193.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.06.01|Corrente|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.06.01|Corrente|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.06.02|Diferido|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.06.02|Diferido|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.07|Resultado Líquido das Operações Continuadas|9086628.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.07|Resultado Líquido das Operações Continuadas|2842395.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.08.01|Lucro/Prejuízo Líquido das Operações Descontinuadas|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.08.01|Lucro/Prejuízo Líquido das Operações Descontinuadas|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.08.02|Ganhos/Perdas Líquidas sobre Ativos de Operações Descontinuadas|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.08.02|Ganhos/Perdas Líquidas sobre Ativos de Operações Descontinuadas|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.09|Lucro/Prejuízo Consolidado do Período|9086628.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.09|Lucro/Prejuízo Consolidado do Período|2842395.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.09.01|Atribuído a Sócios da Empresa Controladora|8896051.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.09.01|Atribuído a Sócios da Empresa Controladora|2784303.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.09.02|Atribuído a Sócios Não Controladores|190577.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.09.02|Atribuído a Sócios Não Controladores|58092.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.99|Lucro por Ação - (R$ / Ação)|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.99|Lucro por Ação - (R$ / Ação)|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.99.01.01|ON|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.99.01.01|ON|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.99.01.02|PN|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.99.01.02|PN|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.99.02.01|ON|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.99.02.01|ON|0.0000000000|MIL
+SANB|con|2|2026-01-01|2026-09-30|3.99.02.02|PN|0.0000000000|MIL
+SANB|con|2|2026-07-01|2026-09-30|3.99.02.02|PN|0.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.01|Receitas de Intermediação Financeira|232818887.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.01|Receitas de Intermediação Financeira|80418460.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.01.01|Operações de Crédito|135885745.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.01.01|Operações de Crédito|45417892.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.01.02|Operações de Arrendamento Mercantil|0.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.01.02|Operações de Arrendamento Mercantil|0.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.01.03|Resultado de Operações com TVM|91981596.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.01.03|Resultado de Operações com TVM|31958135.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.01.04|Resultado de IFD|-1692560.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.01.04|Resultado de IFD|-304113.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.01.05|Resultado de Operações de Câmbio|0.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.01.05|Resultado de Operações de Câmbio|0.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.01.06|Resultado das Aplicações Compulsórias|8623426.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.01.06|Resultado das Aplicações Compulsórias|3045884.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.01.07|Operações de venda ou de Transferência de Ativos Fin|-2458829.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.01.07|Operações de venda ou de Transferência de Ativos Fin|223501.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.01.08|Resultado de outros ativos financeiros|479509.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.01.08|Resultado de outros ativos financeiros|77161.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.02|Despesas de Intermediação Financeira|-218352473.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.02|Despesas de Intermediação Financeira|-78744596.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.02.01|Operações de Captação no Mercado|-154752861.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.02.01|Operações de Captação no Mercado|-54097163.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.02.02|Operações de Empréstimos, Cessões e Repasses|-4729193.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.02.02|Operações de Empréstimos, Cessões e Repasses|-1602657.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.02.03|Operações de Arrendamento Mercantil|0.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.02.03|Operações de Arrendamento Mercantil|0.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.02.04|Operações de venda ou de Transferência de Ativos Fin|0.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.02.04|Operações de venda ou de Transferência de Ativos Fin|0.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.02.05|Provisão p/ Créditos de Liquidação Duvidosa|-58870419.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.02.05|Provisão p/ Créditos de Liquidação Duvidosa|-23044776.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.03|Resultado Bruto de Intermediação Financeira|14466414.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.03|Resultado Bruto de Intermediação Financeira|1673864.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.04|Outras Despesas e Receitas Operacionais|-18255906.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.04|Outras Despesas e Receitas Operacionais|-5737764.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|0.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|0.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.04.02|Receitas de Prestação de Serviços|15455011.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.04.02|Receitas de Prestação de Serviços|5245695.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.04.03|Despesas com Pessoal|-18493148.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.04.03|Despesas com Pessoal|-6140413.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.04.04|Outras Despesas de Administrativas|-12064347.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.04.04|Outras Despesas de Administrativas|-4180747.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.04.05|Despesas Tributárias|-4819788.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.04.05|Despesas Tributárias|-1533975.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.04.06|Outras Receitas Operacionais|10384542.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.04.06|Outras Receitas Operacionais|3033168.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.04.07|Outras Despesas Operacionais|-21069957.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.04.07|Outras Despesas Operacionais|-6198232.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.04.08|Resultado da Equivalência Patrimonial|12351781.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.04.08|Resultado da Equivalência Patrimonial|4036740.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|-3789492.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|-4063900.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|12100413.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|5436958.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.06.01|Corrente|118129.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.06.01|Corrente|-32232.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.06.02|Diferido|11982284.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.06.02|Diferido|5469190.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|8310921.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|1373058.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.08.01|Provisão para Imposto de Renda|0.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.08.01|Provisão para Imposto de Renda|0.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.08.02|Provisão para Contribuição Social|0.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.08.02|Provisão para Contribuição Social|0.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|8310921.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|1373058.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|-885536.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|-163729.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.10.01|Participações|-885536.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.10.01|Participações|-163729.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.10.02|Contribuições|0.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.10.02|Contribuições|0.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.11|Lucro ou Prejuízo Líquido do Período|7425385.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.11|Lucro ou Prejuízo Líquido do Período|1209329.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.99|Lucro por Ação (R$/Ação)|1.3000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.99|Lucro por Ação (R$/Ação)|0.2100000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BB|ind|1|2026-01-01|2026-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BB|ind|1|2026-07-01|2026-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.01|Receitas de Intermediação Financeira|188877992.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.01|Receitas de Intermediação Financeira|64122975.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.01.01|Operações de Crédito|91082919.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.01.01|Operações de Crédito|31137002.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.01.02|Operações de Arrendamento Mercantil|-292330.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.01.02|Operações de Arrendamento Mercantil|-91502.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.01.03|Resultado de Operações com Títulos e Valores Mobiliários|83429845.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.01.03|Resultado de Operações com Títulos e Valores Mobiliários|29339330.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.01.04|Resultado com Instrumentos Financeiros Derivativos|1129925.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.01.04|Resultado com Instrumentos Financeiros Derivativos|228147.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.01.05|Resultado de Operações em Moeda Estrangeira|3525120.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.01.05|Resultado de Operações em Moeda Estrangeira|159306.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.01.06|Resultado das Aplicações Compulsórias|9799727.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.01.06|Resultado das Aplicações Compulsórias|3431249.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.01.07|Operações de Venda ou de Transferência de Ativos Financeiros|202786.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.01.07|Operações de Venda ou de Transferência de Ativos Financeiros|-80557.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.01.08|Operações de Venda ou de Transferência de Ativos Financeiros|0.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.01.08|Operações de Venda ou de Transferência de Ativos Financeiros|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.02|Despesas de Intermediação Financeira|-160556404.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.02|Despesas de Intermediação Financeira|-54899869.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.02.01|Operações de Captações no Mercado|-127826784.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.02.01|Operações de Captações no Mercado|-43721658.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.02.02|Operações de Empréstimos e Repasses|-5648456.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.02.02|Operações de Empréstimos e Repasses|-2127705.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.02.03|Operações de Arrendamento Mercantil|0.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.02.03|Operações de Arrendamento Mercantil|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.02.04|Despesa de Provisão para Perda Esperada para Risco de Crédito|-27081164.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.02.04|Despesa de Provisão para Perda Esperada para Risco de Crédito|-9050506.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.03|Resultado Bruto de Intermediação Financeira|28321588.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.03|Resultado Bruto de Intermediação Financeira|9223106.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04|Outras Despesas e Receitas Operacionais|-13353005.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04|Outras Despesas e Receitas Operacionais|-4219891.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|0.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.01.01|Operações de crédito|0.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.01.01|Operações de crédito|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.01.02|Operações de arrendamento mercantil|0.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.01.02|Operações de arrendamento mercantil|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.01.03|Outros créditos|0.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.01.03|Outros créditos|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.02|Receitas de Prestação de Serviços|17014487.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.02|Receitas de Prestação de Serviços|5737416.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.03|Despesas com Pessoal|-15925402.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.03|Despesas com Pessoal|-5414062.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.04|Outras Despesas de Administrativas|-14990877.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.04|Outras Despesas de Administrativas|-5061712.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.05|Despesas Tributárias|-4163143.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.05|Despesas Tributárias|-1377295.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.05.01|Despesas Tributárias|0.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.05.01|Despesas Tributárias|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.05.02|Despesas de Provisões|0.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.05.02|Despesas de Provisões|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.06|Outras Receitas Operacionais|5925867.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.06|Outras Receitas Operacionais|2404842.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.07|Outras Despesas Operacionais|-14545413.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.07|Outras Despesas Operacionais|-4693375.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.04.08|Resultado da Equivalência Patrimonial|13331476.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.04.08|Resultado da Equivalência Patrimonial|4184295.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|14968583.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|5003215.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|3804262.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|1917955.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.06.01|Corrente|13214890.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.06.01|Corrente|3384443.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.06.02|Diferido|-9410628.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.06.02|Diferido|-1466488.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|18772845.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|6921170.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.08|Resultado Líquido das Operações Descontinuadas|415937.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.08|Resultado Líquido das Operações Descontinuadas|187548.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.08.01|Resultado Não Operacional|415937.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.08.01|Resultado Não Operacional|187548.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|19188782.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|7108718.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|0.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.11|Lucro ou Prejuízo Líquido do Período|19188782.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.11|Lucro ou Prejuízo Líquido do Período|7108718.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.99|Lucro por Ação (R$/Ação)|0.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.99|Lucro por Ação (R$/Ação)|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.99.01.01|ON|1.7300000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.99.01.01|ON|0.6400000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.99.01.02|PN|1.9000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.99.01.02|PN|0.7100000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.99.02.01|ON|1.7300000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.99.02.01|ON|0.6400000000|MIL
+BBDC|ind|2|2026-01-01|2026-09-30|3.99.02.02|PN|1.9000000000|MIL
+BBDC|ind|2|2026-07-01|2026-09-30|3.99.02.02|PN|0.7100000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.01|Receitas da Intermediação Financeira|24775000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.01|Receitas da Intermediação Financeira|8576000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.01.01|Resultado de Operações com Característica de Concessão de Crédito|17359000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.01.01|Resultado de Operações com Característica de Concessão de Crédito|5901000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.01.02|Resultado de Títulos e Valores Mobiliários, Derivativos e Outros|7416000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.01.02|Resultado de Títulos e Valores Mobiliários, Derivativos e Outros|2675000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.01.03|Resultado de Operações de Câmbio|0.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.01.03|Resultado de Operações de Câmbio|0.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.02|Despesas da Intermediação Financeira|-24047000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.02|Despesas da Intermediação Financeira|-8282000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.02.01|Depósitos e Captações no Mercado Aberto|-10786000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.02.01|Depósitos e Captações no Mercado Aberto|-721000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.02.02|Instrumentos de Dívida|-4640000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.02.02|Instrumentos de Dívida|-4640000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.02.03|Empréstimos e Repasses|-13000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.02.03|Empréstimos e Repasses|-1000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.02.04|Resultado de Perda de Crédito Esperada|-8608000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.02.04|Resultado de Perda de Crédito Esperada|-2920000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.03|Resultado Bruto Intermediação Financeira|728000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.03|Resultado Bruto Intermediação Financeira|294000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.04|Outras Despesas/Receitas Operacionais|34347000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.04|Outras Despesas/Receitas Operacionais|10042000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.04.01|Receitas de Prestação de Serviços|10591000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.04.01|Receitas de Prestação de Serviços|3697000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.04.02|Despesas de Pessoal|-323000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.04.02|Despesas de Pessoal|-106000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.04.03|Outras Despesas Administrativas|-4276000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.04.03|Outras Despesas Administrativas|-1480000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.04.04|Despesas Tributárias|-1668000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.04.04|Despesas Tributárias|-613000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.04.05|Outras Receitas Operacionais|0.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.04.05|Outras Receitas Operacionais|0.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.04.06|Outras Despesas Operacionais|-3125000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.04.06|Outras Despesas Operacionais|-1074000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.04.06.01|Despesas de Demais Provisões|-101000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.04.06.01|Despesas de Demais Provisões|-41000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.04.06.02|Outras Despesas Operacionais|-3024000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.04.06.02|Outras Despesas Operacionais|-1033000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.04.06.03|Resultado de Perda de Crédito Esperada|0.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.04.06.03|Resultado de Perda de Crédito Esperada|0.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.04.07|Resultado da Equivalência Patrimonial|33148000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.04.07|Resultado da Equivalência Patrimonial|9618000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.05|Resultado Operacional|35075000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.05|Resultado Operacional|10336000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.06|Resultado Não Operacional|-3000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.06|Resultado Não Operacional|-2000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.06.01|Receitas|0.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.06.01|Receitas|0.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.06.02|Despesas|-3000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.06.02|Despesas|-2000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.07|Resultado Antes Tributação/Participações|35072000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.07|Resultado Antes Tributação/Participações|10334000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.08|Provisão para IR e Contribuição Social|84000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.08|Provisão para IR e Contribuição Social|1598000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.08.01|Devidos sobre Operações do Período|-1331000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.08.01|Devidos sobre Operações do Período|-609000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.08.02|Referentes a Diferenças Temporárias|1415000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.08.02|Referentes a Diferenças Temporárias|2207000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.09|IR Diferido|0.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.09|IR Diferido|0.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.10|Participações/Contribuições Estatutárias|-27000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.10|Participações/Contribuições Estatutárias|-8000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.10.01|Participações|-27000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.10.01|Participações|-8000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.10.02|Contribuições|0.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.10.02|Contribuições|0.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.11|Reversão dos Juros sobre Capital Próprio|0.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.11|Reversão dos Juros sobre Capital Próprio|0.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.13|Lucro/Prejuízo do Período|35129000.0000000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.13|Lucro/Prejuízo do Período|11924000.0000000000|MIL
+ITAU|ind|1|2026-01-01|2026-09-30|3.99|Lucro por Ação - (R$ / Ação)|3.1900000000|MIL
+ITAU|ind|1|2026-07-01|2026-09-30|3.99|Lucro por Ação - (R$ / Ação)|1.0800000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.01|Receitas da Intermediação Financeira|115297665.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.01|Receitas da Intermediação Financeira|39155556.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.01.01|Operações de Crédito|54790594.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.01.01|Operações de Crédito|17877238.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.01.02|Resultado de Operações com Títulos e Valores Mobiliários|51466130.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.01.02|Resultado de Operações com Títulos e Valores Mobiliários|17801097.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.01.03|Resultado com Instrumentos Financeiros Derivativos|298653.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.01.03|Resultado com Instrumentos Financeiros Derivativos|378761.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.01.04|Resultado de Operações com Câmbio|0.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.01.04|Resultado de Operações com Câmbio|0.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.01.05|Resultado das Aplicações Compulsórias|8594101.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.01.05|Resultado das Aplicações Compulsórias|2950273.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.01.06|Resultado das Aplicações Compulsórias|0.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.01.06|Resultado das Aplicações Compulsórias|0.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.01.07|Operações de Arrendamento Mercantil|148187.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.01.07|Operações de Arrendamento Mercantil|148187.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.02|Despesas da Intermediação Financeira|-95544216.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.02|Despesas da Intermediação Financeira|-33511359.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.02.01|Operações de Captação no Mercado|-77463053.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.02.01|Operações de Captação no Mercado|-26199960.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.02.02|Operações de Empréstimos e Repasses|-3401617.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.02.02|Operações de Empréstimos e Repasses|-1141200.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.02.03|Operações de Venda ou de Transferência de Ativos Financeiros|-744195.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.02.03|Operações de Venda ou de Transferência de Ativos Financeiros|-670728.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.02.04|Provisão para Créditos de Liquidação Duvidosa|-16315141.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.02.04|Provisão para Créditos de Liquidação Duvidosa|-5433785.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.02.05|Variações Cambiais (Liquidas)|2379790.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.02.05|Variações Cambiais (Liquidas)|-65686.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.03|Resultado Bruto Intermediação Financeira|19753449.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.03|Resultado Bruto Intermediação Financeira|5644197.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.04|Outras Despesas/Receitas Operacionais|-9955880.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.04|Outras Despesas/Receitas Operacionais|-3845535.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.04.01|Receitas de Prestação de Serviços|14206560.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.04.01|Receitas de Prestação de Serviços|4731101.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.04.02|Despesas de Pessoal|-5037180.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.04.02|Despesas de Pessoal|-1646367.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.04.03|Outras Despesas Administrativas|-11692913.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.04.03|Outras Despesas Administrativas|-3847982.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.04.04|Despesas Tributárias|-3117205.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.04.04|Despesas Tributárias|-932893.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.04.05|Outras Receitas Operacionais|0.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.04.05|Outras Receitas Operacionais|0.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.04.05.01|Rendas de Tarifas Bancárias|0.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.04.05.01|Rendas de Tarifas Bancárias|0.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.04.05.02|Outras Receitas Operacionais|0.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.04.05.02|Outras Receitas Operacionais|0.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.04.06|Outras Despesas Operacionais|-8173284.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.04.06|Outras Despesas Operacionais|-3192914.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.04.07|Resultado da Equivalência Patrimonial|3858142.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.04.07|Resultado da Equivalência Patrimonial|1043520.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.05|Resultado Operacional|9797569.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.05|Resultado Operacional|1798662.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.06|Resultado Não Operacional|72660.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.06|Resultado Não Operacional|82637.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.06.01|Receitas|0.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.06.01|Receitas|82637.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.06.02|Despesas|72660.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.06.02|Despesas|0.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.07|Resultado Antes Tributação/Participações|9870229.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.07|Resultado Antes Tributação/Participações|1881299.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.08|Provisão para IR e Contribuição Social|-161643.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.08|Provisão para IR e Contribuição Social|136963.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.08.01|Provisão para Imposto de Renda|-105146.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.08.01|Provisão para Imposto de Renda|136963.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.08.02|Provisão para Contribuição Social|-56497.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.08.02|Provisão para Contribuição Social|0.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.09|IR Diferido|1724610.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.09|IR Diferido|1005653.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.10|Participações/Contribuições Estatutárias|-1500982.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.10|Participações/Contribuições Estatutárias|-474461.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.10.01|Participações|-1500982.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.10.01|Participações|-474461.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.10.02|Contribuições|0.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.10.02|Contribuições|0.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.11|Reversão dos Juros sobre Capital Próprio|0.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.11|Reversão dos Juros sobre Capital Próprio|0.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.13|Lucro/Prejuízo do Período|9932214.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.13|Lucro/Prejuízo do Período|2549454.0000000000|MIL
+SANB|ind|2|2026-01-01|2026-09-30|3.99|Lucro por Ação - (R$ / Ação)|0.0000000000|MIL
+SANB|ind|2|2026-07-01|2026-09-30|3.99|Lucro por Ação - (R$ / Ação)|0.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.01|Receitas de Intermediação Financeira|234019636.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.01|Receitas de Intermediação Financeira|84767065.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.01.01|Receita de Juros|234019636.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.01.01|Receita de Juros|84767065.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.02|Despesas de Intermediação Financeira|-160732388.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.02|Despesas de Intermediação Financeira|-59444112.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.02.01|Despesa de Juros|-160732388.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.02.01|Despesa de Juros|-59444112.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.03|Resultado Bruto de Intermediação Financeira|73287248.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.03|Resultado Bruto de Intermediação Financeira|25322953.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04|Outras Despesas e Receitas Operacionais|-70714503.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04|Outras Despesas e Receitas Operacionais|-24393578.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|-49318061.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|-17682282.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.02|Receitas de Prestação de Serviços|21976310.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.02|Receitas de Prestação de Serviços|7539510.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.03|Despesas com Pessoal|-22026860.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.03|Despesas com Pessoal|-6854618.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.04|Outras Despesas de Administrativas|-6627578.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.04|Outras Despesas de Administrativas|-2242205.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.05|Despesas Tributárias|-6553410.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.05|Despesas Tributárias|-2213866.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.06|Outras Receitas Operacionais|7663679.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.06|Outras Receitas Operacionais|2485510.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.06.01|Ganhos líquidos sobre instrumentos financeiros|-2826198.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.06.01|Ganhos líquidos sobre instrumentos financeiros|-965429.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.06.02|Resultado líquido em operações de câmbio e em conversão de transações em moedas estrangeiras|-251841.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.06.02|Resultado líquido em operações de câmbio e em conversão de transações em moedas estrangeiras|210011.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.06.03|Outras|10741718.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.06.03|Outras|3240928.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.07|Outras Despesas Operacionais|-21370397.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.07|Outras Despesas Operacionais|-7392715.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.07.01|Amortização de ativos intangíveis|-2000559.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.07.01|Amortização de ativos intangíveis|-693102.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.07.02|Provisões trabalhistas, fiscais e cíveis|-8984953.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.07.02|Provisões trabalhistas, fiscais e cíveis|-3182814.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.07.03|Depreciação|-2371465.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.07.03|Depreciação|-814911.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.07.04|Outras|-8013420.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.07.04|Outras|-2701888.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.04.08|Resultado da Equivalência Patrimonial|5541814.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.04.08|Resultado da Equivalência Patrimonial|1967088.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|2572745.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|929375.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|8194114.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|2077368.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.06.01|Corrente|-4209758.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.06.01|Corrente|-1278580.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.06.02|Diferido|12403872.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.06.02|Diferido|3355948.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|10766859.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|3006743.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|10766859.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|3006743.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.09.01|Atribuído aos Sócios da Empresa Controladora|0.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.09.01|Atribuído aos Sócios da Empresa Controladora|0.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.09.02|Atribuído aos Sócios não Controladores|0.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.09.02|Atribuído aos Sócios não Controladores|0.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|0.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|0.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.11|Lucro ou Prejuízo Líquido Consolidado do Período|10766859.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.11|Lucro ou Prejuízo Líquido Consolidado do Período|3006743.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.11.01|Atribuído aos Sócios da Empresa Controladora|8458188.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.11.01|Atribuído aos Sócios da Empresa Controladora|2237301.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.11.02|Atribuído aos Sócios não Controladores|2308671.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.11.02|Atribuído aos Sócios não Controladores|769442.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.99|Lucro por Ação (R$/Ação)|1.4800000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.99|Lucro por Ação (R$/Ação)|0.3900000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.99.01.01|ON|0.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.99.01.01|ON|0.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BB|con|1|2025-01-01|2025-09-30|3.99.02.01|ON|0.0000000000|MIL
+BB|con|1|2025-07-01|2025-09-30|3.99.02.01|ON|0.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.01|Receitas de Intermediação Financeira|195823794.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.01|Receitas de Intermediação Financeira|70374059.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.01.01|Receita de Juros e Similares|193865211.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.01.01|Receita de Juros e Similares|68707657.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.01.02|Ganhos / (Perdas) Líquidos de Operações de Câmbio|-680489.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.01.02|Ganhos / (Perdas) Líquidos de Operações de Câmbio|794285.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.01.03|Ganhos / (Perdas) Líquidos de Ativos Financeiros ao VJORA|40357.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.01.03|Ganhos / (Perdas) Líquidos de Ativos Financeiros ao VJORA|71824.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.01.04|Ganhos / (Perda) Líquidos de Ativos e Passivos Financeiros ao valor justo por meio do resultado|2598715.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.01.04|Ganhos / (Perda) Líquidos de Ativos e Passivos Financeiros ao valor justo por meio do resultado|800293.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.02|Despesas de Intermediação Financeira|-138997738.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.02|Despesas de Intermediação Financeira|-52694311.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.02.01|Despesa de Juros e Similares|-138997738.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.02.01|Despesa de Juros e Similares|-52694311.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.03|Resultado Bruto de Intermediação Financeira|56826056.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.03|Resultado Bruto de Intermediação Financeira|17679748.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04|Outras Despesas e Receitas Operacionais|-41553390.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04|Outras Despesas e Receitas Operacionais|-12799404.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|-21716707.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|-6794149.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.01.01|Perda Esperada de Empréstimos e Adiantamentos|-22039311.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.01.01|Perda Esperada de Empréstimos e Adiantamentos|-6891527.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.01.02|Perda Esperada com Demais Ativos Financeiros|322604.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.01.02|Perda Esperada com Demais Ativos Financeiros|97378.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.02|Receitas de Prestação de Serviços|23014738.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.02|Receitas de Prestação de Serviços|7980670.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.03|Despesas com Pessoal|-18004098.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.03|Despesas com Pessoal|-6183717.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.04|Outras Despesas de Administrativas|-11580048.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.04|Outras Despesas de Administrativas|-4076365.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.05|Despesas Tributárias|-6070577.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.05|Despesas Tributárias|-1934162.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.06|Outras Receitas Operacionais|45271669.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.06|Outras Receitas Operacionais|15435988.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.06.01|Receita de seguros e previdência|45271669.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.06.01|Receita de seguros e previdência|15435988.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.07|Outras Despesas Operacionais|-53804766.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.07|Outras Despesas Operacionais|-17681340.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.07.01|Depreciação e Amortização|-5253791.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.07.01|Depreciação e Amortização|-1755648.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.07.02|Despesa de seguros e previdência|-37009471.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.07.02|Despesa de seguros e previdência|-13117328.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.07.03|Outras Receitas / (Despesas) Operacionais|-11541504.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.07.03|Outras Receitas / (Despesas) Operacionais|-2808364.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.04.08|Resultado da Equivalência Patrimonial|1336399.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.04.08|Resultado da Equivalência Patrimonial|453671.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|15272666.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|4880344.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|2110277.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|687672.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.06.01|Corrente|-5480636.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.06.01|Corrente|-1209232.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.06.02|Diferido|7590913.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.06.02|Diferido|1896904.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|17382943.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|5568016.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|17382943.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|5568016.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|0.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|0.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.11|Lucro ou Prejuízo Líquido Consolidado do Período|17382943.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.11|Lucro ou Prejuízo Líquido Consolidado do Período|5568016.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.11.01|Atribuído aos Sócios da Empresa Controladora|17172215.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.11.01|Atribuído aos Sócios da Empresa Controladora|5500665.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.11.02|Atribuído aos Sócios não Controladores|210728.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.11.02|Atribuído aos Sócios não Controladores|67351.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.99|Lucro por Ação (R$/Ação)|0.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.99|Lucro por Ação (R$/Ação)|0.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.99.01.01|ON|1.5400000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.99.01.01|ON|0.4900000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.99.01.02|PN|1.7000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.99.01.02|PN|0.5500000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.99.02.01|ON|1.5400000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.99.02.01|ON|0.4900000000|MIL
+BBDC|con|1|2025-01-01|2025-09-30|3.99.02.02|PN|1.7000000000|MIL
+BBDC|con|1|2025-07-01|2025-09-30|3.99.02.02|PN|0.5500000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.01|Receitas da Intermediação Financeira|297640000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.01|Receitas da Intermediação Financeira|97389000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.01.01|Receitas de Juros e Similares|197913000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.01.01|Receitas de Juros e Similares|71181000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.01.02|Resultado de Ativos e Passivos Financeiros ao Valor Justo por meio do Resultado|40440000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.01.02|Resultado de Ativos e Passivos Financeiros ao Valor Justo por meio do Resultado|13628000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.01.03|Ajuste ao Valor Justo de Ativos e Passivos Financeiros|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.01.03|Ajuste ao Valor Justo de Ativos e Passivos Financeiros|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.01.04|Resultado de Operações de Câmbio e Variação Cambial de Transações no Exterior|18050000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.01.04|Resultado de Operações de Câmbio e Variação Cambial de Transações no Exterior|-3073000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.01.05|Receitas de Prestação de Serviços e Tarifas Bancárias|34385000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.01.05|Receitas de Prestação de Serviços e Tarifas Bancárias|11681000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.01.06|Resultado de Contratos de Seguro e Previdência Privada|6726000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.01.06|Resultado de Contratos de Seguro e Previdência Privada|2425000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.01.07|Outras Receitas|126000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.01.07|Outras Receitas|1547000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.01.08|Outras Receitas|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.01.08|Outras Receitas|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.01.09|Despesas de Juros e Rendimentos|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.01.09|Despesas de Juros e Rendimentos|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.02|Despesas da Intermediação Financeira|-194739000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.02|Despesas da Intermediação Financeira|-61477000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.02.01|Despesas de Juros e Similares|-169860000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.02.01|Despesas de Juros e Similares|-53987000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.02.02|(Perda) Esperada com Operações de Crédito e Arrendamento Mercantil Financeiro|-24910000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.02.02|(Perda) Esperada com Operações de Crédito e Arrendamento Mercantil Financeiro|-7959000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.02.03|(Perda) Esperada com demais Ativos Financeiros, líquida|31000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.02.03|(Perda) Esperada com demais Ativos Financeiros, líquida|469000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.02.04|(Despesas) / Recuperação de Sinistros|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.02.04|(Despesas) / Recuperação de Sinistros|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.03|Resultado Bruto Intermediação Financeira|102901000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.03|Resultado Bruto Intermediação Financeira|35912000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.04|Outras Despesas/Receitas Operacionais|-66639000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.04|Outras Despesas/Receitas Operacionais|-22193000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.04.01|Receitas de Prestação de Serviços|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.04.01|Receitas de Prestação de Serviços|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.04.02|Despesas de Pessoal|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.04.02|Despesas de Pessoal|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.04.03|Outras Despesas Administrativas|-59235000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.04.03|Outras Despesas Administrativas|-19848000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.04.03.01|Despesas Gerais e Administrativas|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.04.03.01|Despesas Gerais e Administrativas|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.04.04|Despesas Tributárias|-8479000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.04.04|Despesas Tributárias|-2727000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.04.05|Outras Receitas Operacionais|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.04.05|Outras Receitas Operacionais|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.04.06|Outras Despesas Operacionais|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.04.06|Outras Despesas Operacionais|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.04.06.01|Perdas Esperadas de Ativos Financeiros e de Sinistros|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.04.06.01|Perdas Esperadas de Ativos Financeiros e de Sinistros|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.04.07|Resultado da Equivalência Patrimonial|1075000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.04.07|Resultado da Equivalência Patrimonial|382000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.05|Resultado Antes dos Tributos sobre o Lucro|36262000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.05|Resultado Antes dos Tributos sobre o Lucro|13719000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|-2557000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|-2119000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.06.01|Corrente|-9461000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.06.01|Corrente|-3866000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.06.02|Diferido|6904000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.06.02|Diferido|1747000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.07|Resultado Líquido das Operações Continuadas|33705000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.07|Resultado Líquido das Operações Continuadas|11600000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.08.01|Lucro/Prejuízo Líquido das Operações Descontinuadas|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.08.01|Lucro/Prejuízo Líquido das Operações Descontinuadas|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.08.02|Ganhos/Perdas Líquidas sobre Ativos de Operações Descontinuadas|0.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.08.02|Ganhos/Perdas Líquidas sobre Ativos de Operações Descontinuadas|0.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.09|Lucro/Prejuízo Consolidado do Período|33705000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.09|Lucro/Prejuízo Consolidado do Período|11600000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.09.01|Atribuído a Sócios da Empresa Controladora|32950000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.09.01|Atribuído a Sócios da Empresa Controladora|11306000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.09.02|Atribuído a Sócios Não Controladores|755000.0000000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.09.02|Atribuído a Sócios Não Controladores|294000.0000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.99|Lucro por Ação - (R$ / Ação)|12.4200000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.99|Lucro por Ação - (R$ / Ação)|4.1800000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.99.01|Lucro Básico por Ação|6.2400000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.99.01|Lucro Básico por Ação|2.1000000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.99.01.01|ON|3.1200000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.99.01.01|ON|1.0500000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.99.01.02|PN|3.1200000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.99.01.02|PN|1.0500000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.99.02|Lucro Diluído por Ação|6.1800000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.99.02|Lucro Diluído por Ação|2.0800000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.99.02.01|ON|3.0900000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.99.02.01|ON|1.0400000000|MIL
+ITAU|con|1|2025-01-01|2025-09-30|3.99.02.02|PN|3.0900000000|MIL
+ITAU|con|1|2025-07-01|2025-09-30|3.99.02.02|PN|1.0400000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.01|Receitas da Intermediação Financeira|119901576.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.01|Receitas da Intermediação Financeira|40505744.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.01.01|Receitas com Juros e Similares|119901576.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.01.01|Receitas com Juros e Similares|40505744.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.02|Despesas da Intermediação Financeira|-76039394.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.02|Despesas da Intermediação Financeira|-26404149.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.02.01|Despesas com Juros e Similares|-76039394.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.02.01|Despesas com Juros e Similares|-26404149.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.03|Resultado Bruto Intermediação Financeira|43862182.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.03|Resultado Bruto Intermediação Financeira|14101595.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04|Outras Despesas/Receitas Operacionais|-32172912.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04|Outras Despesas/Receitas Operacionais|-9017121.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.01|Receitas de Prestação de Serviços|12870701.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.01|Receitas de Prestação de Serviços|4464786.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.02|Despesas de Pessoal|-8832079.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.02|Despesas de Pessoal|-2883930.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.03|Outras Despesas Administrativas|-6844809.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.03|Outras Despesas Administrativas|-2314422.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.04|Despesas Tributárias|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.04|Despesas Tributárias|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.05|Outras Receitas Operacionais|10191.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.05|Outras Receitas Operacionais|122130.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.05.01|Receitas de instrumentos de patrimônio|65790.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.05.01|Receitas de instrumentos de patrimônio|19402.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.05.02|Ganhos (perdas) com ativos e passivos financeiros (líquidos)|9002929.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.05.02|Ganhos (perdas) com ativos e passivos financeiros (líquidos)|5215516.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.05.03|Variações cambiais (líquidas)|-8858277.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.05.03|Variações cambiais (líquidas)|-5121446.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.05.04|Outras despesas operacionais (líquidas)|-401493.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.05.04|Outras despesas operacionais (líquidas)|-92834.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.05.05|Res. na alien. de ativos não classif. como ativos não correntes mantidos para venda|118711.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.05.05|Res. na alien. de ativos não classif. como ativos não correntes mantidos para venda|78447.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.05.06|Res. na alien. e desp. com ativos não correntes mantidos para venda não classif. como operações|82531.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.05.06|Res. na alien. e desp. com ativos não correntes mantidos para venda não classif. como operações|23045.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.05.07|Outras despesas operacionais (líquidas)|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.05.07|Outras despesas operacionais (líquidas)|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.06|Outras Despesas Operacionais|-29699569.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.06|Outras Despesas Operacionais|-8526915.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.06.01|Depreciação e amortização|-1976394.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.06.01|Depreciação e amortização|-651741.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.06.02|Provisões (líquidas)|-3559417.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.06.02|Provisões (líquidas)|-1277536.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.06.03|Perdas com ativos financeiros (líquidas)|-23908549.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.06.03|Perdas com ativos financeiros (líquidas)|-6520391.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.06.04|Perdas com outros ativos (líquidas)|-255209.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.06.04|Perdas com outros ativos (líquidas)|-77247.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.06.05|Perdas com outros ativos (líquidas)|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.06.05|Perdas com outros ativos (líquidas)|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.06.06|Resultado na alienação de ativos não classificados como ativos não correntes mantidos para venda|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.06.06|Resultado na alienação de ativos não classificados como ativos não correntes mantidos para venda|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.06.07|Resultado na alienação e despesas com ativos não correntes mantidos para venda não classificados op.|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.06.07|Resultado na alienação e despesas com ativos não correntes mantidos para venda não classificados op.|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.07|Resultado da Equivalência Patrimonial|322653.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.07|Resultado da Equivalência Patrimonial|121230.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.04.07.01|Resultado de Equivalência Patrimonial|322653.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.04.07.01|Resultado de Equivalência Patrimonial|121230.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.05|Resultado Antes dos Tributos sobre o Lucro|11689270.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.05|Resultado Antes dos Tributos sobre o Lucro|5084474.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|-2667344.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|-1202064.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.06.01|Corrente|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.06.01|Corrente|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.06.02|Diferido|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.06.02|Diferido|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.07|Resultado Líquido das Operações Continuadas|9021926.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.07|Resultado Líquido das Operações Continuadas|3882410.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.08.01|Lucro/Prejuízo Líquido das Operações Descontinuadas|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.08.01|Lucro/Prejuízo Líquido das Operações Descontinuadas|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.08.02|Ganhos/Perdas Líquidas sobre Ativos de Operações Descontinuadas|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.08.02|Ganhos/Perdas Líquidas sobre Ativos de Operações Descontinuadas|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.09|Lucro/Prejuízo Consolidado do Período|9021926.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.09|Lucro/Prejuízo Consolidado do Período|3882410.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.09.01|Atribuído a Sócios da Empresa Controladora|8501317.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.09.01|Atribuído a Sócios da Empresa Controladora|3464450.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.09.02|Atribuído a Sócios Não Controladores|163700.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.09.02|Atribuído a Sócios Não Controladores|61051.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.99|Lucro por Ação - (R$ / Ação)|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.99|Lucro por Ação - (R$ / Ação)|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.99.01.01|ON|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.99.01.01|ON|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.99.01.02|PN|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.99.01.02|PN|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.99.02.01|ON|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.99.02.01|ON|0.0000000000|MIL
+SANB|con|1|2025-01-01|2025-09-30|3.99.02.02|PN|0.0000000000|MIL
+SANB|con|1|2025-07-01|2025-09-30|3.99.02.02|PN|0.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.01|Receitas de Intermediação Financeira|211942558.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.01|Receitas de Intermediação Financeira|81503946.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.01.01|Operações de Crédito|121104794.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.01.01|Operações de Crédito|46310311.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.01.02|Operações de Arrendamento Mercantil|0.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.01.02|Operações de Arrendamento Mercantil|0.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.01.03|Resultado de Operações com TVM|80435175.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.01.03|Resultado de Operações com TVM|32390703.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.01.04|Resultado de IFD|-3522216.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.01.04|Resultado de IFD|-1156171.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.01.05|Resultado de Operações de Câmbio|0.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.01.05|Resultado de Operações de Câmbio|0.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.01.06|Resultado das Aplicações Compulsórias|7300750.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.01.06|Resultado das Aplicações Compulsórias|2801118.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.01.07|Operações de venda ou de Transferência de Ativos Fin|-659258.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.01.07|Operações de venda ou de Transferência de Ativos Fin|-838535.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.01.08|Resultado de outros ativos financeiros|7283313.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.01.08|Resultado de outros ativos financeiros|1996520.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.02|Despesas de Intermediação Financeira|-188211971.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.02|Despesas de Intermediação Financeira|-75467426.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.02.01|Operações de Captação no Mercado|-136855459.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.02.01|Operações de Captação no Mercado|-56028910.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.02.02|Operações de Empréstimos, Cessões e Repasses|-4774802.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.02.02|Operações de Empréstimos, Cessões e Repasses|-1583156.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.02.03|Operações de Arrendamento Mercantil|0.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.02.03|Operações de Arrendamento Mercantil|0.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.02.04|Operações de venda ou de Transferência de Ativos Fin|0.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.02.04|Operações de venda ou de Transferência de Ativos Fin|0.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.02.05|Provisão p/ Créditos de Liquidação Duvidosa|-46581710.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.02.05|Provisão p/ Créditos de Liquidação Duvidosa|-17855360.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.03|Resultado Bruto de Intermediação Financeira|23730587.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.03|Resultado Bruto de Intermediação Financeira|6036520.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.04|Outras Despesas e Receitas Operacionais|-18413227.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.04|Outras Despesas e Receitas Operacionais|-6238419.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|0.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|0.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.04.02|Receitas de Prestação de Serviços|14490090.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.04.02|Receitas de Prestação de Serviços|4894930.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.04.03|Despesas com Pessoal|-18025204.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.04.03|Despesas com Pessoal|-6014531.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.04.04|Outras Despesas de Administrativas|-11510522.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.04.04|Outras Despesas de Administrativas|-3897337.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.04.05|Despesas Tributárias|-4614056.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.04.05|Despesas Tributárias|-1542240.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.04.06|Outras Receitas Operacionais|9988808.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.04.06|Outras Receitas Operacionais|3394989.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.04.07|Outras Despesas Operacionais|-20923298.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.04.07|Outras Despesas Operacionais|-7120543.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.04.08|Resultado da Equivalência Patrimonial|12180955.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.04.08|Resultado da Equivalência Patrimonial|4046313.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|5317360.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|-201899.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|9208003.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|3578379.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.06.01|Corrente|21552.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.06.01|Corrente|103597.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.06.02|Diferido|9186451.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.06.02|Diferido|3474782.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|14525363.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|3376480.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.08|Resultado Líquido das Operações Descontinuadas|0.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.08.01|Provisão para Imposto de Renda|0.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.08.01|Provisão para Imposto de Renda|0.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.08.02|Provisão para Contribuição Social|0.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.08.02|Provisão para Contribuição Social|0.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|14525363.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|3376480.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|-1613246.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|-348612.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.10.01|Participações|-1613246.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.10.01|Participações|-348612.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.10.02|Contribuições|0.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.10.02|Contribuições|0.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.11|Lucro ou Prejuízo Líquido do Período|12912117.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.11|Lucro ou Prejuízo Líquido do Período|3027868.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.99|Lucro por Ação (R$/Ação)|2.2600000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.99|Lucro por Ação (R$/Ação)|0.5300000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BB|ind|1|2025-01-01|2025-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BB|ind|1|2025-07-01|2025-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.01|Receitas de Intermediação Financeira|155962672.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.01|Receitas de Intermediação Financeira|58083442.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.01.01|Operações de Crédito|77258710.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.01.01|Operações de Crédito|27403406.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.01.02|Operações de Arrendamento Mercantil|-343521.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.01.02|Operações de Arrendamento Mercantil|-106973.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.01.03|Resultado de Operações com Títulos e Valores Mobiliários|70672561.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.01.03|Resultado de Operações com Títulos e Valores Mobiliários|25136562.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.01.04|Resultado com Instrumentos Financeiros Derivativos|1869098.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.01.04|Resultado com Instrumentos Financeiros Derivativos|863642.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.01.05|Resultado de Operações de Câmbio|-4361808.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.01.05|Resultado de Operações de Câmbio|934557.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.01.06|Resultado das Aplicações Compulsórias|8702046.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.01.06|Resultado das Aplicações Compulsórias|3230403.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.01.07|Operações de Venda ou de Transferência de Ativos Financeiros|2165586.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.01.07|Operações de Venda ou de Transferência de Ativos Financeiros|621845.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.01.08|Operações de Venda ou de Transferência de Ativos Financeiros|0.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.01.08|Operações de Venda ou de Transferência de Ativos Financeiros|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.02|Despesas de Intermediação Financeira|-129776514.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.02|Despesas de Intermediação Financeira|-50289838.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.02.01|Operações de Captações no Mercado|-106032555.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.02.01|Operações de Captações no Mercado|-40850702.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.02.02|Operações de Empréstimos e Repasses|-1317563.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.02.02|Operações de Empréstimos e Repasses|-1489210.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.02.03|Operações de Arrendamento Mercantil|0.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.02.03|Operações de Arrendamento Mercantil|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.02.04|Despesa de Provisão para Perda Esperada para Risco de Crédito|-22426396.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.02.04|Despesa de Provisão para Perda Esperada para Risco de Crédito|-7949926.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.03|Resultado Bruto de Intermediação Financeira|26186158.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.03|Resultado Bruto de Intermediação Financeira|7793604.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04|Outras Despesas e Receitas Operacionais|-16087249.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04|Outras Despesas e Receitas Operacionais|-4101620.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|0.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.01|Despesa de Provisão para Perda Esperada para Risco de Crédito|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.01.01|Operações de crédito|0.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.01.01|Operações de crédito|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.01.02|Operações de arrendamento mercantil|0.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.01.02|Operações de arrendamento mercantil|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.01.03|Outros créditos|0.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.01.03|Outros créditos|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.02|Receitas de Prestação de Serviços|17000619.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.02|Receitas de Prestação de Serviços|5846142.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.03|Despesas com Pessoal|-15560411.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.03|Despesas com Pessoal|-5306960.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.04|Outras Despesas de Administrativas|-14360258.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.04|Outras Despesas de Administrativas|-4905004.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.05|Despesas Tributárias|-3897120.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.05|Despesas Tributárias|-1224180.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.05.01|Despesas Tributárias|0.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.05.01|Despesas Tributárias|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.05.02|Despesas de Provisões|0.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.05.02|Despesas de Provisões|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.06|Outras Receitas Operacionais|5471633.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.06|Outras Receitas Operacionais|2193149.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.07|Outras Despesas Operacionais|-16070771.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.07|Outras Despesas Operacionais|-4654659.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.04.08|Resultado da Equivalência Patrimonial|11329059.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.04.08|Resultado da Equivalência Patrimonial|3949892.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|10098909.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.05|Resultado antes dos Tributos sobre o Lucro|3691984.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|7896079.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.06|Imposto de Renda e Contribuição Social sobre o Lucro|2484433.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.06.01|Corrente|-1220530.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.06.01|Corrente|472483.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.06.02|Diferido|9116609.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.06.02|Diferido|2011950.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|17994988.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.07|Lucro ou Prejuízo das Operações Continuadas|6176417.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.08|Resultado Líquido das Operações Descontinuadas|78521.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.08|Resultado Líquido das Operações Descontinuadas|28175.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.08.01|Resultado Não Operacional|78521.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.08.01|Resultado Não Operacional|28175.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|18073509.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.09|Lucro ou Prejuízo antes das Participações e Contribuições Estatutárias|6204592.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|0.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.10|Participações nos Lucros e Contribuições Estatutárias|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.11|Lucro ou Prejuízo Líquido do Período|18073509.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.11|Lucro ou Prejuízo Líquido do Período|6204592.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.99|Lucro por Ação (R$/Ação)|0.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.99|Lucro por Ação (R$/Ação)|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.99.01|Lucro Básico por Ação|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.99.01.01|ON|1.6200000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.99.01.01|ON|0.5600000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.99.01.02|PN|1.7900000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.99.01.02|PN|0.6200000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.99.02|Lucro Diluído por Ação|0.0000000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.99.02.01|ON|1.6200000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.99.02.01|ON|0.5600000000|MIL
+BBDC|ind|1|2025-01-01|2025-09-30|3.99.02.02|PN|1.7900000000|MIL
+BBDC|ind|1|2025-07-01|2025-09-30|3.99.02.02|PN|0.6200000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.01|Receitas da Intermediação Financeira|23298000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.01|Receitas da Intermediação Financeira|8662000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.01.01|Resultado com Operações com Característica de Concessão de Crédito|16243000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.01.01|Resultado com Operações com Característica de Concessão de Crédito|5541000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.01.02|Resultado de Títulos e Valores Mobiliários, Derivativos e Outros|7055000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.01.02|Resultado de Títulos e Valores Mobiliários, Derivativos e Outros|3121000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.01.03|Resultado de Operações de Câmbio|0.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.01.03|Resultado de Operações de Câmbio|0.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.02|Despesas da Intermediação Financeira|-14604000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.02|Despesas da Intermediação Financeira|-5362000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.02.01|Operações de Captação no Mercado|0.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.02.01|Operações de Captação no Mercado|0.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.02.02|Empréstimos e Repasses|0.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.02.02|Empréstimos e Repasses|0.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.02.03|Operações de Arrendamento Mercantil|0.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.02.03|Operações de Arrendamento Mercantil|0.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.02.04|Provisão para Perdas em Créditos|0.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.02.04|Provisão para Perdas em Créditos|0.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.03|Resultado Bruto Intermediação Financeira|8694000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.03|Resultado Bruto Intermediação Financeira|3300000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.04|Outras Despesas/Receitas Operacionais|23140000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.04|Outras Despesas/Receitas Operacionais|7908000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.04.01|Receitas de Prestação de Serviços|9522000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.04.01|Receitas de Prestação de Serviços|3361000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.04.02|Despesas de Pessoal|-327000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.04.02|Despesas de Pessoal|-105000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.04.03|Outras Despesas Administrativas|-4566000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.04.03|Outras Despesas Administrativas|-1548000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.04.04|Despesas Tributárias|-1681000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.04.04|Despesas Tributárias|-513000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.04.05|Outras Receitas Operacionais|0.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.04.05|Outras Receitas Operacionais|0.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.04.06|Outras Despesas Operacionais|-10235000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.04.06|Outras Despesas Operacionais|-3364000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.04.06.01|Despesas de Provisões|-35000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.04.06.01|Despesas de Provisões|-41000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.04.06.02|Outras Despesas Operacionais|-2045000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.04.06.02|Outras Despesas Operacionais|-725000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.04.06.03|Resultado de Perda de Crédito Esperada|-8155000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.04.06.03|Resultado de Perda de Crédito Esperada|-2598000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.04.07|Resultado da Equivalência Patrimonial|30427000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.04.07|Resultado da Equivalência Patrimonial|10077000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.05|Resultado Operacional|31834000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.05|Resultado Operacional|11208000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.06|Resultado Não Operacional|-2000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.06|Resultado Não Operacional|0.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.06.01|Receitas|0.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.06.01|Receitas|0.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.06.02|Despesas|-2000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.06.02|Despesas|0.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.07|Resultado Antes Tributação/Participações|31832000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.07|Resultado Antes Tributação/Participações|11208000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.08|Provisão para IR e Contribuição Social|2207000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.08|Provisão para IR e Contribuição Social|554000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.08.01|Devidos sobre Operações do Período|-1013000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.08.01|Devidos sobre Operações do Período|-421000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.08.02|Referentes a Diferenças Temporárias|3220000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.08.02|Referentes a Diferenças Temporárias|975000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.09|IR Diferido|0.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.09|IR Diferido|0.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.10|Participações/Contribuições Estatutárias|-28000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.10|Participações/Contribuições Estatutárias|-2000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.10.01|Participações|-28000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.10.01|Participações|-2000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.10.02|Contribuições|0.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.10.02|Contribuições|0.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.11|Reversão dos Juros sobre Capital Próprio|0.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.11|Reversão dos Juros sobre Capital Próprio|0.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.13|Lucro/Prejuízo do Período|34011000.0000000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.13|Lucro/Prejuízo do Período|11760000.0000000000|MIL
+ITAU|ind|1|2025-01-01|2025-09-30|3.99|Lucro por Ação - (Reais / Ação)|3.2200000000|MIL
+ITAU|ind|1|2025-07-01|2025-09-30|3.99|Lucro por Ação - (Reais / Ação)|1.0900000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.01|Receitas da Intermediação Financeira|106597937.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.01|Receitas da Intermediação Financeira|38097047.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.01.01|Operações de Crédito|55887057.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.01.01|Operações de Crédito|19163515.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.01.02|Resultado de Operações com Títulos e Valores Mobiliários|47122642.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.01.02|Resultado de Operações com Títulos e Valores Mobiliários|16894467.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.01.03|Resultado com Instrumentos Financeiros Derivativos|-4482601.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.01.03|Resultado com Instrumentos Financeiros Derivativos|-939332.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.01.04|Resultado de Operações com Câmbio|0.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.01.04|Resultado de Operações com Câmbio|0.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.01.05|Resultado das Aplicações Compulsórias|8070839.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.01.05|Resultado das Aplicações Compulsórias|2978397.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.01.06|Resultado das Aplicações Compulsórias|0.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.01.06|Resultado das Aplicações Compulsórias|0.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.01.07|Operações de Arrendamento Mercantil|0.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.01.07|Operações de Arrendamento Mercantil|0.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.02|Despesas da Intermediação Financeira|-87475939.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.02|Despesas da Intermediação Financeira|-31895928.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.02.01|Operações de Captação no Mercado|-71877049.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.02.01|Operações de Captação no Mercado|-25938368.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.02.02|Operações de Empréstimos e Repasses|-4438485.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.02.02|Operações de Empréstimos e Repasses|-1502512.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.02.03|Operações de Venda ou de Transferência de Ativos Financeiros|-192269.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.02.03|Operações de Venda ou de Transferência de Ativos Financeiros|-128059.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.02.04|Provisão para Créditos de Liquidação Duvidosa|-16587544.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.02.04|Provisão para Créditos de Liquidação Duvidosa|-5586338.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.02.05|Variações Cambiais (Liquidas)|5619408.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.02.05|Variações Cambiais (Liquidas)|1259349.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.03|Resultado Bruto Intermediação Financeira|19121998.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.03|Resultado Bruto Intermediação Financeira|6201119.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.04|Outras Despesas/Receitas Operacionais|-7917743.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.04|Outras Despesas/Receitas Operacionais|-2416054.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.04.01|Receitas de Prestação de Serviços|13663179.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.04.01|Receitas de Prestação de Serviços|4806971.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.04.02|Despesas de Pessoal|-5078144.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.04.02|Despesas de Pessoal|-1703807.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.04.03|Outras Despesas Administrativas|-11426567.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.04.03|Outras Despesas Administrativas|-3952956.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.04.04|Despesas Tributárias|-3308803.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.04.04|Despesas Tributárias|-1047774.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.04.05|Outras Receitas Operacionais|0.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.04.05|Outras Receitas Operacionais|0.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.04.05.01|Rendas de Tarifas Bancárias|0.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.04.05.01|Rendas de Tarifas Bancárias|0.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.04.05.02|Outras Receitas Operacionais|0.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.04.05.02|Outras Receitas Operacionais|0.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.04.06|Outras Despesas Operacionais|-7845345.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.04.06|Outras Despesas Operacionais|-2865468.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.04.07|Resultado da Equivalência Patrimonial|6077937.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.04.07|Resultado da Equivalência Patrimonial|2346980.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.05|Resultado Operacional|11204255.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.05|Resultado Operacional|3785065.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.06|Resultado Não Operacional|112080.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.06|Resultado Não Operacional|33255.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.06.01|Receitas|0.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.06.01|Receitas|0.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.06.02|Despesas|0.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.06.02|Despesas|0.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.07|Resultado Antes Tributação/Participações|11316335.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.07|Resultado Antes Tributação/Participações|3818320.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.08|Provisão para IR e Contribuição Social|-63998.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.08|Provisão para IR e Contribuição Social|44305.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.08.01|Provisão para Imposto de Renda|63143.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.08.01|Provisão para Imposto de Renda|103874.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.08.02|Provisão para Contribuição Social|-127141.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.08.02|Provisão para Contribuição Social|-59569.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.09|IR Diferido|1604428.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.09|IR Diferido|658364.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.10|Participações/Contribuições Estatutárias|-1459922.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.10|Participações/Contribuições Estatutárias|-476015.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.10.01|Participações|-1459922.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.10.01|Participações|-476015.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.10.02|Contribuições|0.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.10.02|Contribuições|0.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.11|Reversão dos Juros sobre Capital Próprio|0.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.11|Reversão dos Juros sobre Capital Próprio|0.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.13|Lucro/Prejuízo do Período|11396843.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.13|Lucro/Prejuízo do Período|4044974.0000000000|MIL
+SANB|ind|1|2025-01-01|2025-09-30|3.99|Lucro por Ação - (R$ / Ação)|151988.0000000000|MIL
+SANB|ind|1|2025-07-01|2025-09-30|3.99|Lucro por Ação - (R$ / Ação)|53944.0000000000|MIL
