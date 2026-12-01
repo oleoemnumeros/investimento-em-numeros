@@ -4,14 +4,18 @@
     var cd=b.closest('.cd');cd.querySelectorAll('[data-per]').forEach(function(x){x.classList.toggle('on',x===b)});
     cd.querySelectorAll('[data-per-graf]').forEach(function(g){g.hidden=g.getAttribute('data-per-graf')!==b.getAttribute('data-per')});
   })});
-  // filtro de documentos
+  // documentos: 5 mais recentes do filtro escolhido; "Ver mais" abre o resto
+  function docs(cd,f,tudo){
+    var n=0;cd.querySelectorAll('.docs li').forEach(function(li){
+      var ok=!f||li.getAttribute('data-cat')===f;li.hidden=!ok||(!tudo&&n>=5);if(ok)n++});
+    var m=cd.querySelector('[data-mais]');if(m)m.hidden=tudo||n<=5;
+  }
   document.querySelectorAll('[data-filtro]').forEach(function(b){b.addEventListener('click',function(){
-    var cd=b.closest('.cd'),f=b.getAttribute('data-filtro');cd.querySelectorAll('[data-filtro]').forEach(function(x){x.classList.toggle('on',x===b)});
-    cd.querySelectorAll('.docs li').forEach(function(li){li.hidden=!!f&&li.getAttribute('data-cat')!==f});
-    if(f){cd.querySelector('.docs').classList.add('tudo');var m=cd.querySelector('[data-mais]');if(m)m.hidden=true}
+    var cd=b.closest('.cd');cd.querySelectorAll('[data-filtro]').forEach(function(x){x.classList.toggle('on',x===b)});
+    docs(cd,b.getAttribute('data-filtro'),false);
   })});
-  // ver mais documentos
-  document.querySelectorAll('[data-mais]').forEach(function(b){b.addEventListener('click',function(){var u=b.closest('.cd').querySelector('.docs');u.classList.add('tudo');b.hidden=true})});
+  document.querySelectorAll('[data-mais]').forEach(function(b){b.addEventListener('click',function(){
+    var cd=b.closest('.cd'),on=cd.querySelector('[data-filtro].on');docs(cd,on?on.getAttribute('data-filtro'):'',true)})});
   // minha carteira (salva no navegador)
   function cart(){try{return JSON.parse(localStorage.getItem('carteira')||'[]')}catch(e){return []}}
   function salva(c){try{localStorage.setItem('carteira',JSON.stringify(c))}catch(e){}}
