@@ -27,7 +27,9 @@
     inp.addEventListener('input',function(){
       var q=norm(inp.value.trim());if(!q){res.innerHTML='';return}
       function mostra(){var r=idx.filter(function(x){return norm(x[0]).indexOf(q)>=0||norm(x[1]).indexOf(q)>=0});
-        r.sort(function(a,b){return (norm(a[0]).indexOf(q)===0?0:1)-(norm(b[0]).indexOf(q)===0?0:1)});
+        var so=inp.hasAttribute('data-so-acoes');if(so)r=r.filter(function(x){return x[1]!=='acionista'});
+        function peso(x){return (x[1]==='acionista'?2:0)+(norm(x[0]).indexOf(q)===0?0:1)}
+        r.sort(function(a,b){return peso(a)-peso(b)});
         res.innerHTML=r.slice(0,8).map(function(x){var a=document.createElement('a');a.href=x[2];a.textContent=x[0]+' · '+x[1];return '<li>'+a.outerHTML+'</li>'}).join('')}
       if(idx)mostra();else fetch(inp.getAttribute('data-indice')).then(function(r){return r.json()}).then(function(d){idx=d;mostra()});
     });

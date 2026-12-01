@@ -461,18 +461,18 @@ def calendario_proventos(pv: list, hoje: str, anos: int = 10) -> str:
     fechados = [a for a in lst if a < ano_fim] or lst
     cont = [sum(1 for a in fechados if m in por.get(a, {})) for m in range(1, 13)]
     mx = max(cont) or 1
-    cab = "".join(f'<div class="cm-h"><b>{MESES[m - 1].upper()}</b><span>{nf(cont[m - 1] / len(fechados) * 100, 0)}%</span></div>' for m in range(1, 13))
-    resumo = "".join(f'<div class="cm-r" style="--i:{c / mx:.2f}">{c or ""}</div>' for c in cont)
+    cab = "".join(f'<div class="calp-h"><b>{MESES[m - 1].upper()}</b><span>{nf(cont[m - 1] / len(fechados) * 100, 0)}%</span></div>' for m in range(1, 13))
+    resumo = "".join(f'<div class="calp-r" style="--i:{c / mx:.2f}">{c or ""}</div>' for c in cont)
     linhas = ""
     for a in lst:
-        cel = "".join(f'<div class="cm-c{" on" if m in por.get(a, {}) else ""}" title="{MESES[m - 1]}/{a}: R$ {nf(por.get(a, {}).get(m, 0), 4)}"></div>' for m in range(1, 13))
-        linhas += f'<div class="cm-a">{a}</div>{cel}'
+        cel = "".join(f'<div class="calp-c{" on" if m in por.get(a, {}) else ""}" title="{MESES[m - 1]}/{a}: R$ {nf(por.get(a, {}).get(m, 0), 4)}"></div>' for m in range(1, 13))
+        linhas += f'<div class="calp-a">{a}</div>{cel}'
     melhores = sorted(range(1, 13), key=lambda m: -cont[m - 1])
     top = [MESES[m - 1] for m in melhores if cont[m - 1] >= max(2, mx * 0.6)][:4]
     frase = (f'Nos últimos {len(fechados)} anos completos, a empresa declarou proventos com mais frequência em <strong>{", ".join(top)}</strong>.' if top else "")
     return (f'<section class="cd"><h2>Calendário de proventos</h2><p class="sm">Meses com data-com de dividendos ou JCP. O pagamento costuma vir semanas depois. '
             f'O % é a parcela dos anos completos com provento naquele mês.</p>'
-            f'<div class="tw"><div class="cm"><div></div>{cab}<div class="cm-a">resumo</div>{resumo}{linhas}</div></div><p class="sm">{frase}</p></section>')
+            f'<div class="tw"><div class="calp"><div></div>{cab}<div class="calp-a">resumo</div>{resumo}{linhas}</div></div><p class="sm">{frase}</p></section>')
 
 
 def pg_acao(B: Base, tk: str) -> str:
@@ -749,7 +749,7 @@ CAB_TABELA = "<th>Ação</th><th>Preço</th><th>Dia</th><th>P/L</th><th>P/VP</th
 
 def caixa_busca(rotulo="Buscar uma ação") -> str:
     return (f'<section class="cd busca-grande"><h2>{rotulo}</h2><label class="sm" for="busca2">Digite o código (ex.: PETR4) ou o nome da empresa</label>'
-            '<div class="bg-in"><input id="busca2" type="search" placeholder="Ex.: VALE3, Itaú, Weg" autocomplete="off" data-indice="/busca.json" data-res="busca2-res"></div>'
+            '<div class="bg-in"><input id="busca2" type="search" placeholder="Ex.: VALE3, Itaú, Weg" autocomplete="off" data-indice="/busca.json" data-res="busca2-res" data-so-acoes></div>'
             '<ul id="busca2-res" class="busca-res fixo"></ul></section>')
 
 
@@ -792,7 +792,7 @@ def pg_inicio(B: Base, acoes: list) -> str:
              f'<div class="g2"><section class="cd"><h2>Maiores altas do dia</h2><ul class="mini">{lista(altas)}</ul></section>'
              f'<section class="cd"><h2>Maiores baixas do dia</h2><ul class="mini">{lista(baixas)}</ul></section></div>'
              f'<section class="cd"><h2>As 20 maiores do Ibovespa</h2><p class="sm">Por valor de mercado, no fechamento de {data_br(B.ult_pregao)}. Só ações com giro acima de R$ 5 milhões entram nas altas e baixas.</p>'
-             f'<div class="tw"><table class="tb"><thead><tr><th>#</th>{CAB_TABELA}</tr></thead><tbody>{tab}</tbody></table></div>'
+             f'<div class="tw"><table class="tb"><thead><tr><th>#</th>{CAB_TABELA.replace("<th>Ação</th>", "<th class=nm>Ação</th>", 1)}</tr></thead><tbody>{tab}</tbody></table></div>'
              f'<p><a class="btn on" href="/acoes/">Ver todas as {len(acoes)} ações</a></p></section>')
     return pagina(B, "/", "Bolsa brasileira: Ibovespa, maiores altas e baixas e as maiores empresas", "Ibovespa, maiores altas e baixas do dia e as 20 maiores empresas da B3, com P/L, P/VP e dividendos.", corpo, "/")
 
