@@ -57,6 +57,11 @@ jobs:
         continue-on-error: true
         run: python scripts/proventos.py
 
+      - name: Dados operacionais (Óleo, Voo e Comex em Números)
+        id: operacional
+        continue-on-error: true
+        run: cd scripts && python operacional.py
+
       - name: Salvar dados
         run: |
           git config user.name "Investimento em Números (robô)"
