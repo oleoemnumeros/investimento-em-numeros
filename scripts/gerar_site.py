@@ -390,7 +390,7 @@ def historico_pl(B: Base, cnpj: str, anos: int = 5):
             continue
         i = indicadores(B, cnpj, d)
         if i:
-            out.append((d, i["pl_x"], i["pvp"]))
+            out.append((d, i["pl_x"], i["pvp"], i.get("ev_ebitda"), i.get("dl_ebitda")))
     return out
 
 
@@ -403,7 +403,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "7"
+CSS_V = "8"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
@@ -641,6 +641,94 @@ def historico_anual(B, cnpj, nome, anos=10):
             f'<div class="g2 oper-g anual">{gr}{gl}{gro}{gd}</div><p class="sm dica" data-dica></p></section>')
 
 
+def _tickers_classe(B, cnpj):
+    """Ticker de referência de cada classe (ON e PN), para somar os proventos pagos pela empresa."""
+    e = B.emp[cnpj]
+    out = {}
+    for t in e["tickers"]:
+        c = "ON" if t["classe"] == "ON" else "PN" if t["classe"].startswith("PN") else None
+        if c and B.serie(t["ticker"]):
+            vol = sum(l[5] for l in B.serie(t["ticker"])[-60:])
+            if c not in out or vol > out[c][1]:
+                out[c] = (t["ticker"], vol)
+    if not out:   # só a unit no cadastro: ON e PN com o mesmo código (ex.: KLBN3 e KLBN4)
+        raiz = e["tickers"][0]["ticker"][:4]
+        for c, sufixo in (("ON", "3"), ("PN", "4")):
+            if B.serie(raiz + sufixo):
+                out[c] = (raiz + sufixo, 0)
+    return {c: t for c, (t, _) in out.items()}
+
+
+def payout_por_ano(B, cnpj, anos_l, hoje):
+    """Payout aproximado = proventos com data-com no período × ações em circulação ÷ lucro do período.
+    Anos fechados (4 trimestres do ano civil) e, no lugar do ano corrente, os últimos 12 meses."""
+    b = B.bal.get(cnpj) or {}
+    q, acoes = b.get("q") or {}, b.get("acoes") or {}
+    tks = _tickers_classe(B, cnpj)
+    if not q or not acoes or not tks:
+        return {}
+    def dps(tk, ini, fim):
+        fat = B.ajustes.get(tk) or []
+        tot = 0.0
+        for x in B.proventos(tk):
+            if ini <= x["com"] <= fim and not str(x.get("tipo", "")).startswith("REST"):
+                m = 1.0
+                for d, f in fat:      # desdobramento entre a data-com e o fim do período: põe na base de ações do fim
+                    if x["com"] <= d <= fim:
+                        m *= f
+                tot += x["valor"] * m
+        return tot
+    primeira = min(acoes) if acoes else None
+    fat_ref = B.ajustes.get(next(iter(tks.values()))) or []
+    def distribuido(ini, fim):
+        _, ac = ultimo_ate(acoes, fim)
+        if not ac and primeira:
+            # a CVM só informa a quantidade de ações a partir de 2020: volta a primeira contagem pelos desdobramentos
+            m = 1.0
+            for d, f in fat_ref:
+                if fim < d <= primeira:
+                    m *= f
+            ac = {k: v * m for k, v in acoes[primeira].items()}
+        ac = escala_acoes(B, cnpj, ac)
+        if not ac:
+            return None
+        on = max(ac.get("on", 0) - ac.get("on_tes", 0), 0)
+        pn = max(ac.get("pn", 0) - ac.get("pn_tes", 0), 0)
+        d_on = dps(tks["ON"], ini, fim) if "ON" in tks else None
+        d_pn = dps(tks["PN"], ini, fim) if "PN" in tks else None
+        d_on = d_on if d_on is not None else d_pn
+        d_pn = d_pn if d_pn is not None else d_on
+        return on * (d_on or 0) + pn * (d_pn or 0)
+    out = {}
+    ano_fim = int(hoje[:4])
+    coms = [x["com"] for t in B.emp[cnpj]["tickers"] + [{"ticker": t} for t in tks.values()] for x in B.proventos(t["ticker"])]
+    if not coms:
+        return {}
+    primeiro = min(coms)   # antes do primeiro provento que a B3 tem registrado, não dá para dizer que foi 0%
+    for a in anos_l:
+        if f"{a}-12-31" < primeiro:
+            continue
+        if a < ano_fim:
+            qs = [v for f, v in q.items() if f[:4] == str(a)]
+            if len(qs) != 4:
+                continue
+            luc = sum(v.get("lucro_ctrl", v.get("lucro", 0)) for v in qs)
+            dist = distribuido(f"{a}-01-01", f"{a}-12-31")
+        else:
+            ult, l12 = ltm(q, max(q))
+            if not l12:
+                continue
+            luc = l12.get("lucro_ctrl", l12.get("lucro"))
+            ini = (dt.date.fromisoformat(hoje) - dt.timedelta(days=365)).isoformat()
+            dist = distribuido(ini, hoje)
+        if dist == 0:   # sem provento nas classes ON/PN mas com provento em outra ação da empresa (ex.: só na unit): sem dado
+            p_ini, p_fim = (f"{a}-01-01", f"{a}-12-31") if a < ano_fim else ((dt.date.fromisoformat(hoje) - dt.timedelta(days=365)).isoformat(), hoje)
+            if any(p_ini <= x["com"] <= p_fim for t in B.emp[cnpj]["tickers"] for x in B.proventos(t["ticker"])):
+                dist = None
+        out[a] = (dist / luc * 100) if dist is not None and luc and luc > 0 else None
+    return out
+
+
 def barras_proventos(B, tk, pv, hoje, anos=10):
     """Proventos por ação (R$, ajustados por desdobramentos e grupamentos) por mês e por ano da data-com."""
     if not pv:
@@ -677,27 +765,44 @@ def barras_proventos(B, tk, pv, hoje, anos=10):
     g_ano = svg_barras(it_ano, f"Proventos por ação de {tk} por ano", rot_y=r4, rot_barra=r4, titulo_y="R$ por ação", titulo_x="Ano")
     g_mes = svg_barras(it_mes, f"Proventos por ação de {tk} por mês", rot_y=r4, titulo_y="R$ por ação", titulo_x="Mês")
     ult3 = [por_ano.get(a, 0.0) for a in anos_l if a < ano_fim][-3:]
+    pay = payout_por_ano(B, B.tk_emp[tk], anos_l, hoje)
+    g_pay = ""
+    if sum(1 for v in pay.values() if v is not None) >= 3:
+        TETO = 300
+        it_pay = [("12m" if a == ano_fim else (f"{a % 100:02d}" if len(anos_l) > 8 else str(a)), min(pay[a], TETO) if pay.get(a) is not None else None,
+                   f"{'últimos 12 meses' if a == ano_fim else a}: " + (f"payout de {nf(pay[a], 0)}%" if pay.get(a) is not None else "sem lucro no período"),
+                   *(("#7fb89a",) if a == ano_fim and pay.get(a) is not None else ()))
+                  for a in anos_l]
+        g_pay = ('<h3 class="pay-tit">Payout: quanto do lucro virou provento</h3>'
+                 + svg_barras(it_pay, f"Payout de {tk} por ano", rot_barra=lambda v: ">300%" if v >= TETO else nf(v, 0) + "%", titulo_y="% do lucro", titulo_x="Ano", cor="#1d4e89")
+                 + '<p class="sm">Proventos com data-com no ano × ações em circulação ÷ lucro do ano (controladores). Aproximado: '
+                   'o dividendo pago no começo do ano costuma ser do lucro do ano anterior, por isso um ano pode passar de 100% e o seguinte ficar baixo. '
+                   'Em dezembro de 2025 muitas empresas anteciparam dividendos, às vezes em parcelas a pagar até 2028, por causa da nova tributação: isso infla 2025. '
+                   'Ano com prejuízo fica sem barra; acima de 300% a barra é cortada (o valor exato aparece ao tocar). '
+                   'Antes de 2020 a quantidade de ações é estimada a partir da primeira informada à CVM. A última barra, mais clara, compara os últimos 12 meses.</p>')
     return (f'<section class="cd"><div class="cab"><h2>Proventos ao longo do tempo</h2><div class="seg" role="group" aria-label="Agrupar por">'
             f'<button type="button" class="on" data-per="ano">Ano</button><button type="button" data-per="mes">Mês</button></div></div>'
             f'<p class="sm">Dividendos + JCP em R$ por ação, somados pela data-com e ajustados por desdobramentos e grupamentos. '
             f'{ano_fim} vai até hoje.{f" Média dos últimos {len(ult3)} anos completos: <strong>R$ {nf(sum(ult3) / len(ult3), 2)} por ação</strong>." if ult3 else ""}</p>'
-            f'<div data-per-graf="ano">{g_ano}</div><div data-per-graf="mes" hidden>{g_mes}</div>'
+            f'<div data-per-graf="ano">{g_ano}{g_pay}</div><div data-per-graf="mes" hidden>{g_mes}</div>'
             f'<p class="sm dica" data-dica>Toque numa barra para ver o valor.</p></section>')
 
 
-def termometro(atual, hist, nome="P/L"):
-    vals = sorted(v for _, v, *_ in hist if v is not None and 0 < v < 200)
-    if atual is None or len(vals) < 12:
+def termometro(atual, hist, nome="P/L", fmt=mult, lo=0.0, hi=200.0, alto_bom=False, chave=1):
+    """Onde o valor de hoje cai na história mensal da própria ação (últimos 10 anos).
+    hist = [(data, v1, v2...)]; chave = posição do valor. alto_bom inverte as cores (ex.: dividend yield)."""
+    vals = sorted(h[chave] for h in hist if h[chave] is not None and lo < h[chave] < hi)
+    if atual is None or not lo < atual < hi or len(vals) < 12:
         return ""
-    abaixo = sum(1 for v in vals if v > atual) / len(vals) * 100
+    acima = sum(1 for v in vals if v > atual) / len(vals) * 100
     pos = sum(1 for v in vals if v < atual) / len(vals) * 100
-    anos = round((dt.date.fromisoformat(hist[-1][0]) - dt.date.fromisoformat(hist[0][0])).days / 365)
+    anos = max(1, round((dt.date.fromisoformat(hist[-1][0]) - dt.date.fromisoformat(hist[0][0])).days / 365))
     med = vals[len(vals) // 2]
-    frase = (f"mais baixo que em {nf(abaixo, 0)}% dos meses dos últimos {anos} anos" if abaixo >= 50
-             else f"mais alto que em {nf(100 - abaixo, 0)}% dos meses dos últimos {anos} anos")
-    return (f'<div class="termo"><p><strong>Termômetro do {nome}:</strong> {mult(atual)} hoje, {frase}</p>'
+    frase = (f"mais baixo que em {nf(acima, 0)}% dos meses dos últimos {anos} anos" if acima >= 50
+             else f"mais alto que em {nf(100 - acima, 0)}% dos meses dos últimos {anos} anos")
+    return (f'<div class="termo{" inv" if alto_bom else ""}"><p><strong>{nome}:</strong> {fmt(atual)} hoje, {frase}</p>'
             f'<div class="termo-barra"><span style="left:{min(max(pos, 1), 99):.0f}%"></span></div>'
-            f'<div class="termo-leg"><span>mín.: {mult(vals[0])}</span><span>mediana: {mult(med)}</span><span>máx.: {mult(vals[-1])}</span></div></div>')
+            f'<div class="termo-leg"><span>mín.: {fmt(vals[0])}</span><span>mediana: {fmt(med)}</span><span>máx.: {fmt(vals[-1])}</span></div></div>')
 
 
 def var_pct(s, dias):
@@ -835,18 +940,29 @@ def pg_acao(B: Base, tk: str) -> str:
         tiles = "".join(f'<div class="ind"><p>{n}</p><strong>{v}</strong></div>' for n, v in it)
         nota = (f'Preço de {data_br(B.ult_pregao)} com o balanço até o {trimestre_rot(ind["fim"])} (12 meses).'
                 + (" Empresa financeira: EBITDA e dívida líquida não se aplicam." if fin else ""))
+        # DY mês a mês desta ação (preço e proventos da época)
+        hist_dy = [(h[0], B.dy12(tk, h[0])[1]) for h in hist]
+        termos = (termometro(ind["pl_x"], hist, "P/L")
+                  + termometro(ind["pvp"], hist, "P/VP", fmt=lambda v: mult(v, 2), chave=2)
+                  + ("" if fin else termometro(ind.get("ev_ebitda"), hist, "EV/EBITDA", chave=3, hi=100)
+                     + termometro(ind.get("dl_ebitda"), hist, "Dív. líq./EBITDA", chave=4, lo=-20, hi=20))
+                  + termometro(dy, hist_dy, "Dividend yield (12m)", fmt=pct, lo=-0.01, hi=60, alto_bom=True))
         indic = (f'<section class="cd"><h2>Indicadores</h2><p class="sm">{nota}</p><div class="inds">{tiles}</div>'
-                 f'{termometro(ind["pl_x"], hist)}</section>')
+                 + (f'<h3 class="termo-tit">Termômetros: hoje contra a história da própria ação</h3>'
+                    f'<p class="sm">Cada barra vai do menor ao maior valor mensal dos últimos 10 anos; o traço é hoje. '
+                    f'Verde: múltiplo baixo, dívida baixa ou dividendo alto em relação ao passado da própria ação. '
+                    f'Não diz se a ação está barata ou cara; empresas mudam com o tempo.</p>{termos}' if termos else "")
+                 + '</section>')
     else:
         indic = '<section class="cd"><h2>Indicadores</h2><p class="sm">Sem balanços trimestrais suficientes na CVM para calcular os indicadores.</p></section>'
 
     # histórico dos múltiplos
     hgraf = ""
     if len(hist) >= 12:
-        vals = sorted(v for _, v, _ in hist if v and v > 0)
+        vals = sorted(h[1] for h in hist if h[1] and h[1] > 0)
         teto = vals[len(vals) // 2] * 4 if vals else None
-        gpl = svg_linha([(d, v) for d, v, _ in hist if v and v > 0], f"P/L mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 1), teto=teto, media=True, titulo_y="P/L (vezes)")
-        gpv = svg_linha([(d, v) for d, _, v in hist if v], f"P/VP mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 2), media=True, titulo_y="P/VP (vezes)")
+        gpl = svg_linha([(h[0], h[1]) for h in hist if h[1] and h[1] > 0], f"P/L mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 1), teto=teto, media=True, titulo_y="P/L (vezes)")
+        gpv = svg_linha([(h[0], h[2]) for h in hist if h[2]], f"P/VP mensal de {e['nome']}", cor="#1d4e89", rot_y=lambda v: nf(v, 2), media=True, titulo_y="P/VP (vezes)")
         hgraf = (f'<div class="g2"><section class="cd"><h2>P/L ao longo do tempo</h2><p class="sm">Último pregão de cada mês, com o balanço conhecido na data. Meses com prejuízo ou P/L muito alto ficam de fora. Tracejado: média do período.</p>{gpl}</section>'
                  f'<section class="cd"><h2>P/VP ao longo do tempo</h2><p class="sm">Último pregão de cada mês. Tracejado: média do período.</p>{gpv}</section></div>')
 

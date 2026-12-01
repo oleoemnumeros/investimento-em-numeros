@@ -100,3 +100,6 @@ svg.graf rect.sel{fill:#1d4e89}.dica{min-height:1.4em;font-weight:600;color:var(
 button.chip{border:0;cursor:pointer;font:inherit;font-size:13px;margin:2px 0}
 svg.graf{max-height:380px}
 .anual{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.termo.inv .termo-barra{background:linear-gradient(90deg,#f6d7d3,#eef2f6 50%,#cfe9da)}
+.termo-tit{font-size:1rem;margin:20px 0 2px}.termo{margin-top:14px}
+.pay-tit{font-size:1rem;margin:22px 0 0}
