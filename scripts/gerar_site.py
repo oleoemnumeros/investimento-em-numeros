@@ -116,6 +116,7 @@ class Base:
         self.prov = le_json(DADOS / "proventos.json", {})
         self.ativos = le_json(DADOS / "precos" / "ativos.json", {})
         self.ibov = (le_json(DADOS / "ibovespa.json", {}) or {}).get("ativos", {})
+        self.oper = (le_json(DADOS / "operacional.json", {}) or {}).get("itens", {})
         self._prov_cache = {}
         hoje = dt.date.today()
         self.precos = {}
@@ -401,7 +402,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "4"
+CSS_V = "5"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
@@ -655,6 +656,63 @@ def calendario_proventos(pv: list, hoje: str, anos: int = 10) -> str:
             f'<div class="tw"><div class="calp"><div></div>{cab}<div class="calp-a">resumo</div>{resumo}{linhas}</div></div><p class="sm">{frase}</p></section>')
 
 
+def _mes_txt(m):
+    return f"{MESES[int(m[5:7]) - 1]}/{m[2:4]}"
+
+
+def bloco_operacional(B, tk):
+    """Dados mensais de Óleo, Voo e Comex em Números que saem antes do balanço."""
+    blocos = B.oper.get(tk) or []
+    if not blocos:
+        return ""
+    cards = ""
+    for b in blocos:
+        serie = [(m, v) for m, v in b["serie"] if v is not None]
+        if len(serie) < 13:
+            continue
+        d = dict(serie)
+        ult_m, ult_v = serie[-1]
+        pct = b["unidade"] == "%"
+        fmt = lambda v: nf(v, 0 if abs(v) >= 100 else b.get("casas", 1))
+        def compara(atual, antes):
+            if atual is None or not antes:
+                return None
+            return (atual - antes) if pct else (atual / antes - 1) * 100
+        def chip_var(rot, v):
+            if v is None:
+                return ""
+            txt = f"{'+' if v > 0 else ''}{nf(v, 1)}{' p.p.' if pct else '%'}"
+            return f'<span class="chip {"up" if v > 0 else "dn" if v < 0 else ""}">{rot} <b>{txt}</b></span>'
+        mes_aa = f"{int(ult_m[:4]) - 1}{ult_m[4:]}"
+        # trimestre em curso até o último mês, contra os mesmos meses do ano anterior
+        q = (int(ult_m[5:7]) - 1) // 3
+        meses_q = [f"{ult_m[:4]}-{m:02d}" for m in range(q * 3 + 1, int(ult_m[5:7]) + 1)]
+        meses_q_aa = [f"{int(m[:4]) - 1}{m[4:]}" for m in meses_q]
+        media = lambda ms: (sum(d[m] for m in ms) / len(ms)) if all(m in d for m in ms) else None
+        tri = compara(media(meses_q), media(meses_q_aa))
+        u12 = [m for m, _ in serie[-12:]]
+        a12 = [f"{int(m[:4]) - 1}{m[4:]}" for m in u12]
+        doze = compara(media(u12), media(a12))
+        rot_tri = f"{q + 1}T{ult_m[2:4]} até {MESES[int(ult_m[5:7]) - 1]}" if len(meses_q) < 3 else f"{q + 1}T{ult_m[2:4]}"
+        chips = (f'<span class="chip">{_mes_txt(ult_m)}: <b>{fmt(ult_v)}{"%" if pct else " " + esc(b["unidade"])}</b></span>'
+                 + chip_var(f"vs {_mes_txt(mes_aa)}", compara(ult_v, d.get(mes_aa)))
+                 + chip_var(f"{rot_tri} vs ano anterior", tri)
+                 + chip_var("12 meses vs 12 anteriores", doze))
+        graf = svg_linha(serie[-60:], f"{b['titulo']}, {tk}", rot_y=lambda v: fmt(v),
+                         titulo_y=("%" if pct else b["unidade"]), cor="#7a4f0f")
+        cards += (f'<div class="oper"><h3>{esc(b["titulo"])}</h3><div class="chips">{chips}</div>{graf}'
+                  f'<p class="sm">{esc(b["nota"])} Fonte: <a href="{b["link"]}" rel="noopener">{esc(b["site"])}</a>, '
+                  f'que organiza os dados da {esc(b["fonte"].split("(")[-1].rstrip(")"))}.</p></div>')
+    if not cards:
+        return ""
+    setor = any(b.get("setor") for b in blocos)
+    return (f'<section class="cd"><div class="cab"><h2>Dados operacionais</h2></div>'
+            f'<p class="sm">Números mensais públicos que saem antes do balanço e ajudam a ver para onde o trimestre está indo. '
+            f'{"Exportação é do Brasil inteiro, não só da empresa. " if setor else ""}'
+            f'Comparações sempre contra os mesmos meses do ano anterior, por causa da sazonalidade.</p>'
+            f'<div class="g2 oper-g">{cards}</div></section>')
+
+
 def pg_acao(B: Base, tk: str) -> str:
     cnpj = B.tk_emp[tk]
     e = B.emp[cnpj]
@@ -814,7 +872,7 @@ def pg_acao(B: Base, tk: str) -> str:
 
     outros = [t["ticker"] for t in e["tickers"] if t["ticker"] != tk and B.serie(t["ticker"])]
     ohtml = (f'<p class="sm">Outras ações da empresa: ' + " · ".join(f'<a href="/acoes/{t.lower()}/">{t}</a>' for t in outros) + "</p>") if outros else ""
-    corpo = (f'<p class="sm migalha"><a href="/acoes/">Ações</a> › {esc(tk)}</p>{hero}<div class="g2">{graf}{indic}</div>{hgraf}{duas}{dhtml}'
+    corpo = (f'<p class="sm migalha"><a href="/acoes/">Ações</a> › {esc(tk)}</p>{hero}<div class="g2">{graf}{indic}</div>{bloco_operacional(B, tk)}{hgraf}{duas}{dhtml}'
              f'<div class="g2">{ahtml}{phtml}</div>{ohtml}')
     desc = (f"{tk} ({e['nome']}): cotação, P/L, P/VP, dividendos, fatos relevantes, resultados trimestrais e principais acionistas. Dados da B3 e da CVM.")
     return pagina(B, f"/acoes/{tk.lower()}/", f"{tk}: cotação, indicadores, dividendos e fatos relevantes", desc, corpo)
@@ -1011,6 +1069,7 @@ def pg_sobre(B: Base) -> str:
              '<li><strong>Histórico de P/L e P/VP:</strong> usa, em cada data, só os balanços conhecidos até ela (fim do trimestre + 45 dias).</li>'
              '<li><strong>Proventos:</strong> B3 (página de cada empresa listada).</li>'
              '<li><strong>Fatos relevantes e comunicados:</strong> documentos entregues à CVM (IPE). A base aberta da CVM é atualizada semanalmente.</li>'
+             '<li><strong>Dados operacionais:</strong> séries mensais dos sites irmãos: produção operada da ANP (Óleo em Números), passageiros e ocupação da ANAC (Voo em Números) e exportação brasileira por produto da Secex (Comex em Números). A exportação é do país inteiro, não da empresa.</li>'
              '<li><strong>Acionistas:</strong> Formulário de Referência (CVM), posição acionária. Pessoas físicas não ganham página própria.</li>'
              '<li>Não fazemos recomendação de investimento. Os dados são públicos e organizados automaticamente; confira sempre a fonte antes de decidir.</li></ul></section>')
     return pagina(B, "/sobre/", "Como o site funciona", "Fontes e métodos do Investimento em Números.", corpo, "/sobre/")
