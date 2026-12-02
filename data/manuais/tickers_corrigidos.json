@@ -1,0 +1,8 @@
+{
+  "_sobre": "Empresas que preencheram errado o código de negociação no FCA da CVM (ex.: 'ADR', '000000', o código CVM) ou marcaram fim de negociação indevido. CNPJ -> tickers. Conferido em 02/12/2026.",
+  "30.306.294/0001-45": ["BPAC11", "BPAC3", "BPAC5"],
+  "45.242.914/0001-05": ["CEAB3"],
+  "33.042.730/0001-04": ["CSNA3"],
+  "08.902.291/0001-15": ["CMIN3"],
+  "03.853.896/0001-40": ["MBRF3"]
+}
