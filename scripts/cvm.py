@@ -69,7 +69,11 @@ def empresas() -> dict:
                                       "controle": (r.get("Especie_Controle_Acionario") or "").strip(),
                                       "site": (r.get("Pagina_Web") or "").strip(),
                                       "pais": (r.get("Pais_Origem") or "").strip()}
+            colunas_log = False
             for r in csv_do_zip(z, f"fca_cia_aberta_endereco_{ano}.csv"):
+                if not colunas_log:
+                    log(f"  endereço FCA, colunas: {list(r.keys())}")
+                    colunas_log = True
                 cnpj = r.get("CNPJ_Companhia")
                 tipo = (r.get("Tipo_Endereco") or "").lower()
                 if cnpj in cad and "ficha" in cad[cnpj] and "sede" in tipo and not cad[cnpj]["ficha"].get("sede"):

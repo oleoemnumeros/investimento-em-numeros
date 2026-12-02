@@ -1043,7 +1043,7 @@ def sobre_empresa(B, tk, cnpj):
              ("Setor", esc(e.get("setor") or "")) if e.get("setor") else None,
              ("Fundação", f["fundacao"]) if f.get("fundacao") else None,
              ("Sede", esc(f["sede"])) if f.get("sede") else None,
-             ("Controle", esc(f["controle"].capitalize())) if f.get("controle") else None,
+             ("Controle", esc(f["controle"].replace(" Holding", "").replace(" holding", "").strip().capitalize())) if f.get("controle") else None,
              ("Controladores", esc(", ".join(nome_acionista(x["nome"]) for x in ctrl[:3]))) if ctrl
              else (("Maior acionista", f'{esc(nome_acionista(maior["nome"]))} ({pct(maior["total"], 1)})') if maior.get("nome") else None),
              ("Segmento de listagem", esc(seg)) if seg else None,
