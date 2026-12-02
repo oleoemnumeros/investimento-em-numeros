@@ -1,0 +1,18 @@
+name: sonda
+on:
+  push:
+    branches: [sonda-desc]
+    paths: [sonda/desc.py]
+permissions:
+  contents: write
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests && python sonda/desc.py
+      - run: |
+          git config user.name robo; git config user.email robo@users.noreply.github.com
+          git add sonda/saida.txt; git commit -m "sonda: saida"; git push
