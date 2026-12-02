@@ -26,6 +26,13 @@ from comum import le_json  # noqa: E402
 BASE = os.environ.get("SITE_BASE", "https://investimentoemnumeros.com.br").rstrip("/")
 # Enquanto o site estiver em oleoemnumeros.github.io/investimento-em-numeros/, os links internos precisam desse prefixo.
 PREFIXO = os.environ.get("SITE_PREFIXO", "").rstrip("/")
+# Hora em que o site foi gerado, no horário de Brasília
+try:
+    from zoneinfo import ZoneInfo
+    _agora = dt.datetime.now(ZoneInfo("America/Sao_Paulo"))
+except Exception:   # sem base de fusos: UTC−3
+    _agora = dt.datetime.utcnow() - dt.timedelta(hours=3)
+GERADO_EM = _agora.strftime("%d/%m/%Y às %Hh%M")
 # Contador de visitas (GoatCounter: sem cookies, não precisa de aviso de LGPD)
 GOAT = '<script data-goatcounter="https://investimentoemnumeros.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>'
 NOME = "Investimento em Números"
@@ -417,7 +424,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "12"
+CSS_V = "13"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
@@ -434,6 +441,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
 <nav aria-label="Principal">{nav}</nav>
 <label class="busca"><span class="sr">Buscar ticker ou empresa</span><input id="busca" type="search" placeholder="Buscar ticker ou empresa" autocomplete="off" data-indice="/busca.json"><ul id="busca-res" class="busca-res"></ul></label>
 </div></header>
+<div class="atualiz"><div class="w">Atualizado em {GERADO_EM} · cotações do fechamento de {data_br(B.ult_pregao)} (B3) · o site é atualizado todo dia depois do fechamento do pregão</div></div>
 <main class="w">{corpo}</main>
 <footer class="w rodape"><p>Dados públicos da B3 (cotações e proventos) e da CVM (balanços, documentos e acionistas), organizados automaticamente. Último pregão: {data_br(B.ult_pregao)}. <strong>Sem recomendação de investimento.</strong></p>
 <p>Família em Números: {fam}</p></footer></body></html>"""
@@ -1335,13 +1343,13 @@ def pg_acionistas(B: Base, grupos: dict) -> str:
 
 
 # ---------------------------------------------------------------- início e proventos
-def linha_tabela(B, tk, pos=None):
+def linha_tabela(B, tk, pos=None, extra=None):
     cnpj = B.tk_emp[tk]
     i = indicadores_cache(B, cnpj)
     s = B.serie(tk)
     dia = (s[-1][4] / s[-2][4] - 1) * 100 if len(s) >= 2 and s[-2][4] else None
     return (f'<tr>{f"<td>{pos}</td>" if pos else ""}<td class="nm"><a href="/acoes/{tk.lower()}/"><strong>{tk}</strong></a><br><span class="sm">{esc(B.emp[cnpj]["nome"][:34])}</span></td>'
-            f'<td>{brl(s[-1][4])}</td><td class="{"up" if (dia or 0) > 0 else "dn" if (dia or 0) < 0 else ""}">{pct(dia, 1, True)}</td>'
+            f'{f"<td><strong>{extra}</strong></td>" if extra is not None else ""}<td>{brl(s[-1][4])}</td><td class="{"up" if (dia or 0) > 0 else "dn" if (dia or 0) < 0 else ""}">{pct(dia, 1, True)}</td>'
             f'<td>{mult(i["pl_x"]) if i else "–"}</td><td>{mult(i["pvp"]) if i else "–"}</td><td>{pct(B.dy12(tk)[1])}</td>'
             f'<td>{brl_abrev(i["vm"]) if i else "–"}</td></tr>')
 
@@ -1385,12 +1393,18 @@ def pg_inicio(B: Base, acoes: list) -> str:
         if c not in por_emp or vol > por_emp[c][1]:
             por_emp[c] = (tk, vol)
     top = sorted(por_emp.items(), key=lambda kv: -((indicadores_cache(B, kv[0]) or {}).get("vm") or 0))[:20]
-    tab = "".join(linha_tabela(B, tk, n) for n, (c, (tk, _)) in enumerate(top, 1))
+    def peso(c):   # soma das ações da empresa na carteira do Ibovespa (ex.: PETR3 + PETR4)
+        p = sum(B.ibov.get(t["ticker"], 0) for t in B.emp[c]["tickers"])
+        return pct(p, 1) if p else "–"
+    tab = "".join(linha_tabela(B, tk, n, peso(c)) for n, (c, (tk, _)) in enumerate(top, 1))
     corpo = (f'{graf}{caixa_busca()}'
              f'<div class="g2"><section class="cd"><h2>Maiores altas do dia</h2><ul class="mini">{lista(altas)}</ul></section>'
              f'<section class="cd"><h2>Maiores baixas do dia</h2><ul class="mini">{lista(baixas)}</ul></section></div>'
-             f'<section class="cd"><h2>As 20 maiores do Ibovespa</h2><p class="sm">Por valor de mercado, no fechamento de {data_br(B.ult_pregao)}. Só ações com giro acima de R$ 5 milhões entram nas altas e baixas.</p>'
-             f'<div class="tw"><table class="tb"><thead><tr><th>#</th>{CAB_TABELA.replace("<th>Ação</th>", "<th class=nm>Ação</th>", 1)}</tr></thead><tbody>{tab}</tbody></table></div>'
+             f'<section class="cd"><h2>As 20 maiores do Ibovespa</h2><p class="sm">Por valor de mercado, no fechamento de {data_br(B.ult_pregao)}. '
+             f'"Peso no Ibovespa" é a participação da empresa na carteira do índice divulgada pela B3, somando todas as suas ações (ex.: PETR3 + PETR4); '
+             f'juntas, estas 20 somam {pct(sum(sum(B.ibov.get(t["ticker"], 0) for t in B.emp[c]["tickers"]) for c, _ in top), 0)} do índice. '
+             f'Só ações com giro acima de R$ 5 milhões entram nas altas e baixas.</p>'
+             f'<div class="tw"><table class="tb"><thead><tr><th>#</th>{CAB_TABELA.replace("<th>Ação</th>", "<th class=nm>Ação</th><th>Peso no Ibovespa</th>", 1)}</tr></thead><tbody>{tab}</tbody></table></div>'
              f'<p><a class="btn on" href="/acoes/">Ver todas as {len(acoes)} ações</a></p></section>')
     return pagina(B, "/", "Bolsa brasileira: Ibovespa, maiores altas e baixas e as maiores empresas", "Ibovespa, maiores altas e baixas do dia e as 20 maiores empresas da B3, com P/L, P/VP e dividendos.", corpo, "/")
 

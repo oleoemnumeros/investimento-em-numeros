@@ -117,3 +117,4 @@ details.sobre[open] summary::after{content:"− fechar"}
 details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .ficha{display:grid;grid-template-columns:minmax(100px,34%) 1fr;gap:6px 16px;margin:12px 0 6px;font-size:14px}
 .ficha dt{color:var(--muted)}.ficha dd{margin:0}
+.atualiz{background:#e8f3ec;color:#0f4d31;font-size:13px;border-bottom:1px solid #cfe5d8}.atualiz .w{padding-top:6px;padding-bottom:6px}
