@@ -54,6 +54,33 @@ def empresas() -> dict:
             vistos[tk] = cnpj
             classe = {"Ações Ordinárias": "ON", "Ações Preferenciais": "PN", "Units": "UNIT"}[r["Valor_Mobiliario"]]
             cad[cnpj]["tickers"].append({"ticker": tk, "classe": classe, "segmento": r["Segmento"].strip()})
+        # ficha: o que a empresa declara fazer, fundação, tipo de controle e site (FCA, versão mais recente)
+        try:
+            ult = {}
+            for r in csv_do_zip(z, f"fca_cia_aberta_geral_{ano}.csv"):
+                chave = (r.get("Data_Referencia", ""), int(r.get("Versao") or 0))
+                if r["CNPJ_Companhia"] in cad and chave > ult.get(r["CNPJ_Companhia"], (("", -1), None))[0]:
+                    ult[r["CNPJ_Companhia"]] = (chave, r)
+            for cnpj, (_, r) in ult.items():
+                if "ficha" in cad[cnpj]:
+                    continue
+                cad[cnpj]["ficha"] = {"atividade": (r.get("Descricao_Atividade") or "").strip(),
+                                      "fundacao": (r.get("Data_Constituicao") or "")[:4],
+                                      "controle": (r.get("Especie_Controle_Acionario") or "").strip(),
+                                      "site": (r.get("Pagina_Web") or "").strip(),
+                                      "pais": (r.get("Pais_Origem") or "").strip()}
+            tipos = set()
+            for r in csv_do_zip(z, f"fca_cia_aberta_endereco_{ano}.csv"):
+                tipos.add(r.get("Tipo_Endereco") or "")
+                cnpj = r.get("CNPJ_Companhia")
+                tipo = (r.get("Tipo_Endereco") or "").lower()
+                if cnpj in cad and "ficha" in cad[cnpj] and "sede" in tipo and not cad[cnpj]["ficha"].get("sede"):
+                    mun, uf = (r.get("Cidade") or r.get("Municipio") or "").strip(), (r.get("Sigla_UF") or "").strip()
+                    if mun:
+                        cad[cnpj]["ficha"]["sede"] = f"{mun.title()}{' (' + uf + ')' if uf else ''}"
+            log(f"  FCA {ano}: tipos de endereço {sorted(tipos)[:6]}")
+        except Exception as e:   # a ficha é um extra: se o formato mudar, segue sem ela
+            log(f"  ficha da FCA {ano}: {e}")
     out = {c: e for c, e in cad.items() if e["tickers"]}
     log(f"empresas com ações na bolsa: {len(out)} ({len(vistos)} tickers)")
     return out

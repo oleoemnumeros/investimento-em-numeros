@@ -114,6 +114,7 @@ class Base:
         self.bal = le_json(DADOS / "balancos.json.gz", {})
         self.docs = le_json(DADOS / "documentos.json.gz", {})
         self.acion = le_json(DADOS / "acionistas.json", {})
+        self.resumos = {k: v for k, v in (le_json(DADOS / "manuais" / "resumos.json", {}) or {}).items() if not k.startswith("_")}
         self.prov = le_json(DADOS / "proventos.json", {})
         self.ativos = le_json(DADOS / "precos" / "ativos.json", {})
         self.ibov = (le_json(DADOS / "ibovespa.json", {}) or {}).get("ativos", {})
@@ -416,7 +417,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "11"
+CSS_V = "12"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
@@ -1027,6 +1028,40 @@ def calculadoras(B, tk, cnpj, ind, preco):
             f'<div class="g2 oper-g">{bazin}{graham}</div></section>')
 
 
+def sobre_empresa(B, tk, cnpj):
+    """Bloco recolhido: resumo editorial (empresas do Ibovespa) e ficha com dados oficiais da CVM."""
+    e = B.emp[cnpj]
+    f = e.get("ficha") or {}
+    resumo = B.resumos.get(tk[:4])
+    ctrl = [x for x in (B.acion.get(cnpj) or {}).get("lista", []) if x.get("controlador")]
+    reais = [x for x in (B.acion.get(cnpj) or {}).get("lista", [])
+             if not re.match(r"^(outros|a[çc][õo]es( em)? tesouraria|tesouraria|demais)", (x.get("nome") or "").strip().lower())]
+    maior = max(reais or [{}], key=lambda x: x.get("total", 0))
+    ativ = f.get("atividade", "")
+    if ativ and ativ.isupper():   # algumas empresas escrevem tudo em maiúsculas
+        ativ = ativ[0] + ativ[1:].lower()
+    seg = next((t["segmento"] for t in e["tickers"] if t["ticker"] == tk), "")
+    site = f.get("site", "")
+    if site and not site.startswith("http"):
+        site = "https://" + site
+    itens = [("Atividade declarada à CVM", esc(ativ)) if ativ and not resumo else None,
+             ("Fundação", f["fundacao"]) if f.get("fundacao") else None,
+             ("Sede", esc(re.sub(r"\b(De|Do|Da|Dos|Das|E)\b", lambda m: m.group(1).lower(), f["sede"]))) if f.get("sede") else None,
+             ("Controle", esc(f["controle"].replace(" Holding", "").replace(" holding", "").strip().capitalize())) if f.get("controle") else None,
+             ("Controladores", esc(", ".join(nome_acionista(x["nome"]) for x in ctrl[:3]))) if ctrl
+             else (("Maior acionista", f'{esc(nome_acionista(maior["nome"]))} ({pct(maior["total"], 1)})') if maior.get("nome") else None),
+             ("Segmento de listagem", esc(seg)) if seg else None,
+             ("Site", f'<a href="{esc(site)}" rel="noopener nofollow">{esc(site.split("//")[-1].rstrip("/"))}</a>') if site else None]
+    ficha = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in (x for x in itens if x))
+    if not resumo and not ficha:
+        return ""
+    return (f'<details class="cd sobre"><summary><h2>Sobre a empresa</h2>'
+            f'<span class="sm">o que faz, sede e controle</span></summary>'
+            + (f'<p class="resumo">{esc(resumo)}</p>' if resumo else "")
+            + (f'<dl class="ficha">{ficha}</dl>' if ficha else "")
+            + f'<p class="sm">{"Resumo editorial com base em informações públicas; " if resumo else ""}ficha com dados da CVM (FCA e Formulário de Referência).</p></details>')
+
+
 def pg_acao(B: Base, tk: str) -> str:
     cnpj = B.tk_emp[tk]
     e = B.emp[cnpj]
@@ -1198,7 +1233,7 @@ def pg_acao(B: Base, tk: str) -> str:
 
     outros = [t["ticker"] for t in e["tickers"] if t["ticker"] != tk and B.serie(t["ticker"])]
     ohtml = (f'<p class="sm">Outras ações da empresa: ' + " · ".join(f'<a href="/acoes/{t.lower()}/">{t}</a>' for t in outros) + "</p>") if outros else ""
-    corpo = (f'<p class="sm migalha"><a href="/acoes/">Ações</a> › {esc(tk)}</p>{hero}<div class="g2">{graf}{indic}</div>{bloco_operacional(B, tk)}{hgraf}{calculadoras(B, tk, cnpj, ind, ult[4] if ult else None)}{duas}{dhtml}'
+    corpo = (f'<p class="sm migalha"><a href="/acoes/">Ações</a> › {esc(tk)}</p>{hero}{sobre_empresa(B, tk, cnpj)}<div class="g2">{graf}{indic}</div>{bloco_operacional(B, tk)}{hgraf}{calculadoras(B, tk, cnpj, ind, ult[4] if ult else None)}{duas}{dhtml}'
              f'<div class="g2">{ahtml}{phtml}</div>{ohtml}')
     desc = (f"{tk} ({e['nome']}): cotação, P/L, P/VP, dividendos, fatos relevantes, resultados trimestrais e principais acionistas. Dados da B3 e da CVM.")
     return pagina(B, f"/acoes/{tk.lower()}/", f"{tk}: cotação, indicadores, dividendos e fatos relevantes", desc, corpo)

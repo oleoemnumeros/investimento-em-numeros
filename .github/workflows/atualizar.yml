@@ -70,15 +70,17 @@ jobs:
           if ! git diff --cached --quiet; then
             # Outra rodada pode ter salvo dados (ou mudado o código) enquanto esta rodava.
             # Pega a main mais nova e põe por cima só a pasta data desta rodada, que é a mais recente.
+            # salva no próprio ramo da rodada (main no dia a dia; o ramo de teste quando rodado à mão)
+            RAMO="${GITHUB_REF_NAME}"
             git stash
-            git fetch origin main
-            git reset --hard origin/main
+            git fetch origin "$RAMO"
+            git reset --hard "origin/$RAMO"
             git checkout stash@{0} -- data
             git stash drop
             git add data
             if ! git diff --cached --quiet; then
               git commit -m "Dados atualizados: $(date -u +%Y-%m-%d)"
-              git push origin HEAD:main
+              git push origin "HEAD:$RAMO"
             fi
           fi
 
