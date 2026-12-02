@@ -823,8 +823,16 @@ def termometro(atual, hist, nome="P/L", fmt=mult, lo=0.0, hi=200.0, alto_bom=Fal
     anos = max(1, round((dt.date.fromisoformat(hist[-1][0]) - dt.date.fromisoformat(hist[0][0])).days / 365))
     med = vals[len(vals) // 2]
     periodo = "do último ano" if anos == 1 else f"dos últimos {anos} anos"
-    frase = (f"mais baixo que em {nf(acima, 0)}% dos meses {periodo}" if acima >= 50
-             else f"mais alto que em {nf(100 - acima, 0)}% dos meses {periodo}")
+    if vals[0] == vals[-1]:   # sem variação na história (ex.: nunca pagou dividendos): não há o que comparar
+        return ""
+    if acima >= 50:
+        frase = f"mais baixo que em {nf(acima, 0)}% dos meses {periodo}"
+    elif pos >= 50:
+        frase = f"mais alto que em {nf(pos, 0)}% dos meses {periodo}"
+    elif 100 - acima - pos >= 50:
+        frase = f"igual ao de {nf(100 - acima - pos, 0)}% dos meses {periodo}"
+    else:
+        frase = f"mais alto que em {nf(pos, 0)}% e mais baixo que em {nf(acima, 0)}% dos meses {periodo}"
     return (f'<div class="termo{" inv" if alto_bom else ""}"><p><strong>{nome}:</strong> {fmt(atual)} hoje, {frase}</p>'
             f'<div class="termo-barra"><span style="left:{min(max(pos, 1), 99):.0f}%"></span></div>'
             f'<div class="termo-leg"><span>mín.: {fmt(vals[0])}</span><span>mediana: {fmt(med)}</span><span>máx.: {fmt(vals[-1])}</span></div></div>')

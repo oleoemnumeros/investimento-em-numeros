@@ -1,5 +1,5 @@
 {
-  "_sobre": "Empresas que preencheram errado o código de negociação no FCA da CVM (ex.: 'ADR', '000000', o código CVM) ou marcaram fim de negociação indevido. CNPJ -> tickers. Conferido em 02/12/2026. Valor pode ser uma lista de tickers ou {\"tickers\": [...], \"nome\": \"...\"} para corrigir também o nome comercial.",
+  "_sobre": "Empresas que preencheram errado o código de negociação no FCA da CVM (ex.: 'ADR', '000000', o código CVM) ou marcaram fim de negociação indevido. CNPJ -> tickers. Conferido em 02/12/2026 (Ibovespa e ações com liquidez acima de R$ 1 mi/dia). Valor pode ser uma lista de tickers ou {\"tickers\": [...], \"nome\": \"...\"} para corrigir também o nome comercial.",
   "30.306.294/0001-45": {
     "tickers": [
       "BPAC11",
@@ -19,5 +19,36 @@
   ],
   "03.853.896/0001-40": [
     "MBRF3"
+  ],
+  "33.453.598/0001-23": [
+    "RAIZ4"
+  ],
+  "59.717.553/0001-02": [
+    "MLAS3"
+  ],
+  "04.601.397/0001-28": [
+    "BRST3"
+  ],
+  "59.693.110/0001-29": [
+    "OBTC3"
+  ],
+  "61.189.288/0001-89": [
+    "AMAR3"
+  ],
+  "04.895.728/0001-80": [
+    "EQPA3",
+    "EQPA5",
+    "EQPA6",
+    "EQPA7"
+  ],
+  "30.540.991/0001-66": [
+    "HAGA3",
+    "HAGA4"
+  ],
+  "42.331.462/0001-31": [
+    "EPAR3"
+  ],
+  "92.660.570/0001-26": [
+    "LUXM4"
   ]
 }
