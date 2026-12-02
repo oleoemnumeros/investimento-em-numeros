@@ -1,0 +1,14 @@
+BDR
+BDRCompanies
+BDRETF
+bdr
+bdriver
+bdrs
+/listedCompaniesPage/ruxitagentjs_ICANVfgqru_10349261020121938.js
+runtime-es2015.96ced9ab12a999600148.js
+runtime-es5.96ced9ab12a999600148.js
+polyfills-es5.cb20faed44193e59a687.js
+polyfills-es2015.798f07ce8a65b1df98bb.js
+scripts.766930f48d35062e7a23.js
+main-es2015.5d84ea3f20e8a528e76e.js
+main-es5.5d84ea3f20e8a528e76e.js
