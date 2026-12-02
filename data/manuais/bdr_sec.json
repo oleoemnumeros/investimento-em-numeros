@@ -1,0 +1,3 @@
+{
+  "_sobre": "BDRs que o robô não liga sozinho à empresa na SEC (pelo nome) ou cuja proporção não fecha. Código do emissor na B3 -> ticker na bolsa americana (string), null (sem dados na SEC) ou {\"ticker\": \"...\", \"razao\": n} para fixar a proporção (BDRs por ação)."
+}
