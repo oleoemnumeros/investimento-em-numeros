@@ -413,7 +413,9 @@ def main() -> int:
                 out.pop(f"BDR:{cod}", None)
             else:
                 v = bdrs[cod]
-                ant = (out.get(f"BDR:{cod}") or {}).get("razao")
+                velho = out.get(f"BDR:{cod}") or {}
+                conf_ant = velho.get("razao_conf") or ""
+                ant = velho.get("razao") if conf_ant.startswith(("exata", "dividendos", "aproximada", "conferida")) else None
                 isin = (ativos.get((v.get("tickers") or [""])[0]) or {}).get("isin")   # só a BDR principal (ex.: GOGL34, não GOGL35)
                 r_div = razao_dividendos(prov.get(cod), r.get("dps") or {}, ptax, r.get("formularios") or [], isin) if r.get("moeda") == "USD" else None
                 rz, como = razao(v.get("emitidas_b3"), r.get("acoes_brutas") or [], r_div)
@@ -422,6 +424,7 @@ def main() -> int:
                 elif rz is None and ant:   # já confirmada antes: mantém até a B3 atualizar a quantidade emitida
                     rz, como = ant, f"mantida ({como})"
                 r["razao"], r["razao_como"] = rz, como
+                r["razao_conf"] = conf_ant if como.startswith("mantida") else (como if rz else "")
                 if rz is None or como.startswith("mantida"):
                     sem_razao.append(f"{cod} ({como})")
                 out[f"BDR:{cod}"] = r
