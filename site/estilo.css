@@ -118,3 +118,6 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .ficha{display:grid;grid-template-columns:minmax(100px,34%) 1fr;gap:6px 16px;margin:12px 0 6px;font-size:14px}
 .ficha dt{color:var(--muted)}.ficha dd{margin:0}
 .atualiz{background:#e8f3ec;color:#0f4d31;font-size:13px;border-bottom:1px solid #cfe5d8}.atualiz .w{padding-top:6px;padding-bottom:6px}
+.ibov-linha{font-size:14px;margin:10px 0 0;color:var(--muted)}.ibov-linha strong{color:var(--navy)}
+.barra-h{background:#eef2f6;border-radius:4px;height:10px;min-width:80px}.barra-h span{display:block;height:10px;border-radius:4px;background:var(--verde)}
+.texto p{line-height:1.65}.texto h2{margin-top:18px}

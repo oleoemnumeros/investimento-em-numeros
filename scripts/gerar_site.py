@@ -124,7 +124,9 @@ class Base:
         self.resumos = {k: v for k, v in (le_json(DADOS / "manuais" / "resumos.json", {}) or {}).items() if not k.startswith("_")}
         self.prov = le_json(DADOS / "proventos.json", {})
         self.ativos = le_json(DADOS / "precos" / "ativos.json", {})
-        self.ibov = (le_json(DADOS / "ibovespa.json", {}) or {}).get("ativos", {})
+        _ib = le_json(DADOS / "ibovespa.json", {}) or {}
+        self.ibov = _ib.get("ativos", {})
+        self.ibov_data = _ib.get("data", "")   # data da carteira na B3 (dd/mm/aa)
         self.oper = (le_json(DADOS / "operacional.json", {}) or {}).get("itens", {})
         self._prov_cache = {}
         hoje = dt.date.today()
@@ -424,7 +426,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "13"
+CSS_V = "14"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
@@ -1070,6 +1072,21 @@ def sobre_empresa(B, tk, cnpj):
             + f'<p class="sm">{"Resumo editorial com base em informações públicas; " if resumo else ""}ficha com dados da CVM (FCA e Formulário de Referência).</p></details>')
 
 
+def chip_ibov(B, tk, cnpj):
+    """Peso da ação (e da empresa) na carteira do Ibovespa, com link para a composição completa."""
+    if not B.ibov:
+        return ""
+    if tk not in B.ibov:
+        return '<p class="ibov-linha">Não faz parte da carteira atual do Ibovespa · <a href="/ibovespa/">ver a composição do índice</a></p>'
+    ordem = sorted(B.ibov, key=lambda t: -B.ibov[t])
+    pos = ordem.index(tk) + 1
+    outros = [t["ticker"] for t in B.emp[cnpj]["tickers"] if t["ticker"] in B.ibov and t["ticker"] != tk]
+    soma = sum(B.ibov[t] for t in [tk] + outros)
+    extra = f' · a empresa soma <strong>{pct(soma, 1)}</strong> ({" + ".join([tk] + outros)})' if outros else ""
+    return (f'<p class="ibov-linha">Peso no Ibovespa: <strong>{pct(B.ibov[tk], 2)}</strong> ({pos}º de {len(B.ibov)} ações){extra} · '
+            f'<a href="/ibovespa/">ver a composição do índice</a></p>')
+
+
 def pg_acao(B: Base, tk: str) -> str:
     cnpj = B.tk_emp[tk]
     e = B.emp[cnpj]
@@ -1087,6 +1104,7 @@ def pg_acao(B: Base, tk: str) -> str:
 <h1>{esc(tk)} <span>{esc(e['nome'])}</span></h1>
 <div class="preco"><strong>{brl(ult[4]) if ult else '–'}</strong>{f'<span class="{"up" if hoje_var > 0 else "dn"}">{"▲" if hoje_var > 0 else "▼"} {pct(abs(hoje_var), 1)} no dia</span>' if hoje_var else ''}</div>
 <div class="chips">{chip(var_pct(s, 30), 'mês')}{chip(var_pct(s, 365), '12 meses')}<span class="chip">fechamento de {data_br(ult[0]) if ult else '–'}</span></div>
+{chip_ibov(B, tk, cnpj)}
 </div><div class="acoes-btn"><button type="button" class="btn" data-carteira="{esc(tk)}">+ Minha carteira</button></div></section>"""
 
     graf = (f'<section class="cd"><div class="cab"><h2>Cotação</h2>{seletor_periodo()}</div>'
@@ -1403,7 +1421,7 @@ def pg_inicio(B: Base, acoes: list) -> str:
              f'<section class="cd"><h2>As 20 maiores do Ibovespa</h2><p class="sm">Por valor de mercado, no fechamento de {data_br(B.ult_pregao)}. '
              f'"Peso no Ibovespa" é a participação da empresa na carteira do índice divulgada pela B3, somando todas as suas ações (ex.: PETR3 + PETR4); '
              f'juntas, estas 20 somam {pct(sum(sum(B.ibov.get(t["ticker"], 0) for t in B.emp[c]["tickers"]) for c, _ in top), 0)} do índice. '
-             f'Só ações com giro acima de R$ 5 milhões entram nas altas e baixas.</p>'
+             f'<a href="/ibovespa/">Ver todas as ações do Ibovespa e seus pesos</a>. Só ações com giro acima de R$ 5 milhões entram nas altas e baixas.</p>'
              f'<div class="tw"><table class="tb"><thead><tr><th>#</th>{CAB_TABELA.replace("<th>Ação</th>", "<th class=nm>Ação</th><th>Peso no Ibovespa</th>", 1)}</tr></thead><tbody>{tab}</tbody></table></div>'
              f'<p><a class="btn on" href="/acoes/">Ver todas as {len(acoes)} ações</a></p></section>')
     return pagina(B, "/", "Bolsa brasileira: Ibovespa, maiores altas e baixas e as maiores empresas", "Ibovespa, maiores altas e baixas do dia e as 20 maiores empresas da B3, com P/L, P/VP e dividendos.", corpo, "/")
@@ -1645,6 +1663,75 @@ def pg_ranking(B: Base, linhas, R):
                   R["desc"] + f" Atualizado em {data_br(B.ult_pregao)}.", corpo, "/rankings/")
 
 
+def pg_ibovespa(B: Base, acoes: list) -> str:
+    """Composição do Ibovespa: todas as ações da carteira do dia, com peso, peso acumulado e pesos por setor."""
+    if not B.ibov:
+        return ""
+    com_pagina = set(acoes)
+    ordem = sorted(B.ibov.items(), key=lambda kv: -kv[1])
+    data_cart = B.ibov_data
+    if re.match(r"^\d{2}/\d{2}/\d{2}$", data_cart):
+        data_cart = f"{data_cart[:6]}20{data_cart[6:]}"
+    linhas, acum = "", 0.0
+    por_setor, por_emp = {}, {}
+    for i, (tk, peso) in enumerate(ordem, 1):
+        acum += peso
+        c = B.tk_emp.get(tk)
+        e = B.emp.get(c) if c else None
+        nome = e["nome"] if e else (B.ativos.get(tk) or {}).get("nome", "")   # sem cadastro na CVM: nome curto do pregão
+        setor = (e.get("setor") if e else "") or "Outros"
+        setor_curto = setor.split(" - ")[-1] if " - " in setor else setor
+        por_setor[setor_curto] = por_setor.get(setor_curto, 0) + peso
+        if c:
+            por_emp[c] = por_emp.get(c, 0) + peso
+        s = B.serie(tk)
+        dia = (s[-1][4] / s[-2][4] - 1) * 100 if len(s) >= 2 and s[-2][4] else None
+        lk = f'<a href="/acoes/{tk.lower()}/"><strong>{tk}</strong></a>' if tk in com_pagina else f"<strong>{tk}</strong>"
+        linhas += (f'<tr><td>{i}</td><td class="nm">{lk}<br><span class="sm">{esc(nome[:34])}</span></td><td><strong>{pct(peso, 2)}</strong></td>'
+                   f'<td>{pct(acum, 1)}</td><td>{brl(s[-1][4]) if s else "–"}</td>'
+                   f'<td class="{"up" if (dia or 0) > 0 else "dn" if (dia or 0) < 0 else ""}">{pct(dia, 1, True) if dia is not None else "–"}</td></tr>')
+    setores = sorted(por_setor.items(), key=lambda kv: -kv[1])
+    tab_set = "".join(f'<tr><td class="nm">{esc(st)}</td><td><strong>{pct(p, 1)}</strong></td>'
+                      f'<td><div class="barra-h"><span style="width:{min(p / setores[0][1] * 100, 100):.0f}%"></span></div></td></tr>' for st, p in setores)
+    top5 = sum(p for _, p in ordem[:5])
+    top10 = sum(p for _, p in ordem[:10])
+    maior_emp = max(por_emp.items(), key=lambda kv: kv[1]) if por_emp else None
+    n_emp = len(por_emp)
+    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Ibovespa</p><h1>Composição do Ibovespa hoje: ações e pesos</h1>'
+             f'<p class="lede">As {len(ordem)} ações da carteira do Ibovespa e quanto cada uma pesa no índice, pela carteira divulgada pela B3 em {data_cart}. '
+             f'Atualizado todo dia.</p>'
+             f'<div class="chips"><span class="chip">{len(ordem)} ações de {n_emp} empresas</span><span class="chip">5 maiores: {pct(top5, 1)}</span>'
+             f'<span class="chip">10 maiores: {pct(top10, 1)}</span></div></div></section>'
+             f'<section class="cd"><h2>Todas as ações do Ibovespa, por peso</h2>'
+             f'<p class="sm">Peso = participação na carteira teórica do índice. "Acumulado" soma os pesos de cima até a linha. '
+             f'Toque no código para ver a página da ação com indicadores, dividendos e balanços.</p>'
+             f'<div class="tw"><table class="tb"><thead><tr><th>#</th><th class="nm">Ação</th><th>Peso</th><th>Acumulado</th><th>Preço</th><th>Dia</th></tr></thead>'
+             f'<tbody>{linhas}</tbody></table></div></section>'
+             f'<section class="cd"><h2>Peso de cada setor no Ibovespa</h2><p class="sm">Soma dos pesos das ações de cada setor, pela classificação da CVM.</p>'
+             f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Setor</th><th>Peso</th><th></th></tr></thead><tbody>{tab_set}</tbody></table></div></section>'
+             f'<section class="cd texto"><h2>O que é o Ibovespa</h2>'
+             f'<p>O Ibovespa é o principal índice da bolsa brasileira, a B3. Ele funciona como uma carteira teórica de ações: mostra, em pontos, '
+             f'quanto valeria hoje um investimento nas ações mais negociadas do país, nas proporções definidas pela própria B3. Quando se diz que '
+             f'"a bolsa subiu", quase sempre se fala do Ibovespa.</p>'
+             f'<h2>Como a carteira é montada</h2>'
+             f'<p>A B3 revisa a carteira a cada quatro meses, com vigência a partir de janeiro, maio e setembro. Entram as ações mais negociadas, que juntas '
+             f'respondem pela maior parte do volume da bolsa e que foram negociadas na grande maioria dos pregões do período; ações de preço muito baixo ficam de fora. '
+             f'O peso de cada ação acompanha o valor de mercado das ações em circulação (o chamado free float), com limites para que uma única empresa '
+             f'não domine o índice. Entre uma revisão e outra, o peso muda todo dia junto com o preço: se uma ação sobe mais que as outras, passa a pesar mais.</p>'
+             f'<h2>Como ler esta página</h2>'
+             f'<p>Hoje as 5 maiores posições somam {pct(top5, 1)} do índice e as 10 maiores, {pct(top10, 1)}. '
+             + (f'A empresa com maior peso é a {esc(B.emp[maior_emp[0]]["nome"].title())}, com {pct(maior_emp[1], 1)} somando todas as suas ações. ' if maior_emp else "")
+             + f'Isso quer dizer que o Ibovespa depende muito de poucas empresas e de poucos setores, como bancos, petróleo e mineração: '
+             f'um dia ruim para elas costuma derrubar o índice mesmo com a maioria das outras ações subindo.</p>'
+             f'<p>Quem compra um fundo de índice (ETF) atrelado ao Ibovespa, como o BOVA11, tem na prática uma carteira com esses mesmos pesos. '
+             f'Para comparar as empresas do índice por P/L, P/VP, dividendos e outros indicadores, use o <a href="/filtro/#u=ibov">filtro de ações</a> '
+             f'ou veja os <a href="/rankings/">rankings</a>.</p>'
+             f'<p class="sm">Fonte: carteira do dia do Ibovespa divulgada pela B3. <strong>Sem recomendação de investimento.</strong></p></section>')
+    return pagina(B, "/ibovespa/", "Composição do Ibovespa hoje: todas as ações e seus pesos",
+                  f"Lista completa das {len(ordem)} ações do Ibovespa e o peso de cada uma no índice, atualizada todo dia pela carteira da B3. Peso por setor e concentração.",
+                  corpo, "/")
+
+
 def pg_proventos(B: Base, acoes: list) -> str:
     hoje = B.ult_pregao
     prox, rec = [], []
@@ -1707,6 +1794,10 @@ def gerar(saida: Path) -> int:
     escrever(saida, "/filtro/", pg_filtro(B, acoes))
     escrever(saida, "/dados/filtro.json", dados_filtro(B, acoes))
     paginas.append("/filtro/")
+    pib = pg_ibovespa(B, acoes)
+    if pib:
+        escrever(saida, "/ibovespa/", pib)
+        paginas.append("/ibovespa/")
     lr = dados_rankings(B, acoes)
     escrever(saida, "/rankings/", pg_rankings(B, lr))
     paginas.append("/rankings/")
