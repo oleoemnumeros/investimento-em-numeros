@@ -324,32 +324,41 @@ RAZOES = sorted({*range(1, 151), 160, 175, 180, 200, 220, 240, 250, 300, 400, 50
 
 
 def razao(emitidas: float | None, brutas: list, r_div: float | None) -> tuple[float | None, str]:
-    """BDRs por ação. A B3 informa as BDRs emitidas = ações da empresa (numa data recente) × proporção: se alguma contagem
-    da SEC dos últimos 3 anos der um número redondo quase exato (±0,15%), a proporção está confirmada. Senão, o número redondo
-    mais perto da conta com a contagem mais recente (±4%), confirmado pelos dividendos quando houver."""
-    if emitidas and brutas:
-        for d, n in sorted(brutas, reverse=True):
+    """BDRs por ação. A B3 informa as BDRs emitidas = ações da empresa (numa data recente) × proporção.
+    1) Exata: alguma contagem de ações da SEC dos últimos 15 meses dá um número redondo quase exato (±0,15%), diferente de 1
+       (em algumas BDRs antigas a B3 informa as ações da empresa, sem a proporção, e a conta dá 1 por engano).
+    2) Dividendos: dividendo por ação (SEC) × 0,7 ÷ dividendo por BDR (B3) perto de um número redondo
+       (±2,5% até 20; ±1% acima, onde os vizinhos ficam mais perto).
+    3) Aproximada: conta com a contagem mais recente perto de um número redondo (±4%) e confirmada pelos dividendos (±12%).
+    Fora isso, fica sem proporção (a página mostra só cotação e dividendos) até ser conferida à mão."""
+    hoje = dt.date.today()
+    # só contagens depois do último desdobramento/grupamento da empresa (antes dele a conta daria outro número redondo)
+    corte = (hoje - dt.timedelta(days=456)).isoformat()
+    for (d0, v0), (d1, v1) in zip(brutas, brutas[1:]):
+        if v0 and v1 and not 0.6 < v1 / v0 < 1.6:
+            corte = max(corte, d1)
+    recentes = [x for x in brutas if x[0] >= corte]
+    perto = lambda x: min(RAZOES, key=lambda k: abs(x / k - 1))
+    if emitidas and recentes:
+        for d, n in sorted(recentes, reverse=True):
             x = emitidas / n
-            r = min(RAZOES, key=lambda k: abs(x / k - 1))
-            if abs(x / r - 1) <= 0.0015:
+            r = perto(x)
+            if r != 1 and abs(x / r - 1) <= 0.0015:
                 return r, f"exata ({d})"
+    rd = perto(r_div) if r_div else None
+    # a conta pelos dividendos tem erro de 1% a 3% (câmbio, arredondamento): só decide sozinha quando os números redondos vizinhos ficam longe
+    if rd and abs(r_div / rd - 1) <= (0.025 if rd <= 20 else 0.01) and rd != 1:
+        return rd, f"dividendos ({r_div:.2f})"
+    if emitidas and brutas:
         x = emitidas / brutas[-1][1]
-        r = min(RAZOES, key=lambda k: abs(x / k - 1))
-        if abs(x / r - 1) <= 0.04:
-            if r_div is None:
-                return r, f"aproximada ({x:.3f})"
-            if abs(r_div / r - 1) <= 0.12:
-                return r, f"aproximada ({x:.3f}) e dividendos ({r_div:.2f})"
-            return None, f"diverge: ações {x:.3f}, dividendos {r_div:.2f}"
-        if r_div:
-            r2 = min(RAZOES, key=lambda k: abs(r_div / k - 1))
-            if abs(r_div / r2 - 1) <= 0.06:
-                return r2, f"dividendos ({r_div:.2f}); ações {x:.3f}"
-        return None, f"sem número redondo: ações {x:.3f}{f', dividendos {r_div:.2f}' if r_div else ''}"
-    return None, "sem BDRs emitidas na B3 ou ações na SEC"
+        r = perto(x)
+        if r_div and abs(x / r - 1) <= 0.04 and abs(r_div / r - 1) <= 0.12:
+            return r, f"aproximada ({x:.3f}) e dividendos ({r_div:.2f})"
+        return None, f"não confirmada: ações {x:.3f}{f', dividendos {r_div:.2f}' if r_div else ''}"
+    return None, "sem BDRs emitidas na B3 ou ações na SEC" + (f", dividendos {r_div:.2f}" if r_div else "")
 
 
-def razao_dividendos(prov_b3: dict, dps: dict, ptax: dict, formularios: list) -> float | None:
+def razao_dividendos(prov_b3: dict, dps: dict, ptax: dict, formularios: list, isin: str | None = None) -> float | None:
     """Proporção pelos dividendos dos últimos 12 meses: dividendo por ação (SEC, US$) × 0,7 (30% retidos nos EUA)
     ÷ dividendo por BDR (B3, R$) convertido pelo PTAX da data-com. Só empresas americanas (10-K) que pagam todo trimestre."""
     import bisect
@@ -366,7 +375,7 @@ def razao_dividendos(prov_b3: dict, dps: dict, ptax: dict, formularios: list) ->
             v = float(str(x.get("valor")).replace(".", "").replace(",", "."))
         except ValueError:
             continue
-        if com <= ini or "DIVID" not in (x.get("tipo") or "").upper():
+        if com <= ini or "DIVID" not in (x.get("tipo") or "").upper() or (isin and x.get("isin") != isin):
             continue
         i = bisect.bisect_right(datas, com) - 1
         if i < 0:
@@ -374,8 +383,8 @@ def razao_dividendos(prov_b3: dict, dps: dict, ptax: dict, formularios: list) ->
         usd_bdr += v / ptax[datas[i]]
         n += 1
     ult = [v for f, v in sorted(dps.items()) if f >= (hoje - dt.timedelta(days=455)).isoformat()][-4:]
-    if n < 3 or len(ult) < 4 or not usd_bdr:
-        return None
+    if n < 3 or len(ult) < 4 or not usd_bdr or min(ult) <= 0 or max(ult) / min(ult) > 1.5:
+        return None   # dividendo irregular (especial, trimestre zerado, aumento grande): a conta não serve
     return sum(ult) * 0.7 / usd_bdr
 
 
@@ -383,6 +392,7 @@ def main() -> int:
     bdrs = (le_json(DADOS / "bdr" / "bdrs.json", {}) or {}).get("bdrs", {})
     prov = le_json(DADOS / "bdr" / "proventos.json", {}) or {}
     ptax = le_json(DADOS / "bdr" / "ptax.json", {}) or {}
+    ativos = le_json(DADOS / "precos" / "ativos.json", {}) or {}
     alvo = {c: v["cik"] for c, v in bdrs.items() if v.get("cik")}
     out = le_json(DADOS / "bdr" / "sec.json.gz", {}) or {}
     ruins, sem_razao = [], []
@@ -404,7 +414,8 @@ def main() -> int:
             else:
                 v = bdrs[cod]
                 ant = (out.get(f"BDR:{cod}") or {}).get("razao")
-                r_div = razao_dividendos(prov.get(cod), r.get("dps") or {}, ptax, r.get("formularios") or []) if r.get("moeda") == "USD" else None
+                isin = (ativos.get((v.get("tickers") or [""])[0]) or {}).get("isin")   # só a BDR principal (ex.: GOGL34, não GOGL35)
+                r_div = razao_dividendos(prov.get(cod), r.get("dps") or {}, ptax, r.get("formularios") or [], isin) if r.get("moeda") == "USD" else None
                 rz, como = razao(v.get("emitidas_b3"), r.get("acoes_brutas") or [], r_div)
                 if v.get("razao_manual"):
                     rz, como = v["razao_manual"], "conferida à mão"
