@@ -173,6 +173,7 @@ class Base:
                 continue
             chave = f"BDR:{cod}"
             nome = v.get("nome_sec") or v.get("nome") or cod
+            nome = re.sub(r"\s*/[A-Za-z]{2,3}/?\s*$", "", nome).strip()   # "QUALCOMM INC/DE" (estado americano no nome da SEC)
             if nome.isupper():
                 nome = re.sub(r"\b(Inc|Corp|Co|Ltd|Plc|Llc|Nv|Sa|Ag|Se)\b", lambda m: m.group(1).upper() if m.group(1) in ("Nv", "Sa", "Ag", "Se", "Llc", "Plc") else m.group(1),
                               nome.title().replace("'S", "'s"))
@@ -197,10 +198,21 @@ class Base:
             vol = {l[0]: l[5] for l in self.precos[ref]}
             serie = []
             em_reais = info["moeda"] == "BRL"   # balanço em reais (empresa brasileira listada lá fora): sem conversão
+            # Desdobramento lá fora sem desdobramento da BDR: a B3 muda a proporção em vez de desdobrar a BDR.
+            # Antes dele, cada BDR valia k vezes menos ações de hoje: a proporção da época era r ÷ k.
+            ev = self.ajustes.get(ref) or []
+            mudou = []
+            for d0, k, d1 in sv.get("desdobramentos") or []:
+                if not any(d0 <= d <= d1 and abs(f * k - 1) < 0.1 for d, f in ev):
+                    mudou.append((d1, k))
             for d, p in self.serie_ajustada(ref):
                 fx = 1.0 if em_reais else self.dolar(d)
                 if fx:
-                    x = p * r / fx
+                    rr = r
+                    for d1, k in mudou:
+                        if d < d1:
+                            rr /= k
+                    x = p * rr / fx
                     serie.append([d, x, x, x, x, vol.get(d, 0.0)])
             self.precos[sint] = serie
 
@@ -1578,7 +1590,12 @@ def dados_filtro(B: Base, acoes: list, indice=None) -> str:
         hist = historico_pl(B, cnpj, 10) if i else []
         extra = []
         for k, _, pos, (lo, hi) in HIST_COLS:
-            vals = [B.dy12(tk, h[0])[1] for h in hist] if pos == "dy" else [h[pos] for h in hist]
+            if pos == "dy":   # só meses depois do primeiro provento registrado (BDRs: a B3 só tem os recentes)
+                pv = B.proventos(tk)
+                ini = min(x["com"] for x in pv) if pv else "9999"
+                vals = [B.dy12(tk, h[0])[1] for h in hist if h[0] >= ini]
+            else:
+                vals = [h[pos] for h in hist]
             perc, dmed = posicao_historica(hoje[k], vals, lo, hi)
             extra += [r(perc, 1), r(dmed, 1)]
         vm = i.get("vm")
@@ -1757,8 +1774,12 @@ def pg_rankings(B: Base, linhas, bdr=None):
     cards = ""
     for R in RANKINGS:
         top, tot = top_ranking(linhas, R)
-        cards += (f'<section class="cd"><h2><a href="{base}{R["slug"]}/">{R["titulo"]}</a></h2><p class="sm">{R["desc"]}</p>'
-                  f'{tabela_ranking(R, top)}<p class="sm"><a href="{base}{R["slug"]}/">Como é calculado</a>'
+        desc, tab = R["desc"], tabela_ranking(R, top)
+        if bdr:
+            desc = desc.replace("Ações", "BDRs").replace("ações", "BDRs")
+            tab = tab.replace('<th class="nm">Ação</th>', '<th class="nm">BDR</th>')
+        cards += (f'<section class="cd"><h2><a href="{base}{R["slug"]}/">{R["titulo"]}</a></h2><p class="sm">{desc}</p>'
+                  f'{tab}<p class="sm"><a href="{base}{R["slug"]}/">Como é calculado</a>'
                   + (f' · <a href="{filtro}#u=todas&liq={bdr["liq_filtro"] if bdr else 5}~&{R["filtro"]}">Ver mais no filtro</a>' if R["filtro"] else "") + '</p></section>')
     if bdr:
         corpo = (f'<p class="sm migalha"><a href="/bdrs/">BDRs</a> › Rankings</p><section class="cd hero"><div><p class="eyebrow">Rankings de BDRs</p><h1>Rankings de BDRs</h1>'

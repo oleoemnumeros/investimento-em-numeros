@@ -160,16 +160,16 @@ def acoes(facts: dict) -> dict:
         r = v1 / v0
         for k in (2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 50, 100):
             if abs(r / k - 1) < 0.08:
-                fatores.append((d0, k))
+                fatores.append((d0, k, d1))
             elif abs(r * k - 1) < 0.08:
-                fatores.append((d0, 1 / k))
+                fatores.append((d0, 1 / k, d1))
     for d, v in serie:
         m = 1.0
-        for d0, k in fatores:
+        for d0, k, _ in fatores:
             if d <= d0:
                 m *= k
         out[d] = {"on": v * m, "pn": 0.0}
-    return out
+    return out, fatores
 
 
 def ajusta_fin(qs: dict, bal: dict, fin: bool):
@@ -316,7 +316,8 @@ def extrai(d: dict) -> dict | None:
             dps.setdefault(fim, round(v, 6))
     hoje = dt.date.today()
     brutas = [x for x in acoes_brutas(facts) if x[0] >= (hoje - dt.timedelta(days=3 * 365)).isoformat()]
-    return {"fin": fin, "q": dict(sorted(qs.items())), "bal": dict(sorted(bal.items())), "acoes": acoes(facts),
+    acs, desd = acoes(facts)
+    return {"fin": fin, "q": dict(sorted(qs.items())), "bal": dict(sorted(bal.items())), "acoes": acs, "desdobramentos": desd,
             "acoes_brutas": brutas, "dps": dict(sorted(dps.items())), "moeda": moeda, "nome": d.get("entityName"), "formularios": formas, "atualizado": dt.date.today().isoformat()}
 
 

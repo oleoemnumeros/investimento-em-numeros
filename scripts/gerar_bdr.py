@@ -121,7 +121,9 @@ def pg_bdr(B, tk: str) -> str:
                 + f'com o balanço entregue à SEC até o trimestre encerrado em {rot_tri(ind["fim"])} (12 meses). '
                 f'Dividend yield: dividendos por BDR informados pela B3 nos últimos 12 meses ÷ preço da BDR.'
                 + (" Empresa financeira: EBITDA e dívida líquida não se aplicam." if fin else ""))
-        hist_dy = [(h[0], B.dy12(tk, h[0])[1]) for h in hist]
+        pv0 = B.proventos(tk)
+        ini_pv = min(x["com"] for x in pv0) if pv0 else "9999"   # a B3 só tem os proventos recentes das BDRs
+        hist_dy = [(h[0], B.dy12(tk, h[0])[1]) for h in hist if h[0] >= ini_pv]
         termos = (gs.termometro(ind["pl_x"], hist, "P/L")
                   + gs.termometro(ind["pvp"], hist, "P/VP", fmt=lambda v: mult(v, 2), chave=2)
                   + ("" if fin else gs.termometro(ind.get("ev_ebitda"), hist, "EV/EBITDA", chave=3, hi=100)
