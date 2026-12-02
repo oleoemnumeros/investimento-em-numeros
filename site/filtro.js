@@ -1,9 +1,12 @@
-// Filtro de ações: lê /dados/filtro.json e filtra no navegador.
+// Filtro de ações e de BDRs: lê /dados/filtro.json (ou o arquivo indicado em data-json) e filtra no navegador.
 // Estado no endereço (#u=ibov&s=Bancos&pl=0~10&o=dy-), para o usuário salvar ou mandar o link.
 (function () {
   var raiz = document.getElementById('filtro');
   if (!raiz) return;
   var META = JSON.parse(raiz.getAttribute('data-meta'));
+  // a mesma página serve para ações e BDRs: arquivo de dados, endereço das páginas e nomes vêm do HTML
+  var JSON_URL = raiz.getAttribute('data-json') || '/dados/filtro.json', BASE = raiz.getAttribute('data-base') || '/acoes/';
+  var NOMES = JSON.parse(raiz.getAttribute('data-nomes') || '{"ibov":" ações do Ibovespa","todas":" ações da B3","item":"Ação","vazio":"Nenhuma ação","csv":"filtro-acoes"}');
   var POR = {}; META.forEach(function (m) { POR[m.k] = m; });
   var COLS_TAB = ['pl', 'pvp', 'dy', 'roe', 'ml', 'ev', 'dle', 'v12', 'vm', 'liq'];
   var dados = null, idx = {}, regras = [], ordem = { k: 'vm', desc: true };
@@ -30,6 +33,7 @@
     if (m.u === '%') return nf(v, m.c) + '%';
     if (m.u === 'R$ bi') return v >= 1 ? 'R$ ' + nf(v, 1) + ' bi' : 'R$ ' + nf(v * 1000, 0) + ' mi';
     if (m.u === 'R$ mi') return 'R$ ' + nf(v, v < 10 ? 1 : 0) + ' mi';
+    if (m.u === 'US$ bi') return v >= 1000 ? 'US$ ' + nf(v / 1000, 2) + ' tri' : v >= 1 ? 'US$ ' + nf(v, 1) + ' bi' : 'US$ ' + nf(v * 1000, 0) + ' mi';
     return nf(v, m.c);
   }
   function num(t) {
@@ -125,7 +129,7 @@
       return '<th' + (k === 'tk' ? ' class="nm"' : '') + '><button type="button" class="f-ord" data-k="' + k + '"' +
         (on ? ' aria-sort="' + (ordem.desc ? 'descending' : 'ascending') + '"' : '') + '>' + rot + seta + '</button></th>';
     };
-    tab.tHead.innerHTML = '<tr>' + th('tk', 'Ação') + colunas().map(function (k) { return th(k, curto(k)); }).join('') + '</tr>';
+    tab.tHead.innerHTML = '<tr>' + th('tk', NOMES.item) + colunas().map(function (k) { return th(k, curto(k)); }).join('') + '</tr>';
     Array.prototype.forEach.call(tab.tHead.querySelectorAll('.f-ord'), function (b) {
       b.addEventListener('click', function () {
         var k = b.getAttribute('data-k');
@@ -150,16 +154,16 @@
     var html = '';
     resultado.forEach(function (l) {
       var prej = l[idx.prej];
-      html += '<tr><td class="nm"><a href="/acoes/' + l[0].toLowerCase() + '/"><strong>' + l[0] + '</strong></a><br><span class="sm">' +
+      html += '<tr><td class="nm"><a href="' + BASE + l[0].toLowerCase() + '/"><strong>' + l[0] + '</strong></a><br><span class="sm">' +
         l[idx.nome] + '</span></td>' + colunas().map(function (c) {
           var v = l[idx[c]], cls = c === 'v12' && v !== null ? (v > 0 ? ' class="up"' : v < 0 ? ' class="dn"' : '') : '';
           if (COLS_TAB.indexOf(c) < 0) cls = ' class="hist"';
           return '<td' + cls + '>' + fmt(c, v, prej) + '</td>';
         }).join('') + '</tr>';
     });
-    tab.tBodies[0].innerHTML = html || '<tr><td colspan="' + (colunas().length + 1) + '">Nenhuma ação passa em todos os filtros. Afrouxe algum limite.</td></tr>';
+    tab.tBodies[0].innerHTML = html || '<tr><td colspan="' + (colunas().length + 1) + '">' + NOMES.vazio + ' passa em todos os filtros. Afrouxe algum limite.</td></tr>';
     var base = dados.linhas.filter(function (l) { return elUniv.value !== 'ibov' || l[idx.ibov]; }).length;
-    elTot.innerHTML = '<strong>' + resultado.length + '</strong> de ' + base + (elUniv.value === 'ibov' ? ' ações do Ibovespa' : ' ações da B3') +
+    elTot.innerHTML = '<strong>' + resultado.length + '</strong> de ' + base + (elUniv.value === 'ibov' ? NOMES.ibov : NOMES.todas) +
       ' passam no filtro.';
     try { history.replaceState(null, '', paraHash()); } catch (e) { }
   }
@@ -167,14 +171,14 @@
   // ---------- CSV e link ----------
   document.getElementById('f-csv').addEventListener('click', function () {
     var cols = colunas();
-    var cab = ['Ação', 'Empresa', 'Setor', 'Preço'].concat(cols.map(function (k) { return POR[k].r + ' (' + POR[k].u + ')'; }));
+    var cab = [NOMES.item, 'Empresa', 'Setor', 'Preço'].concat(cols.map(function (k) { return POR[k].r + ' (' + POR[k].u + ')'; }));
     var linhas = [cab].concat(resultado.map(function (l) {
       return [l[0], l[idx.nome], l[idx.setor], l[idx.preco]].concat(cols.map(function (k) { return l[idx[k]]; }))
         .map(function (v) { return v === null || v === undefined ? '' : typeof v === 'number' ? String(v).replace('.', ',') : '"' + String(v).replace(/"/g, '""') + '"'; }).join(';');
     }));
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + linhas.join('\n')], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'filtro-acoes-' + dados.data + '.csv';
+    a.download = NOMES.csv + '-' + dados.data + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
   });
   document.getElementById('f-link').addEventListener('click', function () {
@@ -189,7 +193,7 @@
   if (!location.hash) regras = [{ k: 'pl', min: null, max: null }, { k: 'pvp', min: null, max: null }];
   desenhaRegras();
   elTot.textContent = 'Carregando…';
-  fetch('/dados/filtro.json').then(function (r) { return r.json(); }).then(function (d) {
+  fetch(JSON_URL).then(function (r) { return r.json(); }).then(function (d) {
     dados = d;
     d.cols.forEach(function (c, i) { idx[c] = i; });
     atualiza();

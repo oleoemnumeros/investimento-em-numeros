@@ -134,6 +134,23 @@ class Base:
         for ano in range(hoje.year - ANOS_PRECO, hoje.year + 1):
             for tk, linhas in (le_json(DADOS / "precos" / f"{ano}.json.gz", {}) or {}).items():
                 self.precos.setdefault(tk, []).extend(linhas)
+        # BDRs: cotação da B3 (arquivo próprio, [data, fechamento, volume]); substitui o que houver nos arquivos de ações (até 2022)
+        bd = le_json(DADOS / "bdr" / "bdrs.json", {}) or {}
+        self.bdr = bd.get("bdrs", {})
+        self.bdr_liq = bd.get("liq_min", 200_000)
+        self.ptax = le_json(DADOS / "bdr" / "ptax.json", {}) or {}
+        self._ptax_d = sorted(self.ptax)
+        for c, p in (le_json(DADOS / "bdr" / "proventos.json", {}) or {}).items():
+            self.prov.setdefault(c, p)
+        _bx = le_json(DADOS / "bdr" / "bdrx.json", {}) or {}
+        self.bdrx, self.bdrx_data = _bx.get("ativos", {}), _bx.get("data", "")
+        bdr_tks = {t for v in self.bdr.values() for t in v.get("tickers", [])}
+        novos = {}
+        for ano in range(hoje.year - ANOS_PRECO, hoje.year + 1):
+            for tk, linhas in (le_json(DADOS / "precos" / f"bdr_{ano}.json.gz", {}) or {}).items():
+                if tk in bdr_tks:
+                    novos.setdefault(tk, []).extend([d, c, c, c, c, v] for d, c, v in linhas)
+        self.precos.update(novos)
         for tk in self.precos:
             self.precos[tk].sort(key=lambda l: l[0])
         datas = sorted({l[0] for tk in ("PETR4", "VALE3", "ITUB4", "BBAS3") for l in self.precos.get(tk, [])})
@@ -144,6 +161,56 @@ class Base:
             for t in e["tickers"]:
                 self.tk_emp[t["ticker"]] = cnpj
         self.ajustes = {tk: self._fatores_ajuste(tk) for tk in self.tk_emp}
+        self._carrega_bdrs()
+
+    def _carrega_bdrs(self):
+        """Cada BDR com página vira uma "empresa" BDR:<código>. Os indicadores usam um papel sintético $<código>:
+        preço da BDR ajustado × proporção ÷ dólar PTAX do dia = preço de 1 ação lá fora em US$, e o balanço da SEC em US$."""
+        sec = le_json(DADOS / "bdr" / "sec.json.gz", {}) or {}
+        for cod, v in self.bdr.items():
+            tks = [t for t in v.get("tickers", []) if self.precos.get(t)]
+            if not tks:
+                continue
+            chave = f"BDR:{cod}"
+            nome = v.get("nome_sec") or v.get("nome") or cod
+            if nome.isupper():
+                nome = re.sub(r"\b(Inc|Corp|Co|Ltd|Plc|Llc|Nv|Sa|Ag|Se)\b", lambda m: m.group(1).upper() if m.group(1) in ("Nv", "Sa", "Ag", "Se", "Llc", "Plc") else m.group(1),
+                              nome.title().replace("'S", "'s"))
+            sint = "$" + cod
+            sv = sec.get(chave) or {}
+            cad = sv.get("cadastro") or {}
+            info = dict(v, razao=sv.get("razao") or v.get("razao_manual"), razao_como=sv.get("razao_como"), moeda=sv.get("moeda") or "USD",
+                        setor_sec=cad.get("setor") or "", sic_desc=cad.get("sic_desc") or "", site=cad.get("site") or "")
+            setor = cad.get("setor") or (v.get("subsetor") if "Classific" not in (v.get("subsetor") or "Classific") else "")
+            self.emp[chave] = {"nome": nome, "setor": setor or "", "bdr": cod,
+                               "tickers": [{"ticker": sint, "classe": "ON", "segmento": ""}], "info": info}
+            for t in tks:
+                self.tk_emp[t] = chave
+                self.ajustes[t] = self._fatores_ajuste(t)
+            self.tk_emp[sint] = chave
+            self.ajustes[sint] = []
+            r = info["razao"]
+            if not r or chave not in sec or not self.ptax:
+                continue
+            self.bal[chave] = sec[chave]
+            ref = max(tks, key=lambda t: sum(l[5] for l in self.precos[t][-60:]))
+            vol = {l[0]: l[5] for l in self.precos[ref]}
+            serie = []
+            em_reais = info["moeda"] == "BRL"   # balanço em reais (empresa brasileira listada lá fora): sem conversão
+            for d, p in self.serie_ajustada(ref):
+                fx = 1.0 if em_reais else self.dolar(d)
+                if fx:
+                    x = p * r / fx
+                    serie.append([d, x, x, x, x, vol.get(d, 0.0)])
+            self.precos[sint] = serie
+
+    def dolar(self, d):
+        """PTAX de venda do dia (ou do último dia útil antes)."""
+        i = bisect.bisect_right(self._ptax_d, d) - 1
+        return self.ptax[self._ptax_d[i]] if i >= 0 else None
+
+    def eh_bdr(self, tk):
+        return self.tk_emp.get(tk, "").startswith("BDR:")
 
     # -------- preços
     def serie(self, tk):
@@ -431,7 +498,7 @@ CSS_V = "14"
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Início"), ("/acoes/", "Ações"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/sobre/", "Sobre")))
+                  (("/", "Início"), ("/acoes/", "Ações"), ("/bdrs/", "BDRs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/sobre/", "Sobre")))
     fam = " · ".join(f'<a href="{u}">{n}</a>' for n, u in FAMILIA)
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -445,7 +512,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
 </div></header>
 <div class="atualiz"><div class="w">Atualizado em {GERADO_EM} · cotações do fechamento de {data_br(B.ult_pregao)} (B3) · o site é atualizado todo dia depois do fechamento do pregão</div></div>
 <main class="w">{corpo}</main>
-<footer class="w rodape"><p>Dados públicos da B3 (cotações e proventos) e da CVM (balanços, documentos e acionistas), organizados automaticamente. Último pregão: {data_br(B.ult_pregao)}. <strong>Sem recomendação de investimento.</strong></p>
+<footer class="w rodape"><p>Dados públicos da B3 (cotações e proventos), da CVM (balanços, documentos e acionistas), da SEC (balanços das empresas das BDRs) e do Banco Central (dólar PTAX), organizados automaticamente. Último pregão: {data_br(B.ult_pregao)}. <strong>Sem recomendação de investimento.</strong></p>
 <p>Família em Números: {fam}</p></footer></body></html>"""
 
 
@@ -590,7 +657,7 @@ def svg_barras(itens, aria, rot_y=lambda v: nf(v, 2), rot_barra=None, cor="#0f6b
     return f'<svg class="graf" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(aria)}">{g}</svg>'
 
 
-def historico_anual(B, cnpj, nome, anos=10):
+def historico_anual(B, cnpj, nome, anos=10, moeda="R$"):
     """Receita, lucro, dívida líquida/EBITDA e ROE por ano (4 trimestres do ano civil), mais os últimos 12 meses."""
     b = B.bal.get(cnpj) or {}
     q, bal = b.get("q") or {}, b.get("bal") or {}
@@ -631,7 +698,7 @@ def historico_anual(B, cnpj, nome, anos=10):
     cor12 = "#7fb89a"
     def escala_rs(chave):
         m = max((abs(x[chave]) for _, x, _ in linhas if x[chave] is not None), default=0)
-        return (1e9, "R$ bilhões") if m >= 1e9 else (1e6, "R$ milhões")
+        return (1e9, f"{moeda} bilhões") if m >= 1e9 else (1e6, f"{moeda} milhões")
     def grafico(chave, titulo, unidade, fmt_barra, div=1.0, cor_neg="#b42318"):
         itens = []
         for rot, x, e12 in linhas:
@@ -789,7 +856,7 @@ def barras_proventos(B, tk, pv, hoje, anos=10):
     g_ano = svg_barras(it_ano, f"Proventos por ação de {tk} por ano", rot_y=r4, rot_barra=r4, titulo_y="R$ por ação", titulo_x="Ano")
     g_mes = svg_barras(it_mes, f"Proventos por ação de {tk} por mês", rot_y=r4, titulo_y="R$ por ação", titulo_x="Mês")
     ult3 = [por_ano.get(a, 0.0) for a in anos_l if a < ano_fim][-3:]
-    pay = payout_por_ano(B, B.tk_emp[tk], anos_l, hoje)
+    pay = payout_por_ano(B, B.tk_emp[tk], anos_l, hoje) if not B.eh_bdr(tk) else {}
     g_pay = ""
     if sum(1 for v in pay.values() if v is not None) >= 3:
         TETO = 300
@@ -1249,7 +1316,7 @@ def pg_acao(B: Base, tk: str) -> str:
                  f'% do total de ações. Clique no acionista para ver em que mais ele investe.</p><div class="acs">{itens}</div></section>')
 
     # pares
-    pares = sorted((c for c, x in B.emp.items() if x["setor"] == e["setor"] and c != cnpj and B.bal.get(c)), key=lambda c: -(indicadores_cache(B, c) or {}).get("vm", 0))[:6]
+    pares = sorted((c for c, x in B.emp.items() if x["setor"] == e["setor"] and c != cnpj and B.bal.get(c) and not c.startswith("BDR:")), key=lambda c: -(indicadores_cache(B, c) or {}).get("vm", 0))[:6]
     phtml = ""
     if pares and e["setor"]:
         linhas = ""
@@ -1369,12 +1436,16 @@ def pg_acionistas(B: Base, grupos: dict) -> str:
 
 
 # ---------------------------------------------------------------- início e proventos
+def url_ativo(B, tk) -> str:
+    return f"/bdrs/{tk.lower()}/" if B.eh_bdr(tk) else f"/acoes/{tk.lower()}/"
+
+
 def linha_tabela(B, tk, pos=None, extra=None):
     cnpj = B.tk_emp[tk]
     i = indicadores_cache(B, cnpj)
     s = B.serie(tk)
     dia = (s[-1][4] / s[-2][4] - 1) * 100 if len(s) >= 2 and s[-2][4] else None
-    return (f'<tr>{f"<td>{pos}</td>" if pos else ""}<td class="nm"><a href="/acoes/{tk.lower()}/"><strong>{tk}</strong></a><br><span class="sm">{esc(B.emp[cnpj]["nome"][:34])}</span></td>'
+    return (f'<tr>{f"<td>{pos}</td>" if pos else ""}<td class="nm"><a href="{url_ativo(B, tk)}"><strong>{tk}</strong></a><br><span class="sm">{esc(B.emp[cnpj]["nome"][:34])}</span></td>'
             f'{f"<td><strong>{extra}</strong></td>" if extra is not None else ""}<td>{brl(s[-1][4])}</td><td class="{"up" if (dia or 0) > 0 else "dn" if (dia or 0) < 0 else ""}">{pct(dia, 1, True)}</td>'
             f'<td>{mult(i["pl_x"]) if i else "–"}</td><td>{mult(i["pvp"]) if i else "–"}</td><td>{pct(B.dy12(tk)[1])}</td>'
             f'<td>{brl_abrev(i["vm"]) if i else "–"}</td></tr>')
@@ -1482,7 +1553,20 @@ def posicao_historica(atual, valores, lo, hi, minimo=36):
     return perc, dmed
 
 
-def dados_filtro(B: Base, acoes: list) -> str:
+def ind_por_papel(B, cnpj, ind):
+    """Para BDRs: lucro e patrimônio (US$ da empresa) na base de 1 BDR em R$ (× dólar ÷ proporção), para LPA, VPA e Graham."""
+    if not ind or not cnpj.startswith("BDR:"):
+        return ind
+    info = B.emp[cnpj].get("info") or {}
+    r, fx = info.get("razao"), (1.0 if info.get("moeda") == "BRL" else B.dolar(B.ult_pregao))
+    if not r or not fx:
+        return None
+    c = fx / r
+    return dict(ind, lucro=ind["lucro"] * c if ind.get("lucro") is not None else None, pl=ind["pl"] * c if ind.get("pl") else None)
+
+
+def dados_filtro(B: Base, acoes: list, indice=None) -> str:
+    indice = B.ibov if indice is None else indice
     linhas = []
     for tk in acoes:
         cnpj = B.tk_emp[tk]
@@ -1497,33 +1581,55 @@ def dados_filtro(B: Base, acoes: list) -> str:
             vals = [B.dy12(tk, h[0])[1] for h in hist] if pos == "dy" else [h[pos] for h in hist]
             perc, dmed = posicao_historica(hoje[k], vals, lo, hi)
             extra += [r(perc, 1), r(dmed, 1)]
-        linhas.append([tk, e["nome"][:40], e.get("setor") or "Outros", 1 if tk in B.ibov else 0, r(s[-1][4], 2),
+        vm = i.get("vm")
+        if vm and (e.get("info") or {}).get("moeda") == "BRL":   # BDR de empresa com balanço em reais: valor de mercado em dólar, como as outras
+            vm = vm / (B.dolar(B.ult_pregao) or 1)
+        linhas.append([tk, e["nome"][:40], e.get("setor") or "Outros", 1 if tk in indice else 0, r(s[-1][4], 2),
                        r(i.get("pl_x")), r(i.get("pvp")), r(hoje["dy"]), r(i.get("roe")), r(i.get("ml")),
                        r(i.get("ev_ebitda")), r(i.get("dl_ebitda")), r(var_pct(sa, 365)),
-                       r(i["vm"] / 1e9 if i.get("vm") else None), r(liq / 1e6 if liq else None)] + extra
+                       r(vm / 1e9 if vm else None), r(liq / 1e6 if liq else None)] + extra
                       + [1 if i.get("lucro") is not None and i["lucro"] <= 0 else 0])
     cols = (["tk", "nome", "setor", "ibov", "preco"] + [c[0] for c in FILTRO_COLS if not c[0].endswith(("_p", "_m"))]
             + [x for k, *_ in HIST_COLS for x in (k + "_p", k + "_m")] + ["prej"])
     return json.dumps({"data": B.ult_pregao, "cols": cols, "linhas": linhas}, ensure_ascii=False, separators=(",", ":"))
 
 
-def pg_filtro(B: Base, acoes: list) -> str:
+FILTRO_COLS_BDR = [((k, r, "US$ bi", c, "Da empresa lá fora, em bilhões de dólares.") if k == "vm"
+                    else (k, r, u, c, a.replace("Dividendos + JCP", "Dividendos por BDR").replace("da própria ação", "da própria BDR")))
+                   for k, r, u, c, a in FILTRO_COLS]
+
+
+def pg_filtro(B: Base, acoes: list, bdr: bool = False) -> str:
+    cols = FILTRO_COLS_BDR if bdr else FILTRO_COLS
     setores = sorted({B.emp[B.tk_emp[tk]].get("setor") or "Outros" for tk in acoes})
-    opcoes = ('<optgroup label="Indicadores de hoje">' + "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in FILTRO_COLS if not k.endswith(("_p", "_m")))
-              + '</optgroup><optgroup label="Comparado com a história da própria ação">'
-              + "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in FILTRO_COLS if k.endswith(("_p", "_m"))) + "</optgroup>")
-    meta = json.dumps([{"k": k, "r": r, "u": u, "c": c, "a": a} for k, r, u, c, a in FILTRO_COLS], ensure_ascii=False)
+    opcoes = ('<optgroup label="Indicadores de hoje">' + "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in cols if not k.endswith(("_p", "_m")))
+              + '</optgroup><optgroup label="Comparado com a história da própria ' + ("BDR" if bdr else "ação") + '">'
+              + "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in cols if k.endswith(("_p", "_m"))) + "</optgroup>")
+    meta = json.dumps([{"k": k, "r": r, "u": u, "c": c, "a": a} for k, r, u, c, a in cols], ensure_ascii=False)
     atalhos = [("P/L até 10", "pl=0~10"), ("P/VP até 1", "pvp=0~1"), ("DY acima de 6%", "dy=6~"),
                ("ROE acima de 15%", "roe=15~"), ("Dív. líq./EBITDA até 2", "dle=~2"), ("Caixa maior que a dívida", "dle=~0"), ("Liquidez acima de R$ 1 mi/dia", "liq=1~"),
                ("P/L entre os 20% mais baixos da própria história", "pl_p=~20"), ("P/VP 30% abaixo da mediana histórica", "pvp_m=~-30"),
                ("DY acima da própria mediana", "dy_m=0~")]
-    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Filtro de ações</p><h1>Filtre as ações por indicador</h1>'
+    if bdr:
+        atalhos = [("P/L até 20", "pl=0~20"), ("ROE acima de 20%", "roe=20~"), ("Caixa maior que a dívida", "dle=~0"), ("DY acima de 2%", "dy=2~"),
+                   ("Margem líquida acima de 20%", "ml=20~"), ("Liquidez acima de R$ 1 mi/dia", "liq=1~"),
+                   ("P/L entre os 20% mais baixos da própria história", "pl_p=~20"), ("P/VP 30% abaixo da mediana histórica", "pvp_m=~-30")]
+        nomes = json.dumps({"ibov": " BDRs do índice BDRX", "todas": " BDRs com página", "item": "BDR", "vazio": "Nenhuma BDR", "csv": "filtro-bdrs"}, ensure_ascii=False)
+        corpo = (f'<p class="sm migalha"><a href="/bdrs/">BDRs</a> › Filtro</p><section class="cd hero"><div><p class="eyebrow">Filtro de BDRs</p><h1>Filtre as BDRs por indicador</h1>'
+                 f'<p class="lede">Os mesmos filtros das ações, para as empresas de fora negociadas na B3 como BDR. '
+                 f'Múltiplos calculados em dólar, com o balanço da SEC; dividend yield em reais, com os dividendos por BDR da B3. Fechamento de {data_br(B.ult_pregao)}.</p></div></section>'
+                 f'<section class="cd filtro" id="filtro" data-meta=\'{esc(meta)}\' data-json="/dados/filtro-bdr.json" data-base="/bdrs/" data-nomes=\'{esc(nomes)}\'>'
+                 f'<div class="f-lin"><label>BDRs<select id="f-univ"><option value="ibov">Só do índice BDRX</option><option value="todas">Todas com página</option></select></label>'
+                 f'<label>Setor<select id="f-setor"><option value="">Todos</option>{"".join(f"<option>{esc(x)}</option>" for x in setores)}</select></label></div>')
+    else:
+        corpo = ""
+    corpo = corpo or (f'<section class="cd hero"><div><p class="eyebrow">Filtro de ações</p><h1>Filtre as ações por indicador</h1>'
              f'<p class="lede">Escolha os indicadores, coloque o mínimo e/ou o máximo e veja na hora as ações que passam. '
              f'Dados do fechamento de {data_br(B.ult_pregao)}.</p></div></section>'
              f'<section class="cd filtro" id="filtro" data-meta=\'{esc(meta)}\'>'
              f'<div class="f-lin"><label>Ações<select id="f-univ"><option value="ibov">Só do Ibovespa</option><option value="todas">Todas da B3</option></select></label>'
-             f'<label>Setor<select id="f-setor"><option value="">Todos</option>{"".join(f"<option>{esc(x)}</option>" for x in setores)}</select></label></div>'
-             f'<div id="f-regras"></div>'
+             f'<label>Setor<select id="f-setor"><option value="">Todos</option>{"".join(f"<option>{esc(x)}</option>" for x in setores)}</select></label></div>')
+    corpo += (f'<div id="f-regras"></div>'
              f'<div class="f-lin"><label>Adicionar filtro<select id="f-add"><option value="">Escolha um indicador…</option>{opcoes}</select></label></div>'
              f'<p class="sm">Atalhos: ' + " ".join(f'<button type="button" class="chip f-at" data-q="{q}">{esc(r)}</button>' for r, q in atalhos) +
              ' <button type="button" class="chip f-at" data-q="">Limpar</button></p>'
@@ -1531,15 +1637,19 @@ def pg_filtro(B: Base, acoes: list) -> str:
              f'<div class="tw"><table class="tb tb-t" id="f-tab"><thead></thead><tbody></tbody></table></div>'
              f'<p class="sm"><button type="button" class="btn" id="f-csv">Baixar resultado (CSV)</button> '
              f'<button type="button" class="btn" id="f-link">Copiar link deste filtro</button> <span id="f-msg" class="sm"></span></p>'
-             f'<p class="sm">Toque no título de uma coluna para ordenar. Indicadores calculados com os balanços da CVM e as cotações da B3, '
+             f'<p class="sm">Toque no título de uma coluna para ordenar. Indicadores calculados com os balanços da {"SEC, as cotações das BDRs na B3 e o dólar PTAX" if bdr else "CVM e as cotações da B3"}, '
              f'como explicado em <a href="/sobre/">Sobre</a>; podem diferir dos números divulgados pelas empresas. '
              f'Os atalhos são só exemplos de filtro, <strong>não são recomendação de investimento</strong>.</p>'
              f'<p class="sm"><strong>Comparado com a história da própria ação:</strong> usa o valor de cada fim de mês dos últimos 10 anos (mínimo de 3 anos). '
              f'Percentil 0 = o menor valor do período, 100 = o maior; "vs mediana" = quanto o valor de hoje está acima ou abaixo da mediana. '
              f'Uma ação pode estar abaixo da própria história porque a empresa mudou (fusão, margens menores, mais dívida, juros mais altos): '
              f'compare sempre com o que aconteceu com o negócio.</p>'
-             f'<noscript><p>O filtro precisa de JavaScript. A lista completa está em <a href="/acoes/">Ações</a>.</p></noscript></section>'
+             f'<noscript><p>O filtro precisa de JavaScript. A lista completa está em <a href="{"/bdrs/" if bdr else "/acoes/"}">{"BDRs" if bdr else "Ações"}</a>.</p></noscript></section>'
              f'<script src="/filtro.js?v={CSS_V}" defer></script>')
+    if bdr:
+        corpo = corpo.replace("história da própria ação", "história da própria BDR")
+        return pagina(B, "/bdrs/filtro/", "Filtro de BDRs por P/L, P/VP, ROE e dividendos",
+                      "Filtre as BDRs negociadas na B3 por P/L, P/VP, ROE, margem, dívida, dividend yield, valor de mercado e liquidez.", corpo, "/bdrs/")
     return pagina(B, "/filtro/", "Filtro de ações da B3 por P/L, P/VP, dividendos e ROE",
                   "Filtre as ações do Ibovespa e da B3 por P/L, P/VP, dividend yield, ROE, margem, dívida, valor de mercado e liquidez.", corpo, "/filtro/")
 
@@ -1566,8 +1676,9 @@ def roe_anual(B, cnpj, anos=5):
 LIQ_RANKING = 5e6   # R$ por dia
 
 
-def dados_rankings(B: Base, acoes: list):
+def dados_rankings(B: Base, acoes: list, liq_min: float = None):
     """Uma ação por empresa (a mais negociada), com liquidez mínima, e as medidas de cada ranking."""
+    liq_min = LIQ_RANKING if liq_min is None else liq_min
     por_emp = {}
     for tk in acoes:
         s = B.serie(tk)
@@ -1576,7 +1687,7 @@ def dados_rankings(B: Base, acoes: list):
         sit = (B.emp[c].get("situacao") or "").upper()
         if sit and sit != "FASE OPERACIONAL" or "RECUPERA" in B.emp[c]["nome"].upper():
             continue
-        if liq >= LIQ_RANKING and (c not in por_emp or liq > por_emp[c][1]):
+        if liq >= liq_min and (c not in por_emp or liq > por_emp[c][1]):
             por_emp[c] = (tk, liq)
     linhas = []
     for c, (tk, liq) in por_emp.items():
@@ -1587,10 +1698,10 @@ def dados_rankings(B: Base, acoes: list):
         hist = historico_pl(B, c, 10)
         pl_p, pl_m = posicao_historica(ind.get("pl_x"), [h[1] for h in hist], 0, 200)
         pvp_p, pvp_m = posicao_historica(ind.get("pvp"), [h[2] for h in hist], 0, 200)
-        _, _, _, lpa, vpa, _ = entradas_calc(B, tk, c, ind, preco)
+        _, _, _, lpa, vpa, _ = entradas_calc(B, tk, c, ind_por_papel(B, c, ind), preco)
         g = graham(lpa, vpa)
         roes = roe_anual(B, c)
-        linhas.append({"tk": tk, "nome": B.emp[c]["nome"], "setor": B.emp[c].get("setor") or "", "preco": preco,
+        linhas.append({"tk": tk, "url": url_ativo(B, tk), "nome": B.emp[c]["nome"], "setor": B.emp[c].get("setor") or "", "preco": preco,
                        "pl": ind.get("pl_x"), "pvp": ind.get("pvp"), "roe": ind.get("roe"), "pl_p": pl_p, "pl_m": pl_m,
                        "pvp_m": pvp_m, "pvp_p": pvp_p, "graham": g, "graham_m": (g / preco - 1) * 100 if g else None,
                        "roe5": sum(roes) / len(roes) if roes else None, "roe_min": min(roes) if roes else None})
@@ -1632,7 +1743,7 @@ def top_ranking(linhas, R, n=6):
 
 def tabela_ranking(R, top):
     cab = f'<tr><th>#</th><th class="nm">Ação</th><th>{R["col"][0]}</th><th>{R["extra"][0]}</th></tr>'
-    corpo = "".join(f'<tr><td>{i}</td><td class="nm"><a href="/acoes/{r["tk"].lower()}/"><strong>{r["tk"]}</strong></a><br><span class="sm">{esc(r["nome"][:32])}</span></td>'
+    corpo = "".join(f'<tr><td>{i}</td><td class="nm"><a href="{r.get("url") or "/acoes/" + r["tk"].lower() + "/"}"><strong>{r["tk"]}</strong></a><br><span class="sm">{esc(r["nome"][:32])}</span></td>'
                     f'<td><strong>{R["col"][1](r)}</strong></td><td>{R["extra"][1](r)}</td></tr>' for i, r in enumerate(top, 1))
     return f'<div class="tw"><table class="tb"><thead>{cab}</thead><tbody>{corpo}</tbody></table></div>'
 
@@ -1641,13 +1752,23 @@ AVISO_RANKING = ("Listas automáticas, ordenadas por um número calculado com da
                  "<strong>Não são recomendação de investimento</strong>: um número baixo pode ter motivo (lucro caindo, dívida, mudança no negócio).")
 
 
-def pg_rankings(B: Base, linhas):
+def pg_rankings(B: Base, linhas, bdr=None):
+    base, filtro = ("/bdrs/rankings/", "/bdrs/filtro/") if bdr else ("/rankings/", "/filtro/")
     cards = ""
     for R in RANKINGS:
         top, tot = top_ranking(linhas, R)
-        cards += (f'<section class="cd"><h2><a href="/rankings/{R["slug"]}/">{R["titulo"]}</a></h2><p class="sm">{R["desc"]}</p>'
-                  f'{tabela_ranking(R, top)}<p class="sm"><a href="/rankings/{R["slug"]}/">Como é calculado</a>'
-                  + (f' · <a href="/filtro/#u=todas&liq=5~&{R["filtro"]}">Ver mais no filtro</a>' if R["filtro"] else "") + '</p></section>')
+        cards += (f'<section class="cd"><h2><a href="{base}{R["slug"]}/">{R["titulo"]}</a></h2><p class="sm">{R["desc"]}</p>'
+                  f'{tabela_ranking(R, top)}<p class="sm"><a href="{base}{R["slug"]}/">Como é calculado</a>'
+                  + (f' · <a href="{filtro}#u=todas&liq={bdr["liq_filtro"] if bdr else 5}~&{R["filtro"]}">Ver mais no filtro</a>' if R["filtro"] else "") + '</p></section>')
+    if bdr:
+        corpo = (f'<p class="sm migalha"><a href="/bdrs/">BDRs</a> › Rankings</p><section class="cd hero"><div><p class="eyebrow">Rankings de BDRs</p><h1>Rankings de BDRs</h1>'
+                 f'<p class="lede">As 6 primeiras de cada lista, atualizadas a cada pregão. Fechamento de {data_br(B.ult_pregao)}. '
+                 f'Só BDRs com pelo menos {bdr["liq_txt"]} negociados por dia, uma por empresa. Múltiplos em dólar, com o balanço da SEC.</p>'
+                 f'<p class="sm">{AVISO_RANKING.replace("da B3 e da CVM", "da B3, da SEC e do Banco Central")}</p></div></section>'
+                 f'<div class="g2 anual">{cards}</div>')
+        return pagina(B, base, "Rankings de BDRs: P/L e P/VP abaixo da história, ROE e fórmula de Graham",
+                      "Rankings automáticos das BDRs negociadas na B3: P/L perto da mínima histórica, P/VP abaixo da mediana, maior ROE médio de 5 anos e fórmula de Graham.",
+                      corpo, "/bdrs/")
     corpo = (f'<section class="cd hero"><div><p class="eyebrow">Rankings</p><h1>Rankings de ações da B3</h1>'
              f'<p class="lede">As 6 primeiras de cada lista, atualizadas a cada pregão. Fechamento de {data_br(B.ult_pregao)}. '
              f'Só ações com pelo menos R$ 5 milhões negociados por dia, uma por empresa; empresas em recuperação judicial ou extrajudicial ficam de fora.</p><p class="sm">{AVISO_RANKING}</p></div></section>'
@@ -1657,8 +1778,23 @@ def pg_rankings(B: Base, linhas):
                   corpo, "/rankings/")
 
 
-def pg_ranking(B: Base, linhas, R):
+def pg_ranking(B: Base, linhas, R, bdr=None):
     top, tot = top_ranking(linhas, R)
+    if bdr:
+        base = "/bdrs/rankings/"
+        outros = " · ".join(f'<a href="{base}{x["slug"]}/">{x["curto"]}</a>' for x in RANKINGS if x is not R)
+        tabela = tabela_ranking(R, top).replace('<th class="nm">Ação</th>', '<th class="nm">BDR</th>')
+        metodo = R["metodo"].replace("lucro dos controladores", "lucro (SEC)").replace("ano civil", "ano civil, em dólar")
+        corpo = (f'<p class="sm migalha"><a href="/bdrs/">BDRs</a> › <a href="{base}">Rankings</a> › {esc(R["curto"])}</p>'
+                 f'<section class="cd hero"><div><p class="eyebrow">Ranking de BDRs</p><h1>{R["titulo"]}</h1><p class="lede">{R["desc"].replace("Ações", "BDRs").replace("ações", "BDRs")}</p>'
+                 f'<p class="sm">Fechamento de {data_br(B.ult_pregao)}. {tot} BDRs com dados e liquidez de pelo menos {bdr["liq_txt"]} por dia; aqui estão as 6 primeiras.</p></div></section>'
+                 f'<section class="cd">{tabela}'
+                 + (f'<p><a class="btn on" href="/bdrs/filtro/#u=todas&liq={bdr["liq_filtro"]}~&{R["filtro"]}">Ver a lista completa no filtro</a></p>' if R["filtro"] else "") + '</section>'
+                 f'<section class="cd"><h2>Como é calculado</h2><p>{metodo} Os múltiplos usam o preço da BDR convertido em dólar (× proporção ÷ PTAX) e o balanço da SEC; '
+                 f'a fórmula de Graham é convertida para reais por BDR.</p><p class="sm">{AVISO_RANKING.replace("da B3 e da CVM", "da B3, da SEC e do Banco Central")}</p>'
+                 f'<p class="sm">Outros rankings: {outros}</p></section>')
+        return pagina(B, f"{base}{R['slug']}/", f"{R['titulo']}: ranking de BDRs",
+                      R["desc"].replace("Ações", "BDRs").replace("ações", "BDRs") + f" Atualizado em {data_br(B.ult_pregao)}.", corpo, "/bdrs/")
     outros = " · ".join(f'<a href="/rankings/{x["slug"]}/">{x["curto"]}</a>' for x in RANKINGS if x is not R)
     corpo = (f'<p class="sm migalha"><a href="/rankings/">Rankings</a> › {esc(R["curto"])}</p>'
              f'<section class="cd hero"><div><p class="eyebrow">Ranking</p><h1>{R["titulo"]}</h1><p class="lede">{R["desc"]}</p>'
@@ -1768,6 +1904,9 @@ def pg_sobre(B: Base) -> str:
              '<li><strong>Fatos relevantes e comunicados:</strong> documentos entregues à CVM (IPE). A base aberta da CVM é atualizada semanalmente.</li>'
              '<li><strong>Dados operacionais:</strong> séries mensais dos sites irmãos: produção operada da ANP (Óleo em Números), passageiros e ocupação da ANAC (Voo em Números) e exportação brasileira por produto da Secex (Comex em Números). A exportação é do país inteiro, não da empresa.</li>'
              '<li><strong>Acionistas:</strong> Formulário de Referência (CVM), posição acionária. Pessoas físicas não ganham página própria.</li>'
+             '<li><strong>BDRs:</strong> cotação e proventos da B3, em reais por BDR; balanços que a empresa entrega à SEC (10-Q e 10-K), em dólares; dólar PTAX de venda do Banco Central. '
+             'A proporção (quantas BDRs equivalem a 1 ação lá fora) é a quantidade de BDRs emitidas informada pela B3 dividida pelas ações em circulação informadas à SEC, arredondada. '
+             'P/L, P/VP e EV/EBITDA são calculados em dólar: preço da BDR × proporção ÷ PTAX do dia, vezes as ações em circulação. Empresas que publicam em outra moeda ficam só com cotação e dividendos.</li>'
              '<li>Não fazemos recomendação de investimento. Os dados são públicos e organizados automaticamente; confira sempre a fonte antes de decidir.</li></ul></section>')
     return pagina(B, "/sobre/", "Como o site funciona", "Fontes e métodos do Investimento em Números.", corpo, "/sobre/")
 
@@ -1781,7 +1920,7 @@ def escrever(saida: Path, caminho: str, conteudo: str):
     if PREFIXO and destino.suffix == ".html":
         conteudo = re.sub(r'(href|src|data-indice)="/(?!/)', lambda m: f'{m.group(1)}="{PREFIXO}/', conteudo)
     if PREFIXO and destino.name == "busca.json":
-        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/')
+        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/')
     destino.write_text(conteudo, encoding="utf-8")
 
 
@@ -1793,7 +1932,7 @@ def gerar(saida: Path) -> int:
     for f in (RAIZ / "site").iterdir():
         shutil.copy(f, saida / f.name)
     lim = (dt.date.fromisoformat(B.ult_pregao) - dt.timedelta(days=30)).isoformat()
-    acoes = sorted(tk for tk in B.tk_emp if B.serie(tk) and B.serie(tk)[-1][0] >= lim)
+    acoes = sorted(tk for tk in B.tk_emp if not B.tk_emp[tk].startswith("BDR:") and B.serie(tk) and B.serie(tk)[-1][0] >= lim)
     grupos = monta_acionistas(B)
     paginas = ["/", "/acionistas/", "/proventos/", "/sobre/"]
     escrever(saida, "/", pg_inicio(B, acoes))
@@ -1821,7 +1960,9 @@ def gerar(saida: Path) -> int:
     for g in grupos.values():
         escrever(saida, f"/acionistas/{g['slug']}/", pg_acionista(B, g))
         paginas.append(f"/acionistas/{g['slug']}/")
-    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
+    from gerar_bdr import gerar_bdrs
+    bdrs = gerar_bdrs(B, saida, paginas, escrever)
+    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
     escrever(saida, "/busca.json", json.dumps(busca, ensure_ascii=False, separators=(",", ":")))
     hoje = dt.date.today().isoformat()
     escrever(saida, "/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
@@ -1830,7 +1971,7 @@ def gerar(saida: Path) -> int:
     if not PREFIXO:
         escrever(saida, "/CNAME", BASE.split("//")[1] + "\n")
     escrever(saida, "/.nojekyll", "")
-    print(f"{len(paginas)} páginas geradas em {saida} (último pregão {B.ult_pregao}, {len(acoes)} ações, {len(grupos)} acionistas)")
+    print(f"{len(paginas)} páginas geradas em {saida} (último pregão {B.ult_pregao}, {len(acoes)} ações, {len(bdrs)} BDRs, {len(grupos)} acionistas)")
     return 0
 
 

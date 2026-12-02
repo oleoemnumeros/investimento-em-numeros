@@ -2,8 +2,7 @@
 
 - Lista de BDRs da B3 (exceto BDRs de ETF) e, para as que têm liquidez, os proventos e a quantidade de BDRs emitidas.
 - Empresa na SEC: tabela de correções em data/manuais/bdr_sec.json, senão pelo nome.
-- Proporção (quantas BDRs equivalem a 1 ação lá fora) = BDRs emitidas (B3) ÷ ações em circulação (SEC),
-  arredondada para um número redondo; se não ficar perto de um, a BDR fica sem indicadores (só cotação e proventos).
+- A proporção (BDRs por ação) é conferida depois, em sec.py, com as ações informadas à SEC.
 
 Saídas: data/bdr/bdrs.json, data/bdr/proventos.json, data/bdr/ptax.json
 Uso: python scripts/bdrs.py
@@ -20,7 +19,7 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 from comum import DADOS, baixa, grava_json, le_json, log
-from proventos import emissor
+from proventos import IBOV, emissor
 
 PASTA = DADOS / "bdr"
 LISTA = "https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetCompaniesBDR/{}"
@@ -90,12 +89,26 @@ def liquidez() -> tuple[dict, dict]:
     return por_emissor, vol
 
 
+def bdrx() -> dict:
+    """Carteira do dia do índice BDRX (BDRs não patrocinadas), código e participação %."""
+    ativos, pg = {}, 1
+    while True:
+        d = json.loads(baixa(IBOV.format(b64({"language": "pt-br", "pageNumber": pg, "pageSize": 120, "index": "BDRX", "segment": "1"})), timeout=60))
+        for x in d.get("results") or []:
+            ativos[x["cod"].strip()] = float(str(x.get("part") or "0").replace(".", "").replace(",", "."))
+        if pg >= int((d.get("page") or {}).get("totalPages") or 1):
+            break
+        pg += 1
+    return {"data": (d.get("header") or {}).get("date"), "ativos": ativos}
+
+
 # ---------------------------------------------------------------- SEC
 SUFIXOS = re.compile(r"\b(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|sa|ag|nv|se|holdings?|group|the|class [a-z]|cl [a-z]|com|ord|adr|ads|llc|lp)\b")
 
 
 def normaliza(nome: str) -> str:
     t = unicodedata.normalize("NFD", nome or "").encode("ascii", "ignore").decode().lower().replace("&", " and ")
+    t = re.sub(r"\s*/[a-z]{2,3}/?\s*$", " ", t)          # "QUALCOMM INC/DE", "CORNING INC /NY" (estado na SEC)
     t = re.sub(r"[^a-z0-9 ]+", " ", t)
     t = SUFIXOS.sub(" ", t)
     return re.sub(r"\s+", " ", t).strip()
@@ -139,32 +152,17 @@ def acha_sec(cod: str, nome_b3: str, sec: list, manual: dict):
     return None
 
 
-def acoes_sec(cik: int) -> tuple[str, float] | None:
-    """(data, ações em circulação somando as classes) mais recente da capa dos formulários (dei)."""
-    d = json.loads(baixa(f"https://data.sec.gov/api/xbrl/companyconcept/CIK{cik:010d}/dei/EntityCommonStockSharesOutstanding.json",
-                         headers=SEC_UA, timeout=60))
-    fatos = d.get("units", {}).get("shares", [])
-    if not fatos:
-        return None
-    ult = max(f["end"] for f in fatos)
-    acc = max((f for f in fatos if f["end"] == ult), key=lambda f: f["filed"])["accn"]
-    tot = sum(f["val"] for f in fatos if f["end"] == ult and f["accn"] == acc)
-    return ult, float(tot)
-
-
-RAZOES = sorted({*range(1, 101), 120, 125, 150, 160, 200, 240, 250, 300, 400, 500, 1000} | {1 / k for k in (2, 3, 4, 5, 8, 10, 20, 25, 50, 100)})
-
-
-def razao_redonda(bruta: float, tol: float = 0.04):
-    """Número redondo mais perto (1, 2, 20, 48, 1/10…), se estiver a menos de tol."""
-    r = min(RAZOES, key=lambda k: abs(bruta / k - 1))
-    return r if abs(bruta / r - 1) <= tol else None
-
-
 # ---------------------------------------------------------------- principal
 def main() -> int:
     PASTA.mkdir(parents=True, exist_ok=True)
     ptax()
+    try:
+        bx = bdrx()
+        if bx["ativos"]:
+            grava_json(PASTA / "bdrx.json", bx)
+        log(f"BDRX: {len(bx['ativos'])} BDRs na carteira de {bx['data']}")
+    except Exception as e:  # noqa: BLE001
+        log(f"BDRX: {e}")
     lst = lista_b3()
     por_emissor, vol = liquidez()
     log(f"BDRs negociadas nos últimos 60 pregões: {len(vol)} tickers de {len(por_emissor)} emissores")
@@ -201,52 +199,28 @@ def main() -> int:
     # SEC: empresa e proporção
     manual = {k: v for k, v in (le_json(DADOS / "manuais" / "bdr_sec.json", {}) or {}).items() if not k.startswith("_")}
     sec = sec_tickers()
-    ant = (le_json(PASTA / "bdrs.json", {}) or {}).get("bdrs", {})
-    out, sem_sec, sem_razao = {}, [], []
+    out, sem_sec = {}, []
     for cod in sorted(liq):
         x = lst[cod]
         item = {"nome": (x.get("companyName") or "").strip(), "pregao": (x.get("tradingName") or "").strip(), "tipo": x.get("typeBDR"),
                 "setor": (x.get("sector") or "").strip(), "subsetor": (x.get("subSector") or "").strip(),
-                "segmento": (x.get("segment") or "").strip(), "tickers": liq[cod], "liq": round(vol[liq[cod][0]])}
+                "segmento": (x.get("segment") or "").strip(), "listagem": x.get("dateListing") or "", "tickers": liq[cod], "liq": round(vol[liq[cod][0]])}
         s = acha_sec(cod, item["nome"], sec, manual)
-        emitidas = None
         try:
-            emitidas = float(str((prov.get(cod) or {}).get("acoes_totais") or "0").replace(".", "").replace(",", "."))
+            item["emitidas_b3"] = float(str((prov.get(cod) or {}).get("acoes_totais") or "0").replace(".", "").replace(",", ".")) or None
         except ValueError:
             pass
         if s:
             item.update({"cik": s[0], "ticker_us": s[1], "nome_sec": s[2]})
-            try:
-                time.sleep(0.15)
-                a = acoes_sec(s[0])
-            except Exception as e:  # noqa: BLE001
-                a = None
-                log(f"  SEC ações {cod}: {e}")
-            if a and emitidas:
-                bruta = emitidas / a[1]
-                r = razao_redonda(bruta)
-                item.update({"acoes_sec": a[1], "acoes_sec_data": a[0], "emitidas_b3": emitidas, "razao_bruta": round(bruta, 4)})
-                if r:
-                    item["razao"] = r
-                else:
-                    velho = (ant.get(cod) or {}).get("razao")
-                    sem_razao.append(f"{cod} ({bruta:.3f}{'; mantida ' + str(velho) if velho else ''})")
-                    if velho:   # proporção conferida antes: mantém até a B3 atualizar a quantidade emitida
-                        item["razao"] = velho
-            else:
-                sem_razao.append(f"{cod} (sem {'ações na SEC' if not a else 'BDRs emitidas na B3'})")
         else:
             sem_sec.append(f"{cod} {item['nome']}")
         if isinstance(manual.get(cod), dict) and manual[cod].get("razao"):   # proporção conferida à mão
-            item["razao"] = manual[cod]["razao"]
+            item["razao_manual"] = manual[cod]["razao"]
         out[cod] = item
     grava_json(PASTA / "bdrs.json", {"atualizado": HOJE.isoformat(), "liq_min": LIQ_MIN, "bdrs": out})
-    com = sum(1 for v in out.values() if v.get("razao") and v.get("cik"))
-    log(f"BDRs com página: {len(out)}; ligadas à SEC com proporção: {com}")
+    log(f"BDRs com página: {len(out)}; ligadas à SEC: {sum(1 for v in out.values() if v.get('cik'))}")
     if sem_sec:
         log(f"  sem empresa na SEC ({len(sem_sec)}): " + "; ".join(sem_sec))
-    if sem_razao:
-        log(f"  proporção não confirmada ({len(sem_razao)}): " + "; ".join(sem_razao))
     return 0
 
 
