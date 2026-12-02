@@ -1034,15 +1034,19 @@ def sobre_empresa(B, tk, cnpj):
     f = e.get("ficha") or {}
     resumo = B.resumos.get(tk[:4])
     ctrl = [x for x in (B.acion.get(cnpj) or {}).get("lista", []) if x.get("controlador")]
-    maior = max((B.acion.get(cnpj) or {}).get("lista", []) or [{}], key=lambda x: x.get("total", 0))
+    reais = [x for x in (B.acion.get(cnpj) or {}).get("lista", [])
+             if not re.match(r"^(outros|a[çc][õo]es( em)? tesouraria|tesouraria|demais)", (x.get("nome") or "").strip().lower())]
+    maior = max(reais or [{}], key=lambda x: x.get("total", 0))
+    ativ = f.get("atividade", "")
+    if ativ and ativ.isupper():   # algumas empresas escrevem tudo em maiúsculas
+        ativ = ativ[0] + ativ[1:].lower()
     seg = next((t["segmento"] for t in e["tickers"] if t["ticker"] == tk), "")
     site = f.get("site", "")
     if site and not site.startswith("http"):
         site = "https://" + site
-    itens = [("Atividade declarada à CVM", esc(f["atividade"])) if f.get("atividade") else None,
-             ("Setor", esc(e.get("setor") or "")) if e.get("setor") else None,
+    itens = [("Atividade declarada à CVM", esc(ativ)) if ativ and not resumo else None,
              ("Fundação", f["fundacao"]) if f.get("fundacao") else None,
-             ("Sede", esc(f["sede"])) if f.get("sede") else None,
+             ("Sede", esc(re.sub(r"\b(De|Do|Da|Dos|Das|E)\b", lambda m: m.group(1).lower(), f["sede"]))) if f.get("sede") else None,
              ("Controle", esc(f["controle"].replace(" Holding", "").replace(" holding", "").strip().capitalize())) if f.get("controle") else None,
              ("Controladores", esc(", ".join(nome_acionista(x["nome"]) for x in ctrl[:3]))) if ctrl
              else (("Maior acionista", f'{esc(nome_acionista(maior["nome"]))} ({pct(maior["total"], 1)})') if maior.get("nome") else None),
@@ -1051,8 +1055,8 @@ def sobre_empresa(B, tk, cnpj):
     ficha = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in (x for x in itens if x))
     if not resumo and not ficha:
         return ""
-    return (f'<details class="cd sobre"><summary><h2>Sobre a {esc(e["nome"].title() if e["nome"].isupper() else e["nome"])}</h2>'
-            f'<span class="sm">o que a empresa faz</span></summary>'
+    return (f'<details class="cd sobre"><summary><h2>Sobre a empresa</h2>'
+            f'<span class="sm">o que faz, sede e controle</span></summary>'
             + (f'<p class="resumo">{esc(resumo)}</p>' if resumo else "")
             + (f'<dl class="ficha">{ficha}</dl>' if ficha else "")
             + f'<p class="sm">{"Resumo editorial com base em informações públicas; " if resumo else ""}ficha com dados da CVM (FCA e Formulário de Referência).</p></details>')

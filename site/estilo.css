@@ -115,5 +115,5 @@ details.sobre summary h2{margin:0;font-size:1.15rem}
 details.sobre summary::after{content:"＋ ver";margin-left:auto;font-size:13px;color:var(--verde);font-weight:600}
 details.sobre[open] summary::after{content:"− fechar"}
 details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
-.ficha{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:6px 16px;margin:12px 0 6px;font-size:14px}
+.ficha{display:grid;grid-template-columns:minmax(100px,34%) 1fr;gap:6px 16px;margin:12px 0 6px;font-size:14px}
 .ficha dt{color:var(--muted)}.ficha dd{margin:0}
