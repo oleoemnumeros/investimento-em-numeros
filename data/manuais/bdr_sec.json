@@ -1,0 +1,5 @@
+{
+  "_sobre": "BDRs que o robô não liga sozinho à empresa na SEC (pelo nome) ou cuja proporção não fecha. Código do emissor na B3 -> ticker na bolsa americana (string), null (sem dados na SEC) ou {\"ticker\": \"...\", \"razao\": n, \"conferido\": \"data e como\"} para fixar a proporção (BDRs por 1 ação). Conferir a proporção comparando o preço da BDR × proporção ÷ dólar com a cotação da ação lá fora no mesmo dia.",
+  "GOGL": {"ticker": "GOOGL"},
+  "C2RW": {"ticker": "CRWD", "razao": 20, "conferido": "02/12/2026: C2RW34 R$ 58,84 × 20 ÷ PTAX 5,5686 = US$ 211; CRWD fechou perto de US$ 213"}
+}

@@ -6,6 +6,8 @@
 Guarda só o mercado à vista (TPMERC 010) e lote padrão: ações (BDI 02), FIIs (BDI 12) e ETFs/FIAGROs (BDI 14).
 Saída por ano: {"<ticker>": [[data, abertura, máxima, mínima, fechamento, volume_financeiro], ...]},
 e data/precos/ativos.json: {"<ticker>": {"isin", "nome", "especie", "bdi"}}.
+BDRs de empresas (espécie DR1, DR2, DR3 e DRN; BDI 34 desde outubro de 2022, antes BDI 02) vão para
+data/precos/bdr_<ano>.json.gz, mais enxuto: {"<ticker>": [[data, fechamento, volume_financeiro], ...]}.
 Uso: python scripts/precos.py [--desde 2016]
 """
 from __future__ import annotations
@@ -18,12 +20,13 @@ import zipfile
 from comum import DADOS, baixa, grava_json, le_json, log
 
 URL = "https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_{}.ZIP"
-BDI_OK = {"02", "12", "14"}
+BDI_OK = {"02", "12", "14", "34"}
+BDR_ESP = ("DR1", "DR2", "DR3", "DRN")
 PASTA = DADOS / "precos"
 
 
-def le_cotahist(conteudo: bytes, ativos: dict) -> dict:
-    """{ticker: {data: linha}} de um arquivo COTAHIST."""
+def le_cotahist(conteudo: bytes, ativos: dict, bdr: dict | None = None) -> dict:
+    """{ticker: {data: linha}} de um arquivo COTAHIST; BDRs de empresas vão para bdr (se dado) e não para a saída."""
     z = zipfile.ZipFile(io.BytesIO(conteudo))
     out = {}
     with z.open(z.namelist()[0]) as f:
@@ -35,7 +38,12 @@ def le_cotahist(conteudo: bytes, ativos: dict) -> dict:
             fat = int(raw[210:217] or 1) or 1
             p = lambda a, b: round(int(raw[a:b]) / 100 / fat, 4)
             linha = [d, p(56, 69), p(69, 82), p(82, 95), p(108, 121), round(int(raw[170:188]) / 100, 2)]
-            out.setdefault(tk, {})[d] = linha
+            esp = raw[39:49].strip()
+            if esp[:3] in BDR_ESP:
+                if bdr is not None:
+                    bdr.setdefault(tk, {})[d] = [d, linha[4], linha[5]]
+            elif raw[10:12] != "34":
+                out.setdefault(tk, {})[d] = linha
             ativos[tk] = {"isin": raw[230:242].strip(), "nome": raw[27:39].strip(), "especie": raw[39:49].strip(), "bdi": raw[10:12]}
     return out
 
@@ -62,8 +70,27 @@ def main() -> int:
         junta(dados, le_cotahist(baixa(URL.format(f"A{ano}"), timeout=600), ativos))
         grava_json(arq, dados, gz=True)
         log(f"ano {ano}: {len(dados)} ativos")
+    for ano in range(a.desde, hoje.year):   # BDRs: arquivo próprio, baixado uma vez por ano fechado
+        arq = PASTA / f"bdr_{ano}.json.gz"
+        if arq.exists():
+            continue
+        log(f"BDRs {ano}: baixando o arquivo anual")
+        bdr = {}
+        le_cotahist(baixa(URL.format(f"A{ano}"), timeout=600), ativos, bdr)
+        grava_json(arq, {tk: [v[d] for d in sorted(v)] for tk, v in sorted(bdr.items())}, gz=True)
+        log(f"BDRs {ano}: {len(bdr)} BDRs")
+    arq_bdr = PASTA / f"bdr_{hoje.year}.json.gz"
+    bdr_ano = le_json(arq_bdr, None)
     arq = PASTA / f"{hoje.year}.json.gz"
     dados = le_json(arq, None)
+    if bdr_ano is None:
+        log(f"BDRs {hoje.year}: baixando o arquivo anual (até ontem)")
+        bdr = {}
+        try:
+            le_cotahist(baixa(URL.format(f"A{hoje.year}"), timeout=600), ativos, bdr)
+        except Exception as e:  # noqa: BLE001
+            log(f"  anual {hoje.year} indisponível para BDRs ({e})")
+        bdr_ano = {tk: [v[d] for d in sorted(v)] for tk, v in bdr.items()}
     if dados is None:
         log(f"ano {hoje.year}: baixando o arquivo anual (até ontem)")
         dados = {}
@@ -77,13 +104,16 @@ def main() -> int:
     while d <= hoje:
         if d.weekday() < 5:
             try:
-                junta(dados, le_cotahist(baixa(URL.format(f"D{d:%d%m%Y}"), tentativas=2), ativos))
+                bdr = {}
+                junta(dados, le_cotahist(baixa(URL.format(f"D{d:%d%m%Y}"), tentativas=2), ativos, bdr))
+                junta(bdr_ano, bdr)
                 novos += 1
                 log(f"  pregão {d}: ok")
             except FileNotFoundError:
                 log(f"  {d}: sem arquivo (feriado ou ainda não publicado)")
         d += dt.timedelta(days=1)
     grava_json(arq, dados, gz=True)
+    grava_json(arq_bdr, dict(sorted(bdr_ano.items())), gz=True)
     grava_json(PASTA / "ativos.json", dict(sorted(ativos.items())))
     ult = max((l[-1][0] for l in dados.values() if l), default="")
     log(f"ano {hoje.year}: {len(dados)} ativos, {novos} pregões novos, último {ult}")

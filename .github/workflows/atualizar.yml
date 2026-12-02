@@ -57,6 +57,13 @@ jobs:
         continue-on-error: true
         run: python scripts/proventos.py
 
+      - name: BDRs (B3, Banco Central e SEC)
+        id: bdrs
+        continue-on-error: true
+        run: |
+          python scripts/bdrs.py
+          python scripts/sec.py
+
       - name: Dados operacionais (Óleo, Voo e Comex em Números)
         id: operacional
         continue-on-error: true
