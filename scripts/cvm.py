@@ -87,6 +87,10 @@ def empresas() -> dict:
         if cnpj not in cad:
             log(f"  correção de ticker: CNPJ {cnpj} não está ativo no cadastro")
             continue
+        if isinstance(tks, dict):
+            if tks.get("nome"):
+                cad[cnpj]["nome"] = tks["nome"]
+            tks = tks.get("tickers", [])
         for tk in tks:
             if tk in vistos and vistos[tk] != cnpj:
                 continue
