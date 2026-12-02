@@ -1,0 +1,14 @@
+name: sonda
+on:
+  push:
+    branches: [sonda-tickers]
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sL https://dados.cvm.gov.br/dados/CIA_ABERTA/CAD/DADOS/cad_cia_aberta.csv | iconv -f latin1 -t utf8 > cad.csv
+          grep -iE "MULTILASER|MULTI S\.?A|RA[IÍ]ZEN|BRISANET|WDC|HAGA|BRB |BANCO DE BRAS[IÍ]LIA|EQUATORIAL PAR|EMBPAR|TREVISA|INEPAR|ORANJE|MARISA|NORDON|PLASCAR|CEMEPE|FICA |MRS LOG" cad.csv | awk -F';' '{print $1";"$2";"$3";"$7";"$13";"$NF}' | grep -i ativo
+          curl -sL -o f.zip https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/FCA/DADOS/fca_cia_aberta_2026.zip
+          unzip -o -q f.zip fca_cia_aberta_valor_mobiliario_2026.csv
+          iconv -f latin1 -t utf8 fca_cia_aberta_valor_mobiliario_2026.csv | grep -iE "MULTILASER|MULTI S|RA[IÍ]ZEN|BRISANET|WDC|HAGA|BRB|BRAS[IÍ]LIA|EQUATORIAL PAR|EMBPAR|TREVISA|INEPAR|ORANJE|MARISA|KLABIN|ALUPAR" | cut -c1-260
