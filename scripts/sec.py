@@ -84,7 +84,7 @@ def trimestres(dur: dict) -> dict:
     """{fim do trimestre: valor de 3 meses}, direto ou por diferença de acumulados com o mesmo início."""
     q = {}
     for (a, b), v in dur.items():
-        if 80 <= _dias(a, b) <= 100:
+        if 80 <= _dias(a, b) <= 115:
             q[b] = v
     por_ini = {}
     for (a, b), v in dur.items():
@@ -95,14 +95,14 @@ def trimestres(dur: dict) -> dict:
         for i, b in enumerate(ords):
             if b in q or _dias(a, b) < 150:
                 continue
-            ant = [x for x in ords[:i] if 80 <= _dias(x, b) <= 100]
+            ant = [x for x in ords[:i] if 80 <= _dias(x, b) <= 115]
             if ant:
                 q[b] = fins[b] - fins[ant[-1]]
                 continue
             # ano inteiro sem o acumulado de 9 meses: ano − os três trimestres anteriores
             if 350 <= _dias(a, b) <= 380:
                 tri = sorted(f for f in q if a < f < b)
-                if len(tri) == 3 and 80 <= _dias(tri[-1], b) <= 100:
+                if len(tri) == 3 and 80 <= _dias(tri[-1], b) <= 115:
                     q[b] = fins[b] - sum(q[f] for f in tri)
     return q
 

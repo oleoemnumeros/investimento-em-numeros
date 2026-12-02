@@ -373,7 +373,7 @@ def ltm(q: dict, ate: str):
     ult = lst[-4:]
     ds = [dt.date.fromisoformat(f) for f, _ in ult]
     for a, b in zip(ds, ds[1:]):
-        if not 80 <= (b - a).days <= 100:
+        if not 80 <= (b - a).days <= 115:   # 115: algumas empresas americanas têm um trimestre de 16 semanas
             return None, None
     soma = {}
     for _, v in ult:
