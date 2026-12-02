@@ -109,3 +109,11 @@ svg.graf{max-height:380px}
 .calc-in label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 .calc-in input{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--linha);border-radius:8px;color:var(--navy);min-width:0}
 .calc-res{margin:10px 0 0;font-size:15px}.calc-res strong{font-size:18px}.calc-res .up{color:var(--up)}.calc-res .dn{color:var(--dn)}
+details.sobre summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+details.sobre summary::-webkit-details-marker{display:none}
+details.sobre summary h2{margin:0;font-size:1.15rem}
+details.sobre summary::after{content:"＋ ver";margin-left:auto;font-size:13px;color:var(--verde);font-weight:600}
+details.sobre[open] summary::after{content:"− fechar"}
+details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
+.ficha{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:6px 16px;margin:12px 0 6px;font-size:14px}
+.ficha dt{color:var(--muted)}.ficha dd{margin:0}
