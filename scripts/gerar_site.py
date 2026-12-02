@@ -505,7 +505,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "14"
+CSS_V = "15"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
