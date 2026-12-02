@@ -1,0 +1,22 @@
+CAD {"CNPJ_CIA": "30.306.294/0001-45", "DENOM_SOCIAL": "BANCO BTG PACTUAL S/A", "SIT": "ATIVO", "SIT_EMISSOR": "FASE OPERACIONAL", "CD_CVM": "22616"}
+CAD {"CNPJ_CIA": "04.626.426/0001-06", "DENOM_SOCIAL": "BTG PACTUAL COMMODITIES SERTRADING S.A.", "SIT": "ATIVO", "SIT_EMISSOR": "FASE OPERACIONAL", "CD_CVM": "27774"}
+CAD {"CNPJ_CIA": "07.110.438/0001-71", "DENOM_SOCIAL": "BTG PACTUAL HOLDING PARTICIPAÇÕES S.A.", "SIT": "CANCELADA", "SIT_EMISSOR": "FASE OPERACIONAL", "CD_CVM": "19690"}
+CAD {"CNPJ_CIA": "59.281.253/0001-23", "DENOM_SOCIAL": "BTG PACTUAL SERVIÇOS FINANCEIROS S/A DTVM", "SIT": "CANCELADA", "SIT_EMISSOR": "", "CD_CVM": "13897"}
+CAD {"CNPJ_CIA": "45.242.914/0001-05", "DENOM_SOCIAL": "C&A MODAS S.A.", "SIT": "ATIVO", "SIT_EMISSOR": "FASE OPERACIONAL", "CD_CVM": "24848"}
+CAD {"CNPJ_CIA": "33.042.730/0001-04", "DENOM_SOCIAL": "CIA SIDERURGICA NACIONAL", "SIT": "ATIVO", "SIT_EMISSOR": "FASE OPERACIONAL", "CD_CVM": "4030"}
+CAD {"CNPJ_CIA": "33.042.730/0001-04", "DENOM_SOCIAL": "CIA SIDERURGICA NACIONAL", "SIT": "ATIVO", "SIT_EMISSOR": "FASE OPERACIONAL", "CD_CVM": "4030"}
+CAD {"CNPJ_CIA": "08.902.291/0001-15", "DENOM_SOCIAL": "CSN MINERAÇÃO S.A.", "SIT": "ATIVO", "SIT_EMISSOR": "FASE OPERACIONAL", "CD_CVM": "25585"}
+CAD {"CNPJ_CIA": "03.853.896/0001-40", "DENOM_SOCIAL": "MARFRIG GLOBAL FOODS SA", "SIT": "ATIVO", "SIT_EMISSOR": "FASE OPERACIONAL", "CD_CVM": "20788"}
+CAD {"CNPJ_CIA": "12.592.746/0001-10", "DENOM_SOCIAL": "STEIN SP II PARTICIPAÇÕES S.A.", "SIT": "CANCELADA", "SIT_EMISSOR": "FASE PRÉ-OPERACIONAL", "CD_CVM": "22292"}
+FCA2026 {"CNPJ_Companhia": "03.853.896/0001-40", "Data_Referencia": "2026-01-01", "Versao": "1", "Valor_Mobiliario": "Ações Ordinárias", "Codigo_Negociacao": "ADR", "Mercado": "Bolsa", "Data_Fim_Negociacao": "", "Segmento": "Novo Mercado"}
+FCA2026 {"CNPJ_Companhia": "08.902.291/0001-15", "Data_Referencia": "2026-01-01", "Versao": "1", "Valor_Mobiliario": "Ações Ordinárias", "Codigo_Negociacao": "25585", "Mercado": "Bolsa", "Data_Fim_Negociacao": "", "Segmento": "Nível 2 de Governança Corporativa"}
+FCA2026 {"CNPJ_Companhia": "30.306.294/0001-45", "Data_Referencia": "2026-01-01", "Versao": "1", "Valor_Mobiliario": "Units", "Codigo_Negociacao": "000000", "Mercado": "Bolsa", "Data_Fim_Negociacao": "", "Segmento": "Nível 2 de Governança Corporativa"}
+FCA2026 {"CNPJ_Companhia": "33.042.730/0001-04", "Data_Referencia": "2026-01-01", "Versao": "2", "Valor_Mobiliario": "Ações Ordinárias", "Codigo_Negociacao": "4030", "Mercado": "Bolsa", "Data_Fim_Negociacao": "", "Segmento": "Básico"}
+FCA2026 {"CNPJ_Companhia": "33.042.730/0001-04", "Data_Referencia": "2026-01-01", "Versao": "2", "Valor_Mobiliario": "Debêntures", "Codigo_Negociacao": "", "Mercado": "Balcão Organizado", "Data_Fim_Negociacao": "", "Segmento": "Básico"}
+FCA2026 {"CNPJ_Companhia": "45.242.914/0001-05", "Data_Referencia": "2026-01-01", "Versao": "1", "Valor_Mobiliario": "Ações Ordinárias", "Codigo_Negociacao": "CEAB3", "Mercado": "Bolsa", "Data_Fim_Negociacao": "2019-10-28", "Segmento": "Novo Mercado"}
+FCA2025 {"CNPJ_Companhia": "03.853.896/0001-40", "Data_Referencia": "2025-01-01", "Versao": "2", "Valor_Mobiliario": "Ações Ordinárias", "Codigo_Negociacao": "ADR", "Mercado": "Bolsa", "Data_Fim_Negociacao": "", "Segmento": "Novo Mercado"}
+FCA2025 {"CNPJ_Companhia": "08.902.291/0001-15", "Data_Referencia": "2025-01-01", "Versao": "1", "Valor_Mobiliario": "Ações Ordinárias", "Codigo_Negociacao": "25585", "Mercado": "Bolsa", "Data_Fim_Negociacao": "", "Segmento": "Nível 2 de Governança Corporativa"}
+FCA2025 {"CNPJ_Companhia": "30.306.294/0001-45", "Data_Referencia": "2025-01-01", "Versao": "1", "Valor_Mobiliario": "Units", "Codigo_Negociacao": "000000", "Mercado": "Bolsa", "Data_Fim_Negociacao": "", "Segmento": "Nível 2 de Governança Corporativa"}
+FCA2025 {"CNPJ_Companhia": "33.042.730/0001-04", "Data_Referencia": "2025-01-01", "Versao": "1", "Valor_Mobiliario": "Ações Ordinárias", "Codigo_Negociacao": "4030", "Mercado": "Bolsa", "Data_Fim_Negociacao": "", "Segmento": "Básico"}
+FCA2025 {"CNPJ_Companhia": "33.042.730/0001-04", "Data_Referencia": "2025-01-01", "Versao": "1", "Valor_Mobiliario": "Debêntures", "Codigo_Negociacao": "", "Mercado": "Balcão Organizado", "Data_Fim_Negociacao": "", "Segmento": "Básico"}
+FCA2025 {"CNPJ_Companhia": "45.242.914/0001-05", "Data_Referencia": "2025-01-01", "Versao": "1", "Valor_Mobiliario": "Ações Ordinárias", "Codigo_Negociacao": "CEAB3", "Mercado": "Bolsa", "Data_Fim_Negociacao": "2019-10-28", "Segmento": "Novo Mercado"}
