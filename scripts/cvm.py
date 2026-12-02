@@ -99,14 +99,70 @@ def empresas() -> dict:
             vistos[tk] = cnpj
             classe = "UNIT" if tk.endswith("11") else "ON" if tk.endswith("3") else "PN"
             cad[cnpj]["tickers"].append({"ticker": tk, "classe": classe, "segmento": ""})
+    # outras classes negociadas com o mesmo código de 4 letras (ex.: o FCA só lista a unit KLBN11; KLBN3 e KLBN4 também negociam)
+    ativos, vol = negociadas()
+    raiz_de = defaultdict(set)
+    for tk, cnpj in vistos.items():
+        if PADRAO_TK.match(tk):
+            raiz_de[tk[:4]].add(cnpj)
+    extras = []
+    for tk in sorted(vol):
+        donos = raiz_de.get(tk[:4], set())
+        if tk in vistos or len(donos) != 1:
+            continue
+        cnpj = next(iter(donos))
+        vistos[tk] = cnpj
+        cad[cnpj]["tickers"].append({"ticker": tk, "classe": classe_b3(tk, ativos), "segmento": ""})
+        extras.append(tk)
+    if extras:
+        log(f"  classes incluídas pelo código de negociação: {', '.join(extras)}")
     out = {c: e for c, e in cad.items() if e["tickers"]}
     log(f"empresas com ações na bolsa: {len(out)} ({len(vistos)} tickers)")
-    # alerta: ação do Ibovespa sem empresa no cadastro (código errado no FCA, ticker novo...)
+    # alerta: ação do Ibovespa ou ação líquida sem empresa no cadastro (código errado no FCA, ticker novo, estreia...)
     ib = (le_json(DADOS / "ibovespa.json", {}) or {}).get("ativos", {})
     sem = sorted(t for t in ib if t not in vistos)
     if sem:
         log(f"  ATENÇÃO: ações do Ibovespa sem empresa: {', '.join(sem)} (incluir em data/manuais/tickers_corrigidos.json)")
+    liq = sorted((t for t, v in vol.items() if v >= LIQUIDEZ_ALERTA and t not in vistos and t not in ib), key=lambda t: -vol[t])
+    if liq:
+        log("  ATENÇÃO: ações líquidas sem empresa: " + ", ".join(f"{t} ({ativos[t]['nome']}, R$ {vol[t] / 1e6:.1f} mi/dia)" for t in liq)
+            + " (incluir em data/manuais/tickers_corrigidos.json)")
     return out
+
+
+PADRAO_TK = re.compile(r"^[A-Z]{4}(3|4|5|6|7|8|11)$")
+LIQUIDEZ_ALERTA = 1_000_000   # R$ por dia (mediana dos últimos 60 pregões)
+
+
+def classe_b3(tk: str, ativos: dict) -> str:
+    esp = (ativos.get(tk, {}).get("especie") or "").upper()
+    if esp.startswith("UNT") or tk.endswith("11"):
+        return "UNIT"
+    return "ON" if esp.startswith("ON") or tk.endswith("3") else "PN"
+
+
+def negociadas() -> tuple[dict, dict]:
+    """Ações à vista (ON, PN e units; sem BDRs, ETFs e índices) negociadas nos últimos 60 pregões
+    e a mediana do volume financeiro diário de cada uma (dias sem negócio contam como zero)."""
+    import statistics
+    ativos = le_json(DADOS / "precos" / "ativos.json", {}) or {}
+    series = {}
+    for ano in (HOJE.year - 1, HOJE.year):
+        for tk, linhas in (le_json(DADOS / "precos" / f"{ano}.json.gz", {}) or {}).items():
+            series.setdefault(tk, []).extend(linhas)
+    datas = sorted({l[0] for v in series.values() for l in v[-80:]})[-60:]
+    if not datas:
+        return ativos, {}
+    vol = {}
+    for tk, linhas in series.items():
+        a = ativos.get(tk, {})
+        esp = (a.get("especie") or "").upper()
+        if a.get("bdi") != "02" or not PADRAO_TK.match(tk) or not esp[:2] in ("ON", "PN", "UN"):
+            continue
+        v = {l[0]: l[5] for l in linhas if l[0] >= datas[0]}
+        if v:
+            vol[tk] = statistics.median([v.get(d, 0.0) for d in datas])
+    return ativos, vol
 
 
 # ---------------------------------------------------------------- balanços
