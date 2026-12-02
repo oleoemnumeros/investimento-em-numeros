@@ -81,8 +81,31 @@ def empresas() -> dict:
             log(f"  FCA {ano}: tipos de endereço {sorted(tipos)[:6]}")
         except Exception as e:   # a ficha é um extra: se o formato mudar, segue sem ela
             log(f"  ficha da FCA {ano}: {e}")
+    # correções manuais: empresas que preencheram errado o código de negociação no FCA
+    corr = {k: v for k, v in (le_json(DADOS / "manuais" / "tickers_corrigidos.json", {}) or {}).items() if not k.startswith("_")}
+    for cnpj, tks in corr.items():
+        if cnpj not in cad:
+            log(f"  correção de ticker: CNPJ {cnpj} não está ativo no cadastro")
+            continue
+        if isinstance(tks, dict):
+            if tks.get("nome"):
+                cad[cnpj]["nome"] = tks["nome"]
+            tks = tks.get("tickers", [])
+        for tk in tks:
+            if tk in vistos and vistos[tk] != cnpj:
+                continue
+            if any(t["ticker"] == tk for t in cad[cnpj]["tickers"]):
+                continue
+            vistos[tk] = cnpj
+            classe = "UNIT" if tk.endswith("11") else "ON" if tk.endswith("3") else "PN"
+            cad[cnpj]["tickers"].append({"ticker": tk, "classe": classe, "segmento": ""})
     out = {c: e for c, e in cad.items() if e["tickers"]}
     log(f"empresas com ações na bolsa: {len(out)} ({len(vistos)} tickers)")
+    # alerta: ação do Ibovespa sem empresa no cadastro (código errado no FCA, ticker novo...)
+    ib = (le_json(DADOS / "ibovespa.json", {}) or {}).get("ativos", {})
+    sem = sorted(t for t in ib if t not in vistos)
+    if sem:
+        log(f"  ATENÇÃO: ações do Ibovespa sem empresa: {', '.join(sem)} (incluir em data/manuais/tickers_corrigidos.json)")
     return out
 
 
