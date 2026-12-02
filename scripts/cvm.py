@@ -69,17 +69,16 @@ def empresas() -> dict:
                                       "controle": (r.get("Especie_Controle_Acionario") or "").strip(),
                                       "site": (r.get("Pagina_Web") or "").strip(),
                                       "pais": (r.get("Pais_Origem") or "").strip()}
-            colunas_log = False
+            tipos = set()
             for r in csv_do_zip(z, f"fca_cia_aberta_endereco_{ano}.csv"):
-                if not colunas_log:
-                    log(f"  endereço FCA, colunas: {list(r.keys())}")
-                    colunas_log = True
+                tipos.add(r.get("Tipo_Endereco") or "")
                 cnpj = r.get("CNPJ_Companhia")
                 tipo = (r.get("Tipo_Endereco") or "").lower()
                 if cnpj in cad and "ficha" in cad[cnpj] and "sede" in tipo and not cad[cnpj]["ficha"].get("sede"):
-                    mun, uf = (r.get("Municipio") or "").strip(), (r.get("Sigla_UF") or r.get("UF") or "").strip()
+                    mun, uf = (r.get("Cidade") or r.get("Municipio") or "").strip(), (r.get("Sigla_UF") or "").strip()
                     if mun:
                         cad[cnpj]["ficha"]["sede"] = f"{mun.title()}{' (' + uf + ')' if uf else ''}"
+            log(f"  FCA {ano}: tipos de endereço {sorted(tipos)[:6]}")
         except Exception as e:   # a ficha é um extra: se o formato mudar, segue sem ela
             log(f"  ficha da FCA {ano}: {e}")
     out = {c: e for c, e in cad.items() if e["tickers"]}
