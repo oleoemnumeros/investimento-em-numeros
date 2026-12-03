@@ -1964,6 +1964,10 @@ def pg_sobre(B: Base) -> str:
              '<li><strong>BDRs:</strong> cotação e proventos da B3, em reais por BDR; balanços que a empresa entrega à SEC (10-Q e 10-K), em dólares; dólar PTAX de venda do Banco Central. '
              'A proporção (quantas BDRs equivalem a 1 ação lá fora) é a quantidade de BDRs emitidas informada pela B3 dividida pelas ações em circulação informadas à SEC, arredondada. '
              'P/L, P/VP e EV/EBITDA são calculados em dólar: preço da BDR × proporção ÷ PTAX do dia, vezes as ações em circulação. Empresas que publicam em outra moeda ficam só com cotação e dividendos.</li>'
+             '<li><strong>FIIs:</strong> cotação e rendimentos da B3; patrimônio, cotas, cotistas, composição do ativo e taxa de administração do informe mensal à CVM; '
+             'imóveis, vacância, inquilinos e resultado do informe trimestral; documentos do Fundos.NET. A B3 só informa os rendimentos dos últimos 12 meses: antes disso, o rendimento por cota '
+             'é estimado pelo informe mensal (dividend yield do mês sobre o patrimônio × valor patrimonial da cota) e aparece mais claro nos gráficos. '
+             'O mapa mostra a cidade de cada imóvel, tirada do endereço informado, com o ponto no centro da cidade (coordenadas do IBGE). Tipo do fundo (tijolo, papel, fundo de fundos, híbrido) pela composição do ativo.</li>'
              '<li>Não fazemos recomendação de investimento. Os dados são públicos e organizados automaticamente; confira sempre a fonte antes de decidir.</li></ul></section>')
     return pagina(B, "/sobre/", "Como o site funciona", "Fontes e métodos do Investimento em Números.", corpo, "/sobre/")
 
