@@ -223,10 +223,17 @@ def resumo(B, tk):
 
 
 def curto(nome: str) -> str:
-    n = re.sub(r"\s*[-–]\s*(FUNDO DE INVESTIMENTO IMOBILI[ÁA]RIO|FII).*$", "", nome or "", flags=re.I)
-    n = re.sub(r"\s*(FUNDO DE INVESTIMENTO IMOBILI[ÁA]RIO|FUNDO DE INVESTIMENTO IMOB\.?|FII)\b.*$", "", n, flags=re.I).strip(" -")
-    n = n or nome
-    return n.title().replace(" De ", " de ").replace(" Do ", " do ").replace(" Da ", " da ").replace(" E ", " e ") if n.isupper() else n
+    """Nome sem "Fundo de Investimento Imobiliário", "FII" e "Responsabilidade Limitada"."""
+    n = (nome or "").upper()
+    n = re.sub(r"\b(FUNDO DE INVESTIMENTO IMOBILI[ÁA]RIO|FUNDO DE INVESTIMENTO IMOB\.?|FDO\.? INV\.? IMOB\.?|FI IMOBILI[ÁA]RIO|FUNDO DE INVESTIMENTO|FII)\b", " ", n)
+    n = re.sub(r"\b(RESPONSABILIDADE LIMITADA|RESP\.? LIMITADA|RESP\.? LTDA|RL)\b\.?", " ", n)
+    n = re.sub(r"\s+", " ", n).strip(" -–")
+    if len(n) < 3:
+        return nome
+    t = n.title()
+    for a, b in ((" De ", " de "), (" Do ", " do "), (" Da ", " da "), (" Dos ", " dos "), (" Das ", " das "), (" E ", " e "), ("Ii", "II"), ("Iii", "III")):
+        t = t.replace(a, b)
+    return t
 
 
 def fiis_com_pagina(B) -> list:
@@ -753,6 +760,8 @@ def dados_rankings(B, fiis):
         x = resumo(B, tk)
         if (x["liq"] or 0) < LIQ_RANKING_FII:
             continue
+        if not x["pvp"] or not 0.3 <= x["pvp"] <= 3:   # valor patrimonial informado fora da realidade ou fundo em situação especial
+            continue
         out.append(x)
     return out
 
@@ -786,7 +795,8 @@ def pg_rankings(B, linhas) -> str:
                   f'<p class="sm"><a href="/fiis/rankings/{R["slug"]}/">Como é calculado</a>'
                   + (f' · <a href="/fiis/filtro/#u=todas&liq=0.5~&{R["filtro"]}">Ver mais no filtro</a>' if R["filtro"] else "") + '</p></section>')
     corpo = (f'<p class="sm migalha"><a href="/fiis/">FIIs</a> › Rankings</p><section class="cd hero"><div><p class="eyebrow">Rankings de FIIs</p><h1>Rankings de fundos imobiliários</h1>'
-             f'<p class="lede">Os 6 primeiros de cada lista, atualizados a cada pregão ({data_br(B.ult_pregao)}). Só fundos com pelo menos R$ 500 mil negociados por dia.</p>'
+             f'<p class="lede">Os 6 primeiros de cada lista, atualizados a cada pregão ({data_br(B.ult_pregao)}). Só fundos com pelo menos R$ 500 mil negociados por dia '
+             f'e P/VP entre 0,3 e 3 (fora disso, em geral, o valor patrimonial informado não acompanhou a realidade).</p>'
              f'<p class="sm">{AVISO}</p></div></section><div class="g2 anual">{cards}</div>')
     return gs.pagina(B, "/fiis/rankings/", "Rankings de FIIs: P/VP abaixo da história, maior DY, cotistas e valor patrimonial",
                      "Rankings automáticos de fundos imobiliários: P/VP abaixo da mediana histórica, maior DY pagando todo mês, mais cotistas novos e valor patrimonial que mais cresceu.",

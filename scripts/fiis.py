@@ -341,6 +341,8 @@ def main() -> int:
         return None
 
     def escolhe(cands, tk):
+        if not cands:
+            return None
         p = ultimo_preco.get(tk)
         if len(cands) == 1 or not p:
             return cands[0] if cands else None
