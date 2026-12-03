@@ -16,6 +16,7 @@ import csv
 import datetime as dt
 import io
 import json
+import math
 import re
 import statistics
 import time
@@ -172,24 +173,44 @@ class Cidades:
             cont[x[0]] = cont.get(x[0], 0) + 1
         self.unicos = {x[0]: x for x in self.todas if cont[x[0]] == 1 and len(x[0]) >= 6}
 
+    RUA = {"rua", "r", "av", "avenida", "rodovia", "rod", "estrada", "est", "alameda", "al", "praca", "travessa", "tv", "via", "marginal",
+           "bairro", "jardim", "jd", "vila", "parque", "pq", "residencial", "condominio", "loteamento", "distrito", "shopping", "edificio",
+           "torre", "centro", "galpao"}
+
+    def _ocorre(self, n, t):
+        """Posição da última ocorrência do nome como cidade (não como nome de rua, bairro ou prédio), ou -1."""
+        pos = -1
+        for m in re.finditer(f" {re.escape(n)} ", t):
+            antes = t[:m.start()].split()[-1:] or [""]
+            if antes[0] not in self.RUA:
+                pos = m.start()
+        return pos
+
     def acha(self, endereco: str):
         t = " " + re.sub(r"[^a-z0-9]+", " ", sem_acento(endereco)) + " "
-        ufs = [u for u in re.findall(r"(?:[-/,]\s*|\s)([A-Z]{2})(?=\s*(?:[-,.;/]|\d{5}|$|\s+CEP|\s+Brasil))", endereco or "") if u in UFS]
+        ufs = [u for u in re.findall(r"(?:[-/,]\s*|\s)([A-Z]{2})(?=\s*(?:[-,.;/)]|\d{5}|$|\s+CEP|\s+Brasil))", endereco or "") if u in UFS]
         for nome, sig in NOMES_UF.items():
             if f" {nome} " in t:
                 ufs.append(sig)
         estado = {v: k for k, v in NOMES_UF.items()}
         for uf in reversed(ufs):   # a UF costuma vir no fim do endereço
-            achou = [(t.rfind(f" {x[0]} "), x) for x in self.por_uf.get(uf, []) if f" {x[0]} " in t]
+            achou = [(self._ocorre(x[0], t), x) for x in self.por_uf.get(uf, []) if f" {x[0]} " in t]
+            achou = [a for a in achou if a[0] >= 0]
             if len(achou) > 1:   # "Cajamar, São Paulo": São Paulo aí é o estado, não a cidade
                 achou = [a for a in achou if a[1][0] != estado.get(uf)] or achou
             if achou:
                 _, (n, nome, u, lat, lon) = max(achou, key=lambda a: (a[0], len(a[1][0])))
                 return nome, u, lat, lon
-        for n, x in self.unicos.items():   # sem UF: só nomes de cidade que não se repetem no país
+        if ufs:
+            return None
+        # sem UF: só nome de cidade que não se repete no país, na segunda metade do texto e fora de nome de rua
+        melhor = None
+        for n, x in self.unicos.items():
             if f" {n} " in t:
-                return x[1], x[2], x[3], x[4]
-        return None
+                p = self._ocorre(n, t)
+                if p >= len(t) * 0.4 and (not melhor or p > melhor[0]):
+                    melhor = (p, x)
+        return (melhor[1][1], melhor[1][2], melhor[1][3], melhor[1][4]) if melhor else None
 
 
 def trimestral(cidades: Cidades, alvo: set) -> dict:
@@ -299,16 +320,42 @@ def main() -> int:
             if f["cad"]:
                 x["cad"] = f["cad"]
             x["m"].update(f["m"])
-    # liga ISIN da cota negociada ao CNPJ (o mais recente que informou aquele ISIN)
-    isin_cnpj = {}
+    # liga ISIN da cota negociada ao CNPJ. Às vezes dois fundos informam o mesmo ISIN (um por engano):
+    # vale o que informou nos últimos 6 meses e cujo valor patrimonial por cota é compatível com a cotação.
+    recente = (HOJE - dt.timedelta(days=200)).isoformat()[:7]
+    isin_cnpjs = {}
     for c, f in fundos.items():
         i = (f["cad"].get("isin") or "").strip()
-        if i and (i not in isin_cnpj or max(f["m"] or [""]) > max(fundos[isin_cnpj[i]]["m"] or [""])):
-            isin_cnpj[i] = c
+        if i and max(f["m"] or [""]) >= recente:
+            isin_cnpjs.setdefault(i, []).append(c)
+    ultimo_preco = {}
+    for tk, ls in (le_json(DADOS / "precos" / f"{HOJE.year}.json.gz", {}) or {}).items():
+        if ls:
+            ultimo_preco[tk] = ls[-1][4]
+
+    def vp(c):
+        for _, lin in sorted(fundos[c]["m"].items(), reverse=True):
+            v = lin[MENSAL_COLS.index("vp_cota")]
+            if v:
+                return v
+        return None
+
+    def escolhe(cands, tk):
+        p = ultimo_preco.get(tk)
+        if len(cands) == 1 or not p:
+            return cands[0] if cands else None
+        nota = lambda c: abs(math.log(p / vp(c))) if vp(c) and vp(c) > 0 else 99
+        return min(cands, key=nota)
+    isin_cnpj = {i: cs[0] for i, cs in isin_cnpjs.items()}
     manual = {k: v for k, v in (le_json(DADOS / "manuais" / "fii_correcoes.json", {}) or {}).items() if not k.startswith("_")}
-    out, sem = {}, []
+    out, sem, estranhos = {}, [], []
     for isin, tks in liq.items():
-        c = (manual.get(tks[0]) or {}).get("cnpj") or isin_cnpj.get(isin)
+        c = (manual.get(tks[0]) or {}).get("cnpj") or escolhe(isin_cnpjs.get(isin, []), tks[0])
+        if not c:   # ISIN do informe diferente do negociado (ex.: nova classe de cota): o mesmo código de 4 letras
+            cand = sorted({v for k, cs in isin_cnpjs.items() if k[2:6] == isin[2:6] for v in cs})
+            c = escolhe(cand, tks[0]) if cand else None
+        if c and ultimo_preco.get(tks[0]) and vp(c) and not 0.2 <= ultimo_preco[tks[0]] / vp(c) <= 5:
+            estranhos.append(f"{tks[0]} (P/VP {ultimo_preco[tks[0]] / vp(c):.2f}, {fundos[c]['cad'].get('nome', '')[:30]})")
         if not c:
             sem.append(tks[0])
             continue
@@ -317,6 +364,8 @@ def main() -> int:
         cad.update({k: v for k, v in (manual.get(tks[0]) or {}).items() if k != "cnpj"})
         out[c] = {**cad, "tickers": tks, "liq": round(vol[tks[0]]), "colunas": MENSAL_COLS,
                   "mensal": dict(sorted((k, v) for k, v in f["m"].items() if k >= f"{ANO_INI}-01"))}
+    if estranhos:
+        log(f"  ATENÇÃO: P/VP fora de 0,2 a 5 (fundo errado ou valor patrimonial informado errado?): {'; '.join(estranhos)}")
     if sem:
         log(f"  ATENÇÃO: FIIs negociados sem informe na CVM pelo ISIN: {', '.join(sorted(sem))} (corrigir em data/manuais/fii_correcoes.json)")
 
