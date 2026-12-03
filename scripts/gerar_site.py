@@ -38,8 +38,25 @@ GOAT = '<script data-goatcounter="https://investimentoemnumeros.goatcounter.com/
 NOME = "Investimento em Números"
 ANOS_PRECO = 10
 DISPONIVEL_DIAS = 45   # um balanço trimestral é considerado conhecido 45 dias depois do fim do trimestre
-FAMILIA = (("Óleo", "https://oleoemnumeros.com.br/"), ("Comex", "https://comexemnumeros.com.br/"), ("Economia", "https://economiaemnumeros.com.br/"),
-           ("Voo", "https://vooemnumeros.com.br/"), ("Imóveis", "https://imoveisemnumeros.com.br/"))
+# Família em Números (mesmo rodapé dos outros portais): nome, tema, endereço e cor de cada portal
+FAMILIA = (("Óleo em Números", "Petróleo e gás", "https://oleoemnumeros.com.br/", "#17758C"),
+           ("Comex em Números", "Exportações e importações", "https://comexemnumeros.com.br/", "#1F85D0"),
+           ("Voo em Números", "Pontualidade aérea", "https://vooemnumeros.com.br/", "#4FB8EE"),
+           ("Economia em Números", "Macroeconomia", "https://economiaemnumeros.com.br/", "#D9A514"),
+           ("Imóveis em Números", "Preço real dos imóveis", "https://imoveisemnumeros.com.br/", "#7A52C7"),
+           ("Investimento em Números", "Ações e dividendos", "https://investimentoemnumeros.com.br/", "#3FB37F"))
+
+
+def familia_html() -> str:
+    itens = []
+    for nome, tema, url, cor in FAMILIA:
+        miolo = f'<span class="ponto" style="background:{cor}"></span><span><b>{nome}</b> {tema}</span>'
+        itens.append(f'<li>{miolo} <em>você está aqui</em></li>' if nome == NOME else f'<li><a href="{url}">{miolo}</a></li>')
+    return ('<div class="familia"><p><b>Família em Números</b> · portais independentes que organizam dados públicos do Brasil · '
+            '<a href="https://x.com/familianumeros" rel="noopener" target="_blank">Siga no X</a> · '
+            '<a href="https://www.instagram.com/familiaemnumeros/" rel="noopener" target="_blank">Siga no Instagram</a> · '
+            '<a href="https://www.linkedin.com/company/familiaemnumeros/" rel="noopener" target="_blank">Siga no LinkedIn</a></p>'
+            f'<ul>{"".join(itens)}</ul></div>')
 NAO_ACIONISTA = re.compile(r"^(outros|a[çc][õo]es em tesouraria|tesouraria|demais|free float)", re.I)
 MESES = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
 
@@ -505,13 +522,12 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "15"
+CSS_V = "16"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
                   (("/", "Início"), ("/acoes/", "Ações"), ("/bdrs/", "BDRs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/sobre/", "Sobre")))
-    fam = " · ".join(f'<a href="{u}">{n}</a>' for n, u in FAMILIA)
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
@@ -525,7 +541,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
 <div class="atualiz"><div class="w">Atualizado em {GERADO_EM} · cotações do fechamento de {data_br(B.ult_pregao)} (B3) · o site é atualizado todo dia depois do fechamento do pregão</div></div>
 <main class="w">{corpo}</main>
 <footer class="w rodape"><p>Dados públicos da B3 (cotações e proventos), da CVM (balanços, documentos e acionistas), da SEC (balanços das empresas das BDRs) e do Banco Central (dólar PTAX), organizados automaticamente. Último pregão: {data_br(B.ult_pregao)}. <strong>Sem recomendação de investimento.</strong></p>
-<p>Família em Números: {fam}</p></footer></body></html>"""
+{familia_html()}</footer></body></html>"""
 
 
 def escala_y(lo, hi, n=4, zero=False):

@@ -121,3 +121,16 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .ibov-linha{font-size:14px;margin:10px 0 0;color:var(--muted)}.ibov-linha strong{color:var(--navy)}
 .barra-h{background:#eef2f6;border-radius:4px;height:10px;min-width:80px}.barra-h span{display:block;height:10px;border-radius:4px;background:var(--verde)}
 .texto p{line-height:1.65}.texto h2{margin-top:18px}
+
+/* rodapé Família em Números (igual nos portais) */
+.familia{border-top:1px solid var(--linha);padding-top:14px;margin-top:10px}
+.familia p{margin:0 0 10px}
+.familia p b{color:var(--navy)}
+.familia ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 28px;font-size:13px}
+.familia li,.familia li a{display:flex;align-items:center;gap:8px}
+.familia li a{color:var(--muted);text-decoration:none}
+.familia li a:hover b{text-decoration:underline}
+.familia li b{color:var(--navy);font-weight:600;margin-right:4px}
+.familia .ponto{width:9px;height:9px;border-radius:50%;flex:none}
+.familia em{font-style:normal;white-space:nowrap;font-size:12px;border:1px solid var(--linha);border-radius:99px;padding:1px 8px}
+.familia p a{color:var(--navy);text-decoration:underline;text-underline-offset:3px}
