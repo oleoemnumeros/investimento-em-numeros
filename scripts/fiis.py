@@ -326,7 +326,7 @@ def main() -> int:
     isin_cnpjs = {}
     for c, f in fundos.items():
         i = (f["cad"].get("isin") or "").strip()
-        if i and max(f["m"] or [""]) >= recente:
+        if i:
             isin_cnpjs.setdefault(i, []).append(c)
     ultimo_preco = {}
     for tk, ls in (le_json(DADOS / "precos" / f"{HOJE.year}.json.gz", {}) or {}).items():
@@ -344,9 +344,12 @@ def main() -> int:
         if not cands:
             return None
         p = ultimo_preco.get(tk)
-        if len(cands) == 1 or not p:
-            return cands[0] if cands else None
-        nota = lambda c: abs(math.log(p / vp(c))) if vp(c) and vp(c) > 0 else 99
+        if len(cands) == 1:
+            return cands[0]
+
+        def nota(c):
+            ok = bool(p and vp(c) and vp(c) > 0 and 0.2 <= p / vp(c) <= 5)
+            return (not ok, max(fundos[c]["m"] or [""]) < recente, abs(math.log(p / vp(c))) if p and vp(c) and vp(c) > 0 else 99)
         return min(cands, key=nota)
     isin_cnpj = {i: cs[0] for i, cs in isin_cnpjs.items()}
     manual = {k: v for k, v in (le_json(DADOS / "manuais" / "fii_correcoes.json", {}) or {}).items() if not k.startswith("_")}
