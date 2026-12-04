@@ -303,7 +303,7 @@ def mapa(imoveis) -> str:
         ims = sorted(v["im"], key=lambda i: -(i.get("receitas") or 0))
         dados.append({"c": f"{cid}/{uf}", "n": v["n"], "p": round(peso * 100) if tot else None,
                       "i": [{"n": i.get("nome") or "Imóvel sem nome", "a": i.get("area"), "v": i.get("vacancia"), "r": i.get("receitas"),
-                             "s": i.get("setores") or [], "o": i.get("obs") or ""} for i in ims[:6]]})
+                             "s": i.get("setores") or [], "o": obs_util(i.get("obs"))} for i in ims[:6]]})
     js = json.dumps(dados, ensure_ascii=False, separators=(",", ":"))
     return (f'<div class="mapa-box" data-imoveis="{esc(js)}">{svg}<div><div class="mapa-info" aria-live="polite">'
             f'<p class="sm">Toque numa bolinha (ou numa cidade da lista) para ver os imóveis daquela cidade.</p></div>'
@@ -311,12 +311,20 @@ def mapa(imoveis) -> str:
             f'{lista}{mais}</ul></div></div>' + MAPA_JS)
 
 
+def obs_util(t: str | None) -> str:
+    """Observação do imóvel só quando diz algo (muitos administradores escrevem "-", "N/A" ou "Direito de propriedade")."""
+    t = (t or "").strip()
+    if len(t) < 25 or re.match(r"^(direito de (propriedade|superf[ií]cie)|n/?a|n[ãa]o se aplica|-)\b", t, re.I) and len(t) < 40:
+        return ""
+    return t
+
+
 MAPA_JS = """<script>(function(){var bs=document.querySelectorAll('.mapa-box');bs.forEach(function(b){
 var d=JSON.parse(b.getAttribute('data-imoveis')),box=b.querySelector('.mapa-info');
 function nf(v,c){return v.toLocaleString('pt-BR',{minimumFractionDigits:c,maximumFractionDigits:c});}
 function e(t){var x=document.createElement('div');x.textContent=t;return x.innerHTML;}
 function mostra(k){var c=d[k];if(!c)return;var h='<h3>'+e(c.c)+'</h3><p class="sm">'+c.n+(c.n==1?' imóvel':' imóveis')+(c.p!=null?' · '+c.p+'% da receita dos imóveis':'')+'</p><ul class="im-lista">';
-c.i.forEach(function(i){var a=[];if(i.a)a.push(nf(i.a,0)+' m²');if(i.v!=null)a.push('vacância '+nf(i.v*100,1)+'%');if(i.r!=null)a.push(nf(i.r*100,1)+'% da receita do fundo');
+c.i.forEach(function(i){var a=[];if(i.a)a.push(nf(i.a,0)+' m²');if(i.v!=null)a.push('vacância '+nf(i.v*100,1)+'%');if(i.r)a.push(nf(i.r*100,1)+'% da receita do fundo');
 h+='<li><strong>'+e(i.n)+'</strong>'+(a.length?'<br><span class="sm">'+a.join(' · ')+'</span>':'');
 if(i.s.length)h+='<br><span class="sm">Inquilinos: '+i.s.map(function(s){return e(s[0])+(s[1]?' '+nf(s[1]*100,0)+'%':'');}).join(', ')+'</span>';
 if(i.o)h+='<br><span class="sm obs">'+e(i.o)+'</span>';h+='</li>';});
