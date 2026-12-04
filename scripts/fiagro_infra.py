@@ -231,7 +231,7 @@ def infra(cands: dict, manual: dict) -> dict:
     # só fundos de infraestrutura (pelo nome no cadastro), com cotistas e cota compatível com a cotação
     infra_nome = lambda c: bool(re.search(r"INFRA|INCENTIV|12\.?431|DEBENT", sem_acento((cad.get(c) or {}).get("nome") or "")))   # noqa: E731
     cotas = {c: v[2] / v[1] for c, v in ult.items() if v[1] and v[2] and v[1] > 0 and (v[3] or 0) >= 100 and infra_nome(c)}
-    achados, sem = 0, []
+    achados, sem, dif = 0, [], {}
     for tk in tks:
         corr = so_num((manual.get(tk) or {}).get("cnpj"))
         if corr:
@@ -244,17 +244,29 @@ def infra(cands: dict, manual: dict) -> dict:
                 sem.append(tk)
             continue
         p = cands[tk].get("preco")
-        cand = [c for c, n in cotas.items() if abs(n / q - 1) < 0.15 and (not p or 0.6 <= p / ult[c][1] <= 1.6)]
-        if cand:   # a quantidade da B3 pode estar defasada de uma emissão: vale a mais próxima
+        cand = [c for c, n in cotas.items() if abs(n / q - 1) < 0.02 and (not p or 0.6 <= p / ult[c][1] <= 1.6)]
+        if cand:   # a quantidade da B3 pode estar um pouco defasada (emissão recente): vale a mais próxima
             mapa[tk] = min(cand, key=lambda c: abs(cotas[c] / q - 1))
+            dif[tk] = abs(cotas[mapa[tk]] / q - 1)
             achados += 1
         else:   # não bate mais com nenhum fundo: sai (melhor sem página do que com o fundo errado)
             mapa.pop(tk, None)
             sem.append(tk)
+    # um fundo para um código: se dois códigos caíram no mesmo fundo, fica o de quantidade mais próxima
+    por_c = {}
+    for tk, c in list(mapa.items()):
+        por_c.setdefault(c, []).append(tk)
+    for c, ts in por_c.items():
+        if len(ts) > 1:
+            fica = min(ts, key=lambda t: dif.get(t, 0 if so_num((manual.get(t) or {}).get("cnpj")) else 1))
+            for t in ts:
+                if t != fica and not so_num((manual.get(t) or {}).get("cnpj")):
+                    mapa.pop(t)
+                    sem.append(t)
     for tk in tks:
         if tk in mapa and mapa[tk] in ult:
             v = ult[mapa[tk]]
-            log(f"    {tk} -> {fmt_cnpj(mapa[tk])} P/VP {cands[tk]['preco'] / v[1]:.2f} cotistas {v[3]:.0f} {((cad.get(mapa[tk]) or {}).get('nome') or '')[:60]}")
+            log(f"    {tk} -> {fmt_cnpj(mapa[tk])} cotas {dif.get(tk, 0) * 100:.2f}% P/VP {cands[tk]['preco'] / v[1]:.2f} cotistas {v[3]:.0f} {((cad.get(mapa[tk]) or {}).get('nome') or '')[:60]}")
     if sem:
         log(f"  FI-Infra sem fundo achado pela quantidade de cotas (corrigir em data/manuais/fundos_outros.json): {', '.join(sem)}")
     cnpjs = set(mapa.values())
