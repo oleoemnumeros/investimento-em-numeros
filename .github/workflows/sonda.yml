@@ -1,5 +1,7 @@
 name: Sonda temporária (apagar)
 on: workflow_dispatch
+permissions:
+  contents: write
 jobs:
   sonda:
     runs-on: ubuntu-latest
@@ -9,9 +11,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt 2>/dev/null || pip install requests
+      - run: pip install requests==2.32.3
       - run: python sonda/sonda.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sonda
-          path: data/fii/*.json.gz
+      - run: |
+          git config user.name "sonda" && git config user.email "sonda@users.noreply.github.com"
+          git checkout -b sonda-dados
+          git add -f data/fii/sonda_outros.json.gz data/fii/sonda_prov.json data/fii/sonda_docs.json data/fii/fiagro_mensal.json.gz data/fii/infra_mensal.json.gz
+          git commit -m "dados da sonda"
+          git push -f origin sonda-dados

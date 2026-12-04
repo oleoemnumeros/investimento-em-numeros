@@ -80,6 +80,8 @@ def candidatos(liq_min: float, manual: dict) -> dict:
     out = {}
     for tk, ls in series.items():
         a = ativos[tk]
+        if (manual.get(tk) or {}).get("ignorar"):
+            continue
         cl = (manual.get(tk) or {}).get("classe") or classe_pelo_nome(a.get("nome") or "")
         if not cl or not datas:
             continue
