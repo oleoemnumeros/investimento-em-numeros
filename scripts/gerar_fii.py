@@ -1,8 +1,7 @@
 """Páginas de fundos imobiliários (FIIs): lista, página de cada fundo, agenda de rendimentos, IFIX, filtro e rankings.
 
 Cotação e rendimentos: B3. Patrimônio, cotas, cotistas, composição, imóveis e resultado: informes mensal e trimestral da CVM.
-Documentos: Fundos.NET (B3). A B3 só devolve os rendimentos dos últimos ~12 meses; antes disso o rendimento por cota é
-estimado pelo informe mensal (dividend yield do mês sobre o patrimônio × valor patrimonial da cota) e aparece mais claro.
+Documentos e histórico de rendimentos: Fundos.NET (B3), pelos avisos estruturados de "Rendimentos e Amortizações".
 """
 from __future__ import annotations
 
@@ -113,22 +112,33 @@ def fator(B, tk, d):
 
 
 def rendimentos(B, tk):
-    """{AAAA-MM (mês da data-com): (R$ por cota na base de hoje, exato?)}: B3 quando houver; antes, estimativa do informe mensal."""
+    """{AAAA-MM (mês da data-com): (R$ por cota na base de hoje, True)}. Fonte: avisos estruturados de "Rendimentos e Amortizações"
+    que o fundo entrega ao Fundos.NET (B3), desde ~2016; meses que faltarem lá vêm da lista de proventos da B3 (últimos ~12 meses)."""
     c = B.fii_tk[tk]
+    isin = (B.ativos.get(tk) or {}).get("isin")
+    f = B.fii_rend.get(c) or {}
+    docs = f.get("docs") or {}
+    vale = {}   # (tipo, data-com) -> (id do aviso, valor): um aviso retificado vale o mais recente
+    for i in f.get("ativos") or []:
+        for it_isin, it_tk, tipo, com, pag, v in docs.get(str(i)) or []:
+            if tipo != "RENDIMENTO" or not (it_isin == isin or (it_tk or "").strip() == tk):
+                continue
+            k = (tipo, com)
+            if k not in vale or i > vale[k][0]:
+                vale[k] = (i, v)
     out = {}
+    for (_, com), (_, v) in vale.items():
+        k = com[:7]
+        out[k] = (out.get(k, (0.0,))[0] + v * fator(B, tk, com), True)
+    b3 = {}
     for x in B.proventos(tk):
         if str(x.get("tipo", "")).upper().startswith(("AMORT", "REST")):
             continue
         k = x["com"][:7]
-        v, _ = out.get(k, (0.0, True))
-        out[k] = (v + x["valor"] * fator(B, tk, x["com"]), True)
-    ini = min(out) if out else "9999"
-    for mes, d in mensal(B, c):
-        if mes >= ini or d.get("dy_mes") is None or not d.get("vp_cota"):
-            continue
-        v = d["dy_mes"] * d["vp_cota"] * fator(B, tk, f"{mes}-28")
-        if v > 0:
-            out[mes] = (v, False)
+        b3[k] = b3.get(k, 0.0) + x["valor"] * fator(B, tk, x["com"])
+    for k, v in b3.items():
+        if k not in out:
+            out[k] = (v, True)
     return dict(sorted(out.items()))
 
 
@@ -462,34 +472,31 @@ def bloco_rendimentos(B, x) -> str:
     ini = max(ano_fim - 10, int(min(rend)[:4]))
     anos_l = list(range(ini, ano_fim + 1))
     r4 = lambda v: nf(v, 2) if v >= 0.1 or v == 0 else nf(v, 3)
-    por_ano, est_ano = {}, {}
-    for k, (v, exato) in rend.items():
-        a = int(k[:4])
-        por_ano[a] = por_ano.get(a, 0.0) + v
-        if not exato:
-            est_ano[a] = True
+    por_ano = {}
+    for k, (v, _) in rend.items():
+        por_ano[int(k[:4])] = por_ano.get(int(k[:4]), 0.0) + v
     it_ano = [(f"{a % 100:02d}" if len(anos_l) > 8 else str(a), por_ano.get(a, 0.0),
-               f"{a}{' (até agora)' if a == ano_fim else ''}: R$ {nf(por_ano.get(a, 0.0), 2)} por cota{' (estimado em parte)' if est_ano.get(a) else ''}",
-               *(("#7fb89a",) if est_ano.get(a) else ())) for a in anos_l]
+               f"{a}{' (até agora)' if a == ano_fim else ''}: R$ {nf(por_ano.get(a, 0.0), 2)} por cota") for a in anos_l]
     it_mes = []
     for a in anos_l:
         for mm in range(1, 13):
             if a == ano_fim and mm > int(hoje[5:7]):
                 break
-            v, exato = rend.get(f"{a}-{mm:02d}", (0.0, True))
+            if f"{a}-{mm:02d}" < min(rend):
+                continue
+            v, _ = rend.get(f"{a}-{mm:02d}", (0.0, True))
             rot = (f"{a % 100:02d}" if mm == 1 and (len(anos_l) <= 6 or a % 2 == 0) else "")
-            it_mes.append((rot, v, f"{MESES[mm - 1]}/{a}: R$ {nf(v, 4)} por cota{'' if exato else ' (estimado pelo informe mensal)'}",
-                           *(() if exato else ("#7fb89a",))))
+            it_mes.append((rot, v, f"{MESES[mm - 1]}/{a}: R$ {nf(v, 4)} por cota"))
     g_ano = gs.svg_barras(it_ano, f"Rendimentos por cota de {x['tk']} por ano", rot_y=r4, rot_barra=r4, titulo_y="R$ por cota", titulo_x="Ano")
     g_mes = gs.svg_barras(it_mes, f"Rendimentos por cota de {x['tk']} por mês", rot_y=r4, titulo_y="R$ por cota", titulo_x="Mês")
     pv = [p for p in B.proventos(x["tk"])][:12]
     tab = "".join(f'<tr><td>{esc(gs.tipo_prov(p["tipo"]))}</td><td>{data_br(p["com"])}</td><td>{data_br(p["pag"]) or "–"}</td><td>{nf(p["valor"], 4)}</td>'
                   f'<td>{pct(p["valor"] / x["preco"] * 100, 2) if x["preco"] else "–"}</td></tr>' for p in pv)
-    prim = min((k for k, (v, e) in rend.items() if e), default=None)
+    prim = min(rend, default=None)
     return (f'<section class="cd"><div class="cab"><h2>Rendimentos ao longo do tempo</h2><div class="seg" role="group" aria-label="Agrupar por">'
             f'<button type="button" class="on" data-per="ano">Ano</button><button type="button" data-per="mes">Mês</button></div></div>'
-            f'<p class="sm">Em R$ por cota, pelo mês da data-com, ajustado por desdobramentos. '
-            f'{f"Desde {mes_br(prim)}: valores da B3. Antes, barras mais claras: estimados pelo informe mensal à CVM (dividend yield sobre o patrimônio × valor patrimonial da cota)." if prim else ""}</p>'
+            f'<p class="sm">Em R$ por cota, pelo mês da data-com, ajustado por desdobramentos. Valores dos avisos de rendimento que o fundo entrega ao '
+            f'Fundos.NET (B3){f", desde {mes_br(prim)}" if prim else ""}. Amortizações não entram.</p>'
             f'<div data-per-graf="ano">{g_ano}</div><div data-per-graf="mes" hidden>{g_mes}</div>'
             f'<p class="sm dica" data-dica>Toque numa barra para ver o valor.</p>'
             + (f'<h3>Últimos anúncios</h3><div class="tw"><table class="tb"><thead><tr><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/cota</th><th>% do preço de hoje</th></tr></thead>'

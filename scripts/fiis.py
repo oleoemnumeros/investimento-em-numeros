@@ -297,6 +297,93 @@ def ifix() -> dict:
     return {"data": (d.get("header") or {}).get("date"), "ativos": ativos}
 
 
+FNET_REND = ("https://fnet.bmfbovespa.com.br/fnet/publico/pesquisarGerenciadorDocumentosDados?d=0&s={s}&l=200"
+             "&o%5B0%5D%5BdataEntrega%5D=desc&cnpjFundo={c}&idCategoriaDocumento=14&idTipoDocumento=41")
+FNET_DOC = "https://fnet.bmfbovespa.com.br/fnet/publico/downloadDocumento?id={}"
+
+
+def avisos_rendimento(cnpj: str) -> list:
+    """Ids ativos dos avisos estruturados "Rendimentos e Amortizações" do fundo no Fundos.NET (todos, desde ~2016)."""
+    ids, s = [], 0
+    while True:
+        d = json.loads(baixa(FNET_REND.format(s=s, c=re.sub(r"\D", "", cnpj)), headers={"X-Requested-With": "XMLHttpRequest"}, timeout=60))
+        lote = d.get("data") or []
+        ids += [x["id"] for x in lote if x.get("situacaoDocumento", "A") == "A"]
+        s += len(lote)
+        if not lote or s >= int(d.get("recordsTotal") or 0):
+            return ids
+
+
+def le_aviso(xml: str) -> list:
+    """[[isin, ticker, tipo, data-com, pagamento, valor por cota]] de um aviso (há dois modelos de XML, antigo e novo)."""
+    import xml.etree.ElementTree as ET
+    raiz = ET.fromstring(xml.encode("utf-8") if isinstance(xml, str) else xml)
+    t = lambda el, *n: next(((el.findtext(x) or "").strip() for x in n if (el.findtext(x) or "").strip()), "")
+    isin0 = t(raiz.find("DadosGerais"), "CodISINCota") if raiz.find("DadosGerais") is not None else ""
+    tk0 = t(raiz.find("DadosGerais"), "CodNegociacaoCota") if raiz.find("DadosGerais") is not None else ""
+    out = []
+
+    def pega(el, isin, tk):
+        for tipo, tag in (("RENDIMENTO", "Rendimento"), ("AMORTIZACAO", "Amortizacao")):
+            for r in el.findall(tag):
+                v = num(t(r, "ValorProvento", "ValorProventoCota"))
+                db = t(r, "DataBase")
+                if v and db:
+                    out.append([isin, tk, tipo, db[:10], t(r, "DataPagamento")[:10] or None, v])
+    inf = raiz.find("InformeRendimentos")
+    if inf is None:
+        return out
+    provs = inf.findall("Provento")
+    if provs:
+        for p in provs:
+            pega(p, t(p, "CodISIN"), t(p, "CodNegociacao"))
+    else:
+        pega(inf, isin0, tk0)
+    return out
+
+
+def rendimentos_fnet(alvo: dict, maximo: int) -> int:
+    """Atualiza data/fii/rendimentos.json com os avisos novos (no máximo `maximo` downloads por rodada; o resto fica para a próxima)."""
+    arq = PASTA / "rendimentos.json.gz"
+    dados = le_json(arq, {}) or {}
+    pend = []
+    for c in sorted(alvo):
+        try:
+            time.sleep(0.15)
+            ids = avisos_rendimento(c)
+        except Exception as e:  # noqa: BLE001
+            log(f"  avisos {c}: {e}")
+            continue
+        f = dados.setdefault(c, {"ativos": [], "docs": {}})
+        f["ativos"] = ids
+        pend += [(c, i) for i in ids if str(i) not in f["docs"]]
+    log(f"avisos de rendimento: {sum(len(v['docs']) for v in dados.values())} já lidos, {len(pend)} novos")
+
+    def baixa_um(ci):
+        c, i = ci
+        time.sleep(0.1)
+        try:
+            b = baixa(FNET_DOC.format(i), timeout=60)
+            try:
+                xml = base64.b64decode(b).decode("utf-8")
+            except Exception:  # noqa: BLE001
+                xml = b.decode("utf-8", "ignore") if isinstance(b, bytes) else b
+            return c, i, le_aviso(xml)
+        except Exception as e:  # noqa: BLE001
+            return c, i, e
+    feitos = erros = 0
+    with ThreadPoolExecutor(4) as ex:
+        for c, i, r in ex.map(baixa_um, pend[:maximo]):
+            if isinstance(r, Exception):
+                erros += 1
+                continue
+            dados[c]["docs"][str(i)] = r
+            feitos += 1
+    grava_json(arq, dados, gz=True)
+    log(f"avisos de rendimento: {feitos} lidos agora, {erros} erros, {max(len(pend) - maximo, 0)} para as próximas rodadas")
+    return feitos
+
+
 def documentos(cnpj: str) -> list:
     d = json.loads(baixa(FNET.format(re.sub(r"\D", "", cnpj)), headers={"X-Requested-With": "XMLHttpRequest"}, timeout=60))
     out = []
@@ -443,6 +530,9 @@ def main() -> int:
                 docs[c] = r
     grava_json(PASTA / "docs.json", {c: v for c, v in sorted(docs.items()) if c in out})
     log(f"Fundos.NET: {len(out) - erros} fundos, {erros} erros")
+
+    import os
+    rendimentos_fnet(out, int(os.environ.get("FII_REND_MAX", "4000")))
 
     grava_json(PASTA / "fiis.json.gz", {"atualizado": HOJE.isoformat(), "liq_min": LIQ_MIN, "fundos": dict(sorted(out.items()))}, gz=True)
     log(f"FIIs com página: {len(out)}")
