@@ -11,7 +11,7 @@ from gerar_site import esc
 
 DIAS_PROVENTOS = 45   # proventos com data-com ou pagamento a partir de 45 dias atrás
 DIAS_DOCS = 60        # documentos entregues nos últimos 60 dias
-MAX_DOCS = 4          # por ativo
+MAX_DOCS = 6          # por ativo
 
 
 def _br_iso(d: str) -> str:
@@ -30,6 +30,23 @@ def _proventos(B, tk, desde):
             continue
         out.append([x["com"], x.get("pag") or "", round(x["valor"], 8), gs.tipo_prov(x.get("tipo") or "")])
     return sorted(out)[-8:]
+
+
+def _mensal(B, tk, hoje: str) -> dict:
+    """Proventos por cota por mês (mês do pagamento; sem data de pagamento, o da data-com), dos últimos 12 meses aos
+    pagamentos já anunciados: {"AAAA-MM": [pago, a receber]}. Amortização e restituição de capital não entram."""
+    ini = (dt.date.fromisoformat(hoje) - dt.timedelta(days=365)).isoformat()[:7] + "-01"
+    out = {}
+    for x in B.proventos(tk):
+        if str(x.get("tipo", "")).upper().startswith(("AMORT", "REST")):
+            continue
+        d = x.get("pag") or x["com"]
+        if d < ini:
+            continue
+        k = d[:7]
+        par = out.setdefault(k, [0.0, 0.0])
+        par[0 if d <= hoje else 1] += x["valor"]
+    return {k: [round(v[0], 6), round(v[1], 6)] for k, v in sorted(out.items())}
 
 
 def _docs_acao(B, cnpj, desde):
@@ -51,7 +68,7 @@ def _docs_fii(B, cnpj, desde):
         d = _br_iso(ent)
         if d < desde:
             continue
-        cls = "cm"
+        cls = "ot"
         txt = f"{cat} {tipo}"
         for _nome, c, chaves in gf.CAT_DOC:
             if any(k in txt for k in chaves):
@@ -72,6 +89,8 @@ def dados(B, acoes, bdrs, fiis) -> dict:
     desde_p = (hoje - dt.timedelta(days=DIAS_PROVENTOS)).isoformat()
     desde_d = (hoje - dt.timedelta(days=DIAS_DOCS)).isoformat()
     ativos = {}
+    arq_nt = gs.RAIZ / "data" / "noticias.json"
+    nt = (json.loads(arq_nt.read_text(encoding="utf-8")).get("tk") or {}) if arq_nt.exists() else {}
     for tipo, lista in (("acao", acoes), ("bdr", bdrs), ("fii", fiis)):
         for tk in lista:
             s = B.serie(tk)
@@ -91,18 +110,51 @@ def dados(B, acoes, bdrs, fiis) -> dict:
                 url = f"/{'bdrs' if tipo == 'bdr' else 'acoes'}/{tk.lower()}/"
             ativos[tk] = {"n": nome, "t": tipo, "u": url, "s": setor, "p": round(preco, 4),
                           "dy": round(dy, 2) if dy else None, "r12": round(r12, 6) if r12 else 0,
-                          "pv": _proventos(B, tk, desde_p), "d": docs}
+                          "pv": _proventos(B, tk, desde_p), "m": _mensal(B, tk, B.ult_pregao), "d": docs}
+            if nt.get(tk):
+                ativos[tk]["nt"] = nt[tk]
     return {"pregao": B.ult_pregao, "ativos": ativos}
 
 
 def pg_carteira(B) -> str:
-    corpo = f"""<section class="cd hero"><div><p class="eyebrow">Minha carteira</p><h1>Sua carteira de ações, FIIs e BDRs</h1>
-<p class="lede">Coloque os papéis que você tem e as quantidades. A página mostra quanto vale a carteira, quanto ela rende em dividendos,
-quanto você vai receber nos próximos pagamentos e os fatos relevantes e comunicados recentes dos seus papéis.</p>
-<p class="sm"><strong>Sua carteira fica guardada neste navegador:</strong> não pedimos cadastro e nada é enviado para nós. Ela continua aqui
-quando você volta ou quando o site é atualizado. Para garantir (ou levar para outro aparelho), use <strong>"Guardar link da carteira"</strong>
-e salve o link nos favoritos ou mande para você mesmo. Cotações e proventos do fechamento de {gs.data_br(B.ult_pregao)}.</p></div></section>
-<section class="cd" id="cart-montar"><h2>Montar a carteira</h2>
+    sel_tipo = lambda g, padrao: ('<div class="seg cart-seg" role="group" aria-label="Tipo de investimento" data-grupo="' + g + '">'
+                                  + "".join(f'<button type="button" data-v="{v}"{" class=on" if v == padrao else ""}>{n}</button>'
+                                            for v, n in (("acao", "Ações"), ("fii", "FIIs"), ("bdr", "BDRs"), ("todos", "Todos")))
+                                  + "</div>")
+    corpo = f"""<section class="cd hero cart-hero"><div><p class="eyebrow">Minha carteira</p><h1>Sua carteira de ações, FIIs e BDRs</h1>
+<p class="lede">Quanto vale, quanto rende, quanto você vai receber de proventos e o que saiu de novo sobre os seus papéis.</p>
+<p class="sm"><strong>Sem cadastro:</strong> a carteira fica guardada neste navegador e nada é enviado para nós. Ela continua aqui quando você volta
+ou quando o site é atualizado. Para levar para outro aparelho ou guardar uma cópia, use <strong>"Guardar link da carteira"</strong>.
+Cotações e proventos do fechamento de {gs.data_br(B.ult_pregao)}.</p>
+<p><a class="btn on" href="#cart-montar" id="cart-ir-editar">Adicionar ou editar papéis</a></p></div></section>
+
+<div id="cart-saida" hidden>
+<section class="cd cart-resumo"><div class="cart-total"><p>Valor da carteira</p><strong id="cart-valor">–</strong><span class="sm" id="cart-composicao"></span></div>
+<div class="cart-kpis" id="cart-resumo"></div>
+<p class="sm">Renda em 12 meses: proventos que cada papel pagou nos últimos 12 meses × a sua quantidade de hoje (brutos, antes do imposto do JCP). Não é promessa de pagamento futuro.</p></section>
+
+<div class="cart-graficos" id="cart-graficos"></div>
+
+<section class="cd"><div class="cab"><div><h2>Proventos mês a mês</h2><p class="sm">Pela sua quantidade de hoje, no mês do pagamento. Barras claras: anunciados, ainda a receber.</p></div></div>
+<div id="cart-mensal"></div></section>
+
+<section class="cd"><h2>Próximos proventos</h2><div id="cart-prov"></div>
+<p class="sm">Recebe quem tinha o papel no fim do pregão da data-com. JCP tem 15% de imposto retido na fonte; os valores são brutos.</p></section>
+
+<section class="cd"><h2>Seus papéis</h2><div id="cart-pos"></div>
+<p class="sm">% da carteira: peso do papel no valor total (ações, FIIs e BDRs juntos).</p></section>
+
+<div class="g2"><section class="cd"><div class="cab"><h2>Por setor</h2>{sel_tipo("setor", "acao")}</div><div id="cart-setor"></div></section>
+<section class="cd"><div class="cab"><h2>Fatos relevantes e comunicados</h2>{sel_tipo("docs", "todos")}</div>
+<label class="sm cart-pick">Tipo de documento <select id="cart-doc-cat"><option value="">Todos</option></select></label>
+<ul class="docs" id="cart-docs"></ul>
+<p class="sm">Documentos dos últimos {DIAS_DOCS} dias (CVM e Fundos.NET). Para FIIs, os avisos de rendimento estão em "Próximos proventos".</p></section></div>
+
+<section class="cd"><div class="cab"><div><h2>Notícias dos seus papéis</h2><p class="sm">Do Google Notícias, nos últimos 30 dias. O link abre a notícia no site do veículo.</p></div>{sel_tipo("nt", "todos")}</div>
+<ul class="docs" id="cart-nt"></ul><p class="sm" id="cart-nt-busca"></p></section>
+</div>
+
+<section class="cd" id="cart-montar"><details id="cart-montar-det" open><summary><h2>Adicionar ou editar papéis</h2></summary>
 <form id="cart-form" class="cart-form" autocomplete="off">
 <label>Papel <input id="cart-tk" list="cart-lista" placeholder="Ex.: BBDC4, MXRF11" required maxlength="8" style="text-transform:uppercase"></label>
 <label>Quantidade <input id="cart-q" type="number" min="0" step="any" inputmode="decimal" placeholder="Ex.: 100" required></label>
@@ -110,24 +162,11 @@ e salve o link nos favoritos ou mande para você mesmo. Cotações e proventos d
 <datalist id="cart-lista"></datalist>
 <p class="sm" id="cart-msg" aria-live="polite"></p>
 <details class="cart-colar"><summary>Colar ou copiar a lista inteira</summary>
-<p class="sm">Um papel por linha, com a quantidade ao lado (ex.: <code>BBDC4 300</code>). Serve para levar a carteira para outro aparelho.</p>
+<p class="sm">Um papel por linha, com a quantidade ao lado (ex.: <code>BBDC4 300</code>).</p>
 <textarea id="cart-texto" rows="6" style="width:100%"></textarea>
 <p><button class="btn" type="button" id="cart-importar">Usar esta lista</button> <button class="btn on" type="button" id="cart-copiar">Copiar a lista</button>
 <button class="btn on" type="button" id="cart-limpar">Apagar a carteira</button></p></details>
-<p><button class="btn on" type="button" id="cart-link">Guardar link da carteira</button></p></section>
-<div id="cart-saida" hidden>
-<section class="cd"><h2>Resumo</h2><div class="inds" id="cart-resumo"></div>
-<p class="sm">Renda em 12 meses: proventos que cada papel pagou nos últimos 12 meses × a sua quantidade (dividendos e JCP brutos, antes do imposto do JCP).
-Não é promessa de pagamento futuro.</p></section>
-<section class="cd"><h2>Próximos proventos</h2><div class="tw"><table class="tb"><thead><tr><th>Papel</th><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>Por cota</th><th>Você recebe</th></tr></thead>
-<tbody id="cart-prov"></tbody></table></div>
-<p class="sm">Recebe quem tinha o papel no fim do pregão da data-com. A conta usa a quantidade de hoje. JCP tem 15% de imposto retido na fonte; o valor mostrado é bruto.</p></section>
-<section class="cd"><h2>Seus papéis</h2><div id="cart-pos"></div>
-<p class="sm">% da carteira: peso do papel no valor total (ações, FIIs e BDRs juntos).</p></section>
-<div class="g2"><section class="cd"><h2>Por setor</h2><div id="cart-setor"></div></section>
-<section class="cd"><h2>Fatos relevantes e comunicados recentes</h2><ul class="docs" id="cart-docs"></ul>
-<p class="sm">Documentos dos últimos {DIAS_DOCS} dias dos seus papéis (CVM e Fundos.NET). Para FIIs, os avisos de rendimento estão em "Próximos proventos".</p></section></div>
-</div>
+<p><button class="btn on" type="button" id="cart-link">Guardar link da carteira</button></p></details></section>
 <section class="cd" id="cart-vazia"><p>Sua carteira está vazia. Adicione o primeiro papel acima ou cole a lista inteira.</p></section>
 <script src="/carteira.js?v={gs.CSS_V}" defer></script>"""
     return gs.pagina(B, "/carteira/", "Minha carteira: dividendos a receber, renda e fatos relevantes dos seus papéis",

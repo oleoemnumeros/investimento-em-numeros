@@ -80,6 +80,12 @@ jobs:
         continue-on-error: true
         run: cd scripts && python operacional.py
 
+      - name: Notícias dos papéis (Google Notícias)
+        id: noticias
+        continue-on-error: true
+        timeout-minutes: 20
+        run: python scripts/noticias.py
+
       - name: Salvar dados
         run: |
           git config user.name "Investimento em Números (robô)"
