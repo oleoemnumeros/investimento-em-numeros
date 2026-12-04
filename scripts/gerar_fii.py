@@ -253,9 +253,10 @@ def mapa(imoveis) -> str:
         if i.get("lat") is None:
             continue
         k = (i["cidade"], i["uf"])
-        x = por.setdefault(k, {"lat": i["lat"], "lon": i["lon"], "n": 0, "rec": 0.0})
+        x = por.setdefault(k, {"lat": i["lat"], "lon": i["lon"], "n": 0, "rec": 0.0, "im": []})
         x["n"] += 1
         x["rec"] += i.get("receitas") or 0
+        x["im"].append(i)
     if not por:
         return ""
     tot = sum(v["rec"] for v in por.values())
@@ -281,7 +282,8 @@ def mapa(imoveis) -> str:
     for n, (peso, cid, uf, x, y, v) in enumerate(pts):
         r = (8 + 26 * math.sqrt(peso)) * z
         info = f'{v["n"]} imóve{"l" if v["n"] == 1 else "is"}' + (f", {nf(peso * 100, 0)}% da receita" if tot else "")
-        bolas = f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" class="pt"><title>{esc(cid)}/{uf}: {info}</title></circle>' + bolas
+        bolas = (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" class="pt" data-c="{n}" tabindex="0" role="button">'
+                 f'<title>{esc(cid)}/{uf}: {info}</title></circle>') + bolas
         # nome das maiores cidades, sem encavalar: pula se já houver um nome perto
         lx, ly = x + r + 4 * z, y + fonte * 0.35
         larg = len(cid) * fonte * 0.55
@@ -292,11 +294,37 @@ def mapa(imoveis) -> str:
             nomes += f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="{fonte:.1f}" class="rot">{esc(cid)}</text>'
     svg = (f'<svg class="mapa" viewBox="{vx:.0f} {vy:.0f} {lado:.0f} {lado:.0f}" role="img" aria-label="Mapa das cidades dos imóveis" '
            f'style="--z:{z:.3f}">{paths}{bolas}{nomes}</svg>')
-    lista = "".join(f'<li><span class="bol" style="width:{8 + 14 * math.sqrt(p[0]):.0f}px;height:{8 + 14 * math.sqrt(p[0]):.0f}px"></span>'
-                    f'<span>{esc(p[1])}/{p[2]}</span><b>{nf(p[0] * 100, 0) + "%" if tot else str(p[5]["n"])}</b></li>' for p in pts[:8])
-    mais = f'<li class="sm">e mais {len(pts) - 8} cidades</li>' if len(pts) > 8 else ""
-    return (f'<div class="mapa-box">{svg}<ul class="mapa-leg"><li class="sm"><strong>Cidades</strong>{" (parte da receita dos imóveis)" if tot else " (imóveis)"}</li>'
-            f'{lista}{mais}</ul></div>')
+    lista = "".join(f'<li><button type="button" data-c="{n}"><span class="bol" style="width:{8 + 14 * math.sqrt(p[0]):.0f}px;height:{8 + 14 * math.sqrt(p[0]):.0f}px"></span>'
+                    f'<span>{esc(p[1])}/{p[2]}</span><b>{nf(p[0] * 100, 0) + "%" if tot else str(p[5]["n"])}</b></button></li>' for n, p in enumerate(pts[:8]))
+    mais = f'<li class="sm">e mais {len(pts) - 8} cidades no mapa</li>' if len(pts) > 8 else ""
+    # o que aparece ao tocar numa bolinha: até 6 imóveis da cidade, com área, vacância, parte da receita e setor dos inquilinos
+    dados = []
+    for peso, cid, uf, x, y, v in pts:
+        ims = sorted(v["im"], key=lambda i: -(i.get("receitas") or 0))
+        dados.append({"c": f"{cid}/{uf}", "n": v["n"], "p": round(peso * 100) if tot else None,
+                      "i": [{"n": i.get("nome") or "Imóvel sem nome", "a": i.get("area"), "v": i.get("vacancia"), "r": i.get("receitas"),
+                             "s": i.get("setores") or [], "o": i.get("obs") or ""} for i in ims[:6]]})
+    js = json.dumps(dados, ensure_ascii=False, separators=(",", ":"))
+    return (f'<div class="mapa-box" data-imoveis="{esc(js)}">{svg}<div><div class="mapa-info" aria-live="polite">'
+            f'<p class="sm">Toque numa bolinha (ou numa cidade da lista) para ver os imóveis daquela cidade.</p></div>'
+            f'<ul class="mapa-leg"><li class="sm"><strong>Cidades</strong>{" (parte da receita dos imóveis)" if tot else " (imóveis)"}</li>'
+            f'{lista}{mais}</ul></div></div>' + MAPA_JS)
+
+
+MAPA_JS = """<script>(function(){var bs=document.querySelectorAll('.mapa-box');bs.forEach(function(b){
+var d=JSON.parse(b.getAttribute('data-imoveis')),box=b.querySelector('.mapa-info');
+function nf(v,c){return v.toLocaleString('pt-BR',{minimumFractionDigits:c,maximumFractionDigits:c});}
+function e(t){var x=document.createElement('div');x.textContent=t;return x.innerHTML;}
+function mostra(k){var c=d[k];if(!c)return;var h='<h3>'+e(c.c)+'</h3><p class="sm">'+c.n+(c.n==1?' imóvel':' imóveis')+(c.p!=null?' · '+c.p+'% da receita dos imóveis':'')+'</p><ul class="im-lista">';
+c.i.forEach(function(i){var a=[];if(i.a)a.push(nf(i.a,0)+' m²');if(i.v!=null)a.push('vacância '+nf(i.v*100,1)+'%');if(i.r!=null)a.push(nf(i.r*100,1)+'% da receita do fundo');
+h+='<li><strong>'+e(i.n)+'</strong>'+(a.length?'<br><span class="sm">'+a.join(' · ')+'</span>':'');
+if(i.s.length)h+='<br><span class="sm">Inquilinos: '+i.s.map(function(s){return e(s[0])+(s[1]?' '+nf(s[1]*100,0)+'%':'');}).join(', ')+'</span>';
+if(i.o)h+='<br><span class="sm obs">'+e(i.o)+'</span>';h+='</li>';});
+if(c.n>c.i.length)h+='<li class="sm">e mais '+(c.n-c.i.length)+' imóveis nesta cidade</li>';box.innerHTML=h+'</ul>';
+b.querySelectorAll('.pt').forEach(function(p){p.classList.toggle('sel',p.getAttribute('data-c')==k);});}
+b.addEventListener('click',function(ev){var t=ev.target.closest('[data-c]');if(t)mostra(t.getAttribute('data-c'));});
+b.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.getAttribute('data-c'))mostra(ev.target.getAttribute('data-c'));});
+});})();</script>"""
 
 
 def bloco_imoveis(B, x) -> str:
@@ -306,11 +334,6 @@ def bloco_imoveis(B, x) -> str:
     if not imv:
         return ""
     data = t.get("data", "")
-    ordem = sorted(imv, key=lambda i: -(i.get("receitas") or 0))
-    linhas = "".join(
-        f'<tr><td class="nm">{esc(i["nome"] or "–")}</td><td>{esc(i["cidade"] + "/" + i["uf"]) if i.get("cidade") else "–"}</td>'
-        f'<td>{nf(i["area"], 0) + " m²" if i.get("area") else "–"}</td><td>{pct((i.get("vacancia") or 0) * 100, 1) if i.get("vacancia") is not None else "–"}</td>'
-        f'<td>{pct((i.get("receitas") or 0) * 100, 1) if i.get("receitas") is not None else "–"}</td></tr>' for i in ordem[:40])
     por_uf = {}
     for i in imv:
         if i.get("uf"):
@@ -326,12 +349,12 @@ def bloco_imoveis(B, x) -> str:
             barras += f'<div class="barra-l"><span>{esc(k)}</span><i style="width:{max(p, 1):.0f}%"></i><b>{nf(p, 0)}%</b></div>'
     sem = sum(1 for i in imv if not i.get("cidade"))
     return (f'<section class="cd"><h2>Imóveis</h2><p class="sm">{len(imv)} imóve{"l" if len(imv) == 1 else "is"} no informe trimestral de {data_br(data)}. '
-            f'O mapa mostra a cidade de cada imóvel: o ponto fica no centro da cidade e cresce com a parte da receita. Toque num ponto para ver a cidade.'
+            f'O ponto fica no centro da cidade e cresce com a parte da receita.'
             f'{f" {sem} sem cidade identificada no endereço informado." if sem else ""}</p>'
             f'{mapa(imv)}{f"<p class=sm>Receita por estado: {ufs}</p>" if ufs else ""}'
             f'{"<h3>Setor dos inquilinos</h3><p class=sm>Parte da receita do fundo, pelo setor informado de cada inquilino.</p>" + barras if barras else ""}'
-            f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Imóvel</th><th>Cidade</th><th>Área</th><th>Vacância</th><th>% da receita</th></tr></thead><tbody>{linhas}</tbody></table></div>'
-            f'<p class="sm">Dados como o administrador informou à CVM. Vacância e receita são as do próprio informe.</p></section>')
+            f'<p class="sm">Dados como o administrador informou à CVM. O informe traz o setor de cada inquilino, não o nome; '
+            f'quando o administrador cita o locatário, ele aparece nas observações do imóvel.</p></section>')
 
 
 def bloco_papel(B, x) -> str:

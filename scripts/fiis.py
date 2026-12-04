@@ -233,7 +233,7 @@ def trimestral(cidades: Cidades, alvo: set) -> dict:
             if c in alvo:
                 out.setdefault(c, {}).setdefault("resultado", {})[g(r, "Data_Referencia")] = [
                     num(g(r, "Resultado_Trimestral_Liquido_Financeiro")), num(g(r, "Rendimentos_Declarados")), num(g(r, "Lucro_Contabil"))]
-        imov, inq, ativos = {}, {}, {}
+        imov, inq, ativos, setores_im = {}, {}, {}, {}
         for r in fs.get("imovel", []):
             c = g(r, "CNPJ_Fundo_Classe", "CNPJ_Fundo")
             if c not in ultimo or g(r, "Data_Referencia") != ultimo[c]:
@@ -243,7 +243,8 @@ def trimestral(cidades: Cidades, alvo: set) -> dict:
                 "nome": (g(r, "Nome_Imovel") or "").strip()[:80], "classe": g(r, "Classe"),
                 "cidade": cid[0] if cid else None, "uf": cid[1] if cid else None, "lat": cid[2] if cid else None, "lon": cid[3] if cid else None,
                 "area": num(g(r, "Area")), "vacancia": num(g(r, "Percentual_Vacancia")), "inadimplencia": num(g(r, "Percentual_Inadimplencia")),
-                "receitas": num(g(r, "Percentual_Receitas_FII")), "investido": num(g(r, "Percentual_Imovel_Total_Investido"))})
+                "receitas": num(g(r, "Percentual_Receitas_FII")), "investido": num(g(r, "Percentual_Imovel_Total_Investido")),
+                "obs": re.sub(r"\s+", " ", g(r, "Outras_Caracteristicas_Relevantes") or "").strip()[:240]})
         for r in fs.get("imovel_renda_acabado_inquilino", []):
             c = g(r, "CNPJ_Fundo_Classe", "CNPJ_Fundo")
             if c not in ultimo or g(r, "Data_Referencia") != ultimo[c]:
@@ -251,6 +252,9 @@ def trimestral(cidades: Cidades, alvo: set) -> dict:
             s = (g(r, "Setor_Atuacao") or "Não informado").strip().capitalize()
             inq.setdefault(c, {})
             inq[c][s] = inq[c].get(s, 0) + (num(g(r, "Percentual_Receitas_FII")) or 0)
+            k = (c, (g(r, "Nome_Imovel") or "").strip()[:80])   # setor dos inquilinos de cada imóvel (a CVM não traz o nome do locatário)
+            setores_im.setdefault(k, {})
+            setores_im[k][s] = setores_im[k].get(s, 0) + (num(g(r, "Percentual_Receita_Imovel")) or 0)
         for r in fs.get("ativo", []):
             c = g(r, "CNPJ_Fundo_Classe", "CNPJ_Fundo")
             if c not in ultimo or g(r, "Data_Referencia") != ultimo[c]:
@@ -258,6 +262,11 @@ def trimestral(cidades: Cidades, alvo: set) -> dict:
             t = (g(r, "Tipo") or "Outros").strip()
             ativos.setdefault(c, {})
             ativos[c][t] = ativos[c].get(t, 0) + (num(g(r, "Valor")) or 0)
+        for c, lst in imov.items():
+            for i in lst:
+                st = setores_im.get((c, i["nome"]))
+                if st:
+                    i["setores"] = sorted(([k, round(v, 4)] for k, v in st.items() if v), key=lambda kv: -kv[1])[:5]
         for c, d in ultimo.items():
             o = out.setdefault(c, {})
             if d >= o.get("data", ""):

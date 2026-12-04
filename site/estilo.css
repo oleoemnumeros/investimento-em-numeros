@@ -153,3 +153,9 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .barra-l{display:grid;grid-template-columns:minmax(110px,40%) 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:.92rem}
 .barra-l i{display:block;height:10px;border-radius:4px;background:var(--verde);min-width:2px}
 .barra-l b{text-align:right;font-weight:600}
+.mapa .pt{cursor:pointer}.mapa .pt.sel{fill:#e8590c;fill-opacity:.9}
+.mapa-info{background:var(--fundo);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.mapa-info h3{margin:0 0 2px}
+.im-lista{list-style:none;margin:8px 0 0;padding:0}.im-lista li{padding:7px 0;border-top:1px solid var(--linha)}
+.im-lista .obs{font-style:italic}
+.mapa-leg button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}

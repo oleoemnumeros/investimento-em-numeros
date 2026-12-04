@@ -542,7 +542,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "17"
+CSS_V = "18"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
