@@ -86,7 +86,7 @@ def candidatos(liq_min: float, manual: dict) -> dict:
         v = sorted(l[5] for l in ls if l[0] >= datas[0])
         vol = statistics.median(v) if v else 0
         if vol >= liq_min:
-            out[tk] = {"classe": cl, "isin": a.get("isin") or "", "nome": a.get("nome") or tk, "vol": vol}
+            out[tk] = {"classe": cl, "isin": a.get("isin") or "", "nome": a.get("nome") or tk, "vol": vol, "preco": ls[-1][4]}
     return out
 
 
@@ -221,7 +221,16 @@ def infra(cands: dict, manual: dict) -> dict:
     if not ult:
         log("  FI-Infra: sem informe diário da CVM nesta rodada; fica o que já estava guardado")
         return {}
-    cotas = {c: v[2] / v[1] for c, v in ult.items() if v[1] and v[2] and v[1] > 0}
+    try:
+        cad = cadastro()
+    except Exception as e:  # noqa: BLE001
+        log(f"  cadastro CVM: {e}")
+        cad = {}
+    if not cad:
+        cad = cache.get("cad", {})
+    # só fundos de infraestrutura (pelo nome no cadastro), com cotistas e cota compatível com a cotação
+    infra_nome = lambda c: bool(re.search(r"INFRA|INCENTIV|12\.?431|DEBENT", sem_acento((cad.get(c) or {}).get("nome") or "")))   # noqa: E731
+    cotas = {c: v[2] / v[1] for c, v in ult.items() if v[1] and v[2] and v[1] > 0 and (v[3] or 0) >= 100 and infra_nome(c)}
     achados, sem = 0, []
     for tk in tks:
         corr = so_num((manual.get(tk) or {}).get("cnpj"))
@@ -234,12 +243,18 @@ def infra(cands: dict, manual: dict) -> dict:
             if tk not in mapa:
                 sem.append(tk)
             continue
-        cand = [c for c, n in cotas.items() if abs(n / q - 1) < 0.003 and (ult[c][3] or 0) >= 50]
-        if cand:
-            mapa[tk] = max(cand, key=lambda c: ult[c][3] or 0)
+        p = cands[tk].get("preco")
+        cand = [c for c, n in cotas.items() if abs(n / q - 1) < 0.15 and (not p or 0.6 <= p / ult[c][1] <= 1.6)]
+        if cand:   # a quantidade da B3 pode estar defasada de uma emissão: vale a mais próxima
+            mapa[tk] = min(cand, key=lambda c: abs(cotas[c] / q - 1))
             achados += 1
-        elif tk not in mapa:
+        else:   # não bate mais com nenhum fundo: sai (melhor sem página do que com o fundo errado)
+            mapa.pop(tk, None)
             sem.append(tk)
+    for tk in tks:
+        if tk in mapa and mapa[tk] in ult:
+            v = ult[mapa[tk]]
+            log(f"    {tk} -> {fmt_cnpj(mapa[tk])} P/VP {cands[tk]['preco'] / v[1]:.2f} cotistas {v[3]:.0f} {((cad.get(mapa[tk]) or {}).get('nome') or '')[:60]}")
     if sem:
         log(f"  FI-Infra sem fundo achado pela quantidade de cotas (corrigir em data/manuais/fundos_outros.json): {', '.join(sem)}")
     cnpjs = set(mapa.values())
@@ -263,11 +278,6 @@ def infra(cands: dict, manual: dict) -> dict:
                 v = {"cotas": pl / q if q else None, "cotistas": cot, "ativo": tot, "pl": pl, "vp_cota": q}
                 hist.setdefault(c, {})[f"{a[:4]}-{a[4:]}"] = [v.get(k) for k in MENSAL_COLS]
         lidos.add(a)
-    try:
-        cad = cadastro()
-    except Exception as e:  # noqa: BLE001
-        log(f"  cadastro CVM: {e}")
-        cad = cache.get("cad", {})
     cad = {c: cad[c] for c in cnpjs if c in cad} or cache.get("cad", {})
     grava_json(arq, {"mapa": mapa, "cnpjs": sorted(cnpjs), "_lidos": sorted(lidos), "m": {c: hist[c] for c in cnpjs if c in hist}, "cad": cad}, gz=True)
     out = {}
