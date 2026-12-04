@@ -64,6 +64,11 @@ jobs:
           python scripts/bdrs.py
           python scripts/sec.py
 
+      - name: FIIs (CVM, B3 e Fundos.NET)
+        id: fiis
+        continue-on-error: true
+        run: python scripts/fiis.py
+
       - name: Dados operacionais (Óleo, Voo e Comex em Números)
         id: operacional
         continue-on-error: true

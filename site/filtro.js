@@ -8,8 +8,9 @@
   var JSON_URL = raiz.getAttribute('data-json') || '/dados/filtro.json', BASE = raiz.getAttribute('data-base') || '/acoes/';
   var NOMES = JSON.parse(raiz.getAttribute('data-nomes') || '{"ibov":" ações do Ibovespa","todas":" ações da B3","item":"Ação","vazio":"Nenhuma ação","csv":"filtro-acoes"}');
   var POR = {}; META.forEach(function (m) { POR[m.k] = m; });
-  var COLS_TAB = ['pl', 'pvp', 'dy', 'roe', 'ml', 'ev', 'dle', 'v12', 'vm', 'liq'];
-  var dados = null, idx = {}, regras = [], ordem = { k: 'vm', desc: true };
+  var COLS_TAB = (raiz.getAttribute('data-cols') || 'pl,pvp,dy,roe,ml,ev,dle,v12,vm,liq').split(',');
+  var PADRAO = (raiz.getAttribute('data-padrao') || 'pl,pvp').split(',');
+  var dados = null, idx = {}, regras = [], ordem = { k: raiz.getAttribute('data-ordem') || 'vm', desc: true };
   var elRegras = document.getElementById('f-regras'), elAdd = document.getElementById('f-add');
   var elUniv = document.getElementById('f-univ'), elSetor = document.getElementById('f-setor');
   var elTot = document.getElementById('f-tot'), tab = document.getElementById('f-tab');
@@ -33,6 +34,8 @@
     if (m.u === '%') return nf(v, m.c) + '%';
     if (m.u === 'R$ bi') return v >= 1 ? 'R$ ' + nf(v, 1) + ' bi' : 'R$ ' + nf(v * 1000, 0) + ' mi';
     if (m.u === 'R$ mi') return 'R$ ' + nf(v, v < 10 ? 1 : 0) + ' mi';
+    if (m.u === 'mil') return nf(v, v < 10 ? 1 : 0) + ' mil';
+    if (m.u === 'R$') return 'R$ ' + nf(v, 2);
     if (m.u === 'US$ bi') return v >= 1000 ? 'US$ ' + nf(v / 1000, 2) + ' tri' : v >= 1 ? 'US$ ' + nf(v, 1) + ' bi' : 'US$ ' + nf(v * 1000, 0) + ' mi';
     return nf(v, m.c);
   }
@@ -190,7 +193,7 @@
 
   // ---------- início ----------
   deHash(location.hash);
-  if (!location.hash) regras = [{ k: 'pl', min: null, max: null }, { k: 'pvp', min: null, max: null }];
+  if (!location.hash) regras = PADRAO.map(function (k) { return { k: k, min: null, max: null }; });
   desenhaRegras();
   elTot.textContent = 'Carregando…';
   fetch(JSON_URL).then(function (r) { return r.json(); }).then(function (d) {

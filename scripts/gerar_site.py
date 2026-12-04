@@ -179,6 +179,7 @@ class Base:
                 self.tk_emp[t["ticker"]] = cnpj
         self.ajustes = {tk: self._fatores_ajuste(tk) for tk in self.tk_emp}
         self._carrega_bdrs()
+        self._carrega_fiis()
 
     def _carrega_bdrs(self):
         """Cada BDR com página vira uma "empresa" BDR:<código>. Os indicadores usam um papel sintético $<código>:
@@ -232,6 +233,25 @@ class Base:
                     x = p * rr / fx
                     serie.append([d, x, x, x, x, vol.get(d, 0.0)])
             self.precos[sint] = serie
+
+    def _carrega_fiis(self):
+        """FIIs: cadastro e informes da CVM por CNPJ; cotação e proventos da B3 pelo ticker."""
+        fz = le_json(DADOS / "fii" / "fiis.json.gz", {}) or {}
+        self.fii = fz.get("fundos", {})
+        self.fii_liq = fz.get("liq_min", 20_000)
+        self.fii_cols = next(iter(self.fii.values()), {}).get("colunas", [])
+        self.fii_tk = {}
+        for c, f in self.fii.items():
+            for t in f.get("tickers", []):
+                if self.precos.get(t):
+                    self.fii_tk[t] = c
+                    self.ajustes[t] = self._fatores_ajuste(t)
+        for cod, p in (le_json(DADOS / "fii" / "proventos.json", {}) or {}).items():
+            self.prov.setdefault(cod, p)
+        self.fii_docs = le_json(DADOS / "fii" / "docs.json", {}) or {}
+        _ix = le_json(DADOS / "fii" / "ifix.json", {}) or {}
+        self.ifix, self.ifix_data = _ix.get("ativos", {}), _ix.get("data", "")
+        self.fii_corr = {k: v for k, v in (le_json(DADOS / "manuais" / "fii_correcoes.json", {}) or {}).items() if not k.startswith("_")}
 
     def dolar(self, d):
         """PTAX de venda do dia (ou do último dia útil antes)."""
@@ -371,7 +391,7 @@ class Base:
         d = d or self.ult_pregao
         ini = (dt.date.fromisoformat(d) - dt.timedelta(days=365)).isoformat()
         # restituição de capital devolve parte do capital: não entra no dividend yield
-        tot = sum(x["valor"] for x in self.proventos(tk) if ini < x["com"] <= d and not str(x.get("tipo", "")).startswith("REST"))
+        tot = sum(x["valor"] for x in self.proventos(tk) if ini < x["com"] <= d and not str(x.get("tipo", "")).startswith(("REST", "AMORT")))
         p = self.preco_em(tk, d)
         return (tot, tot / p * 100) if p else (tot, None)
 
@@ -527,7 +547,7 @@ CSS_V = "16"
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Início"), ("/acoes/", "Ações"), ("/bdrs/", "BDRs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/sobre/", "Sobre")))
+                  (("/", "Início"), ("/acoes/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "FIIs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
@@ -540,7 +560,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
 </div></header>
 <div class="atualiz"><div class="w">Atualizado em {GERADO_EM} · cotações do fechamento de {data_br(B.ult_pregao)} (B3) · o site é atualizado todo dia depois do fechamento do pregão</div></div>
 <main class="w">{corpo}</main>
-<footer class="w rodape"><p>Dados públicos da B3 (cotações e proventos), da CVM (balanços, documentos e acionistas), da SEC (balanços das empresas das BDRs) e do Banco Central (dólar PTAX), organizados automaticamente. Último pregão: {data_br(B.ult_pregao)}. <strong>Sem recomendação de investimento.</strong></p>
+<footer class="w rodape"><p>Dados públicos da B3 (cotações e proventos), da CVM (balanços, documentos e acionistas), da SEC (balanços das empresas das BDRs) e do Banco Central (dólar PTAX), e dos informes dos fundos imobiliários (CVM e Fundos.NET), organizados automaticamente. Último pregão: {data_br(B.ult_pregao)}. <strong>Sem recomendação de investimento.</strong></p>
 {familia_html()}</footer></body></html>"""
 
 
@@ -1944,6 +1964,10 @@ def pg_sobre(B: Base) -> str:
              '<li><strong>BDRs:</strong> cotação e proventos da B3, em reais por BDR; balanços que a empresa entrega à SEC (10-Q e 10-K), em dólares; dólar PTAX de venda do Banco Central. '
              'A proporção (quantas BDRs equivalem a 1 ação lá fora) é a quantidade de BDRs emitidas informada pela B3 dividida pelas ações em circulação informadas à SEC, arredondada. '
              'P/L, P/VP e EV/EBITDA são calculados em dólar: preço da BDR × proporção ÷ PTAX do dia, vezes as ações em circulação. Empresas que publicam em outra moeda ficam só com cotação e dividendos.</li>'
+             '<li><strong>FIIs:</strong> cotação e rendimentos da B3; patrimônio, cotas, cotistas, composição do ativo e taxa de administração do informe mensal à CVM; '
+             'imóveis, vacância, inquilinos e resultado do informe trimestral; documentos do Fundos.NET. A B3 só informa os rendimentos dos últimos 12 meses: antes disso, o rendimento por cota '
+             'é estimado pelo informe mensal (dividend yield do mês sobre o patrimônio × valor patrimonial da cota) e aparece mais claro nos gráficos. '
+             'O mapa mostra a cidade de cada imóvel, tirada do endereço informado, com o ponto no centro da cidade (coordenadas do IBGE). Tipo do fundo (tijolo, papel, fundo de fundos, híbrido) pela composição do ativo.</li>'
              '<li>Não fazemos recomendação de investimento. Os dados são públicos e organizados automaticamente; confira sempre a fonte antes de decidir.</li></ul></section>')
     return pagina(B, "/sobre/", "Como o site funciona", "Fontes e métodos do Investimento em Números.", corpo, "/sobre/")
 
@@ -1957,7 +1981,7 @@ def escrever(saida: Path, caminho: str, conteudo: str):
     if PREFIXO and destino.suffix == ".html":
         conteudo = re.sub(r'(href|src|data-indice)="/(?!/)', lambda m: f'{m.group(1)}="{PREFIXO}/', conteudo)
     if PREFIXO and destino.name == "busca.json":
-        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/')
+        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/').replace('"/fiis/', f'"{PREFIXO}/fiis/')
     destino.write_text(conteudo, encoding="utf-8")
 
 
@@ -1999,7 +2023,9 @@ def gerar(saida: Path) -> int:
         paginas.append(f"/acionistas/{g['slug']}/")
     from gerar_bdr import gerar_bdrs
     bdrs = gerar_bdrs(B, saida, paginas, escrever)
-    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
+    from gerar_fii import gerar_fiis
+    fiis = gerar_fiis(B, saida, paginas, escrever)
+    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], f"/fiis/{tk.lower()}/"] for tk in fiis] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
     escrever(saida, "/busca.json", json.dumps(busca, ensure_ascii=False, separators=(",", ":")))
     hoje = dt.date.today().isoformat()
     escrever(saida, "/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
@@ -2008,7 +2034,7 @@ def gerar(saida: Path) -> int:
     if not PREFIXO:
         escrever(saida, "/CNAME", BASE.split("//")[1] + "\n")
     escrever(saida, "/.nojekyll", "")
-    print(f"{len(paginas)} páginas geradas em {saida} (último pregão {B.ult_pregao}, {len(acoes)} ações, {len(bdrs)} BDRs, {len(grupos)} acionistas)")
+    print(f"{len(paginas)} páginas geradas em {saida} (último pregão {B.ult_pregao}, {len(acoes)} ações, {len(bdrs)} BDRs, {len(fiis)} FIIs, {len(grupos)} acionistas)")
     return 0
 
 
