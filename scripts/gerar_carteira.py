@@ -122,7 +122,11 @@ def dados(B, acoes, bdrs, fiis) -> dict:
                 r = gf.resumo(B, tk)
                 nome, setor, dy, r12 = r["nome"], r.get("segmento") or r.get("tipo") or "", r.get("dy"), r.get("tot12")
                 docs = _docs_fii(B, B.fii_tk[tk], desde_d)
-                url = f"/fiis/{tk.lower()}/"
+                url = gf.url_tk(B, tk)
+                cl = gf.classe_de(B, B.fii_tk[tk])
+                if cl != "fii":   # Fiagro e FI-Infra entram no grupo dos fundos, com a sigla no segmento
+                    setor = f'{gf.CLASSES[cl]["sigla"]} · {setor}'
+
             else:
                 e = B.emp[B.tk_emp[tk]]
                 nome, setor = e["nome"], e.get("setor") or ""
@@ -132,6 +136,8 @@ def dados(B, acoes, bdrs, fiis) -> dict:
             ativos[tk] = {"n": nome, "t": tipo, "u": url, "s": setor, "p": round(preco, 4),
                           "dy": round(dy, 2) if dy else None, "r12": round(r12, 6) if r12 else 0,
                           "pv": _proventos(B, tk, desde_p), "m": _mensal(B, tk, B.ult_pregao), "d": docs}
+            if tipo == "fii" and gf.classe_de(B, B.fii_tk[tk]) != "fii":
+                ativos[tk]["k"] = gf.classe_de(B, B.fii_tk[tk])
             if nt.get(tk):
                 ativos[tk]["nt"] = nt[tk]
     return {"pregao": B.ult_pregao, "ativos": ativos}

@@ -494,8 +494,20 @@ def main() -> int:
     if sem:
         log(f"  ATENÇÃO: FIIs negociados sem informe na CVM pelo ISIN: {', '.join(sorted(sem))} (corrigir em data/manuais/fii_correcoes.json)")
 
-    # informe trimestral
-    tri = trimestral(Cidades(), set(out))
+    # Fiagros e FI-Infra (BDI 14): mesmo formato, com o campo "classe"
+    try:
+        import fiagro_infra
+        outros = fiagro_infra.coletar(LIQ_MIN)
+        for c, f in outros.items():
+            if c not in out:
+                out[c] = f
+        log(f"Fiagros e FI-Infra com página: {sum(1 for f in outros.values() if f['classe'] == 'fiagro')} Fiagros, "
+            f"{sum(1 for f in outros.values() if f['classe'] == 'infra')} FI-Infra")
+    except Exception as e:  # noqa: BLE001
+        log(f"  Fiagro/FI-Infra: {e}")
+
+    # informe trimestral (só FIIs)
+    tri = trimestral(Cidades(), {c for c, f in out.items() if f.get("classe", "fii") == "fii"})
     sem_cid = 0
     for c, t in tri.items():
         if c in out:
@@ -506,7 +518,7 @@ def main() -> int:
 
     # proventos (B3), acumulando o histórico
     prov = le_json(PASTA / "proventos.json", {}) or {}
-    cods = sorted({tks[0][:4] for tks in liq.values()})
+    cods = sorted({tks[0][:4] for tks in liq.values()} | {t[:4] for f in out.values() for t in f["tickers"]})
 
     def um(cod):
         time.sleep(0.25)

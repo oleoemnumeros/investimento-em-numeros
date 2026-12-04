@@ -54,6 +54,25 @@
         if (d.scrollIntoView) d.scrollIntoView({ behavior: "smooth", block: "start" }); $("cart-q").focus(); });
     });
   }
+  // Imposto de renda sobre os proventos, para pessoa física residente no Brasil (regras de 2026):
+  // JCP: 17,5% na fonte (15% se pago até 2025). Dividendos de uma mesma empresa: 10% na fonte sobre o total do mês
+  // quando passam de R$ 50 mil no mês (Lei 15.270/2025). Rendimentos de FII, Fiagro e FI-Infra: isentos.
+  // BDR: não há retenção na fonte; o IR é apurado no carnê-leão (tabela progressiva), então não é descontado aqui.
+  var NOTA_IR = '<p class="sm cart-nota-ir">IR estimado para pessoa física: JCP com 17,5% retido na fonte; dividendos isentos, salvo quando a mesma empresa paga mais de R$ 50 mil a você no mês (aí são 10% sobre o total); rendimentos de FII, Fiagro e FI-Infra isentos. BDR: o imposto é pago por você no carnê-leão, conforme a sua renda, e não está descontado. Não é recomendação nem cálculo oficial.</p>';
+  function impostos(lista) {
+    var divMes = {};   // soma de dividendos por empresa (4 letras do código) e mês de pagamento
+    lista.forEach(function (p) {
+      if (p.t === "acao" && /^divid/i.test(p.tipo)) { var k = p.tk.slice(0, 4) + "|" + (p.pag || p.com).slice(0, 7); divMes[k] = (divMes[k] || 0) + p.rec; }
+    });
+    lista.forEach(function (p) {
+      var ir = 0, txt = "isento";
+      if (p.t === "bdr") { txt = "carnê-leão"; }
+      else if (/^jcp/i.test(p.tipo)) { var al = (p.pag || p.com) < "2026-01-01" ? 0.15 : 0.175; ir = p.rec * al; txt = "−" + fR(ir) + " (" + fN(al * 100, 1) + "%)"; }
+      else if (p.t === "acao" && /^divid/i.test(p.tipo) && divMes[p.tk.slice(0, 4) + "|" + (p.pag || p.com).slice(0, 7)] > 50000) { ir = p.rec * 0.10; txt = "−" + fR(ir) + " (10%)"; }
+      else if (/^(amort|restit)/i.test(p.tipo)) { txt = "–"; }
+      p.ir = ir; p.liq = p.rec - ir; p.irTxt = txt;
+    });
+  }
   function msg(t) { $("cart-msg").textContent = t || ""; }
   var fN = function (v, c) { return (v == null || isNaN(v)) ? "–" : v.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c }); };
   var fR = function (v) { return v == null ? "–" : "R$ " + fN(v, 2); };
@@ -191,7 +210,7 @@
       var s = a.s || (a.t === "fii" ? "Outros" : "Sem setor");
       setores[a.t][s] = (setores[a.t][s] || 0) + v;
       (a.pv || []).forEach(function (p) {
-        if ((p[1] && p[1] >= hoje) || p[0] >= hoje) prov.push({ tk: x.tk, u: a.u, com: p[0], pag: p[1], v: p[2], tipo: p[3], rec: p[2] * x.q });
+        if ((p[1] && p[1] >= hoje) || p[0] >= hoje) prov.push({ tk: x.tk, t: a.t, u: a.u, com: p[0], pag: p[1], v: p[2], tipo: p[3], rec: p[2] * x.q });
       });
       Object.keys(a.m || {}).forEach(function (m) {
         var d = porMes[m] = porMes[m] || { tot: 0, pago: 0, receber: 0 };
@@ -204,14 +223,20 @@
       linhas.push({ x: x, a: a, v: v });
     });
     linhas.sort(function (p, q) { return q.v - p.v; });
+    // Fiagro e FI-Infra entram no grupo dos fundos: os rótulos deixam de dizer só "FIIs"
+    var comOutros = linhas.some(function (l) { return l.a.t === "fii" && l.a.k; });
+    NOME_TIPO.fii = comOutros ? "FIIs e fundos" : "FIIs";
 
+    impostos(prov);
     // resumo
-    var aReceber = prov.filter(function (p) { return p.pag && p.pag >= hoje; }).reduce(function (s, p) { return s + p.rec; }, 0);
+    var aRec = prov.filter(function (p) { return p.pag && p.pag >= hoje; });
+    var aReceber = aRec.reduce(function (s, p) { return s + p.rec; }, 0);
+    var aReceberLiq = aRec.reduce(function (s, p) { return s + p.liq; }, 0);
     prov.sort(function (p, q) { return (p.pag || p.com).localeCompare(q.pag || q.com); });
     var prox = prov.filter(function (p) { return p.pag && p.pag >= hoje; })[0];
     $("cart-valor").textContent = fR(total);
     var nT = function (t) { return linhas.filter(function (l) { return l.a.t === t; }).length; };
-    var NOME1 = { acao: ["ação", "ações"], fii: ["FII", "FIIs"], bdr: ["BDR", "BDRs"] };
+    var NOME1 = { acao: ["ação", "ações"], fii: comOutros ? ["fundo", "fundos"] : ["FII", "FIIs"], bdr: ["BDR", "BDRs"] };
     $("cart-composicao").textContent = ["acao", "fii", "bdr"].filter(function (t) { return nT(t); })
       .map(function (t) { return nT(t) + " " + NOME1[t][nT(t) === 1 ? 0 : 1]; }).join(" · ");
     var kpi = function (rot, val, sub, cheio) {
@@ -220,14 +245,14 @@
     var noDia = prox ? prov.filter(function (p) { return p.pag === prox.pag; }) : [];
     $("cart-resumo").innerHTML = kpi("Renda em 12 meses", fC(renda), "proventos com data-com em 12 meses", fR(renda)) +
       kpi("Dividend yield", total ? fN(renda / total * 100, 2) + "%" : "–", "renda 12m ÷ valor") +
-      kpi("A receber", fC(aReceber), "proventos já anunciados", fR(aReceber)) +
+      kpi("A receber (líquido)", fC(aReceberLiq), aReceber - aReceberLiq > 0.005 ? "−" + fC(aReceber - aReceberLiq) + " de IR" : "anunciados · sem IR na fonte", "Líquido " + fR(aReceberLiq) + " · bruto " + fR(aReceber) + " · IR " + fR(aReceber - aReceberLiq)) +
       kpi("Próximo pagamento", prox ? fDc(prox.pag) : "–", prox ? noDia.map(function (p) { return p.tk; }).filter(function (v, i, s) { return s.indexOf(v) === i; }).slice(0, 3).join(", ") +
-        " · " + fC(noDia.reduce(function (s, p) { return s + p.rec; }, 0)) : "nada anunciado");
+        " · " + fC(noDia.reduce(function (s, p) { return s + p.liq; }, 0)) + " líq." : "nada anunciado");
 
     // gráficos de rosca
     var gr = rosca("Carteira por tipo", ["acao", "fii", "bdr"].filter(function (t) { return porTipo[t] > 0; })
       .map(function (t) { return { rot: NOME_TIPO[t], v: porTipo[t], cor: COR_TIPO[t] }; }), ["total", fC(total)]);
-    [["acao", "Ações por setor"], ["fii", "FIIs por segmento"], ["bdr", "BDRs por setor"]].forEach(function (z) {
+    [["acao", "Ações por setor"], ["fii", comOutros ? "Fundos por segmento" : "FIIs por segmento"], ["bdr", "BDRs por setor"]].forEach(function (z) {
       if (porTipo[z[0]] > 0) gr += rosca(z[1], fatiasPor(setores[z[0]], 5), [NOME1[z[0]][1], fC(porTipo[z[0]])]);
     });
     $("cart-graficos").innerHTML = gr;
@@ -247,17 +272,17 @@
     $("cart-mensal").innerHTML = barras(meses.some(function (k) { return porMes[k].tot > 0; }) ? meses : [], porMes);
 
     // próximos proventos (5 primeiros)
-    $("cart-prov").innerHTML = tabela(["Papel", "Tipo", "Data-com", "Pagamento", "Por cota", "Você recebe"], prov.map(function (p) {
-      return '<tr><td><a href="' + p.u + '">' + p.tk + '</a></td><td>' + esc(p.tipo) + '</td><td>' + fD(p.com) + (p.com >= hoje ? ' <span class="tag av">à frente</span>' : '') +
-        '</td><td>' + fD(p.pag) + '</td><td>R$ ' + fN(p.v, 4) + '</td><td><strong>' + fR(p.rec) + '</strong></td></tr>';
-    }), "prov", 5, "Nenhum provento anunciado com pagamento à frente para os seus papéis.");
+    $("cart-prov").innerHTML = tabela(["Papel", "Pagamento", "Líquido", "IR", "Bruto", "Tipo", "Data-com", "Por cota"], prov.map(function (p) {
+      return '<tr><td><a href="' + p.u + '">' + p.tk + '</a></td><td>' + fD(p.pag) + '</td><td><strong>' + fR(p.liq) + '</strong></td><td class="cart-ir">' + p.irTxt + '</td><td>' + fR(p.rec) +
+        '</td><td>' + esc(p.tipo) + '</td><td>' + fD(p.com) + (p.com >= hoje ? ' <span class="tag av">à frente</span>' : '') + '</td><td>R$ ' + fN(p.v, 4) + '</td></tr>';
+    }), "prov", 5, "Nenhum provento anunciado com pagamento à frente para os seus papéis.") + (prov.length ? NOTA_IR : "");
 
     // seus papéis, por tipo (5 primeiros de cada, por valor)
     $("cart-pos").innerHTML = ["acao", "fii", "bdr"].map(function (t) {
       var ls = linhas.filter(function (l) { return l.a.t === t; });
       if (!ls.length) return "";
       var vt = ls.reduce(function (s, l) { return s + l.v; }, 0), rt = ls.reduce(function (s, l) { return s + (l.a.r12 || 0) * l.x.q; }, 0);
-      return '<h3 class="cart-tipo"><span class="cart-bola" style="background:' + COR_TIPO[t] + '"></span>' + (t === "fii" ? "FIIs (fundos imobiliários)" : NOME_TIPO[t]) +
+      return '<h3 class="cart-tipo"><span class="cart-bola" style="background:' + COR_TIPO[t] + '"></span>' + (t === "fii" ? (comOutros ? "FIIs, Fiagros e FI-Infra" : "FIIs (fundos imobiliários)") : NOME_TIPO[t]) +
         ' <span class="sm">' + fR(vt) + ' · ' + fN(total ? vt / total * 100 : null, 1) + '% da carteira · DY ' + (vt ? fN(rt / vt * 100, 1) : "–") + '% · renda 12m ' + fR(rt) + '</span></h3>' +
         tabela(["Papel", "Quantidade", "Preço", "Valor", "% da carteira", "DY 12m", "Renda 12m", ""], ls.map(function (l) {
           return '<tr><td><a href="' + l.a.u + '"><strong>' + l.x.tk + '</strong></a><br><span class="sm">' + esc(l.a.n) + '</span></td>' +

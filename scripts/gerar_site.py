@@ -543,22 +543,23 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "25"
+CSS_V = "26"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
 ABAS_TIPO = {"rankings": (("Ações", "/rankings/"), ("FIIs", "/fiis/rankings/"), ("BDRs", "/bdrs/rankings/")),
-             "filtro": (("Ações", "/filtro/"), ("FIIs", "/fiis/filtro/"), ("BDRs", "/bdrs/filtro/"))}
+             "filtro": (("Ações", "/filtro/"), ("FIIs", "/fiis/filtro/"), ("Fiagros", "/fiagros/filtro/"), ("FI-Infra", "/fi-infra/filtro/"), ("BDRs", "/bdrs/filtro/"))}
+FUNDOS_BASES = ("/fiis/", "/fiagros/", "/fi-infra/", "/bdrs/")
 
 
 def abas_tipo(caminho: str) -> str:
     secao = "filtro" if caminho.endswith("/filtro/") else "rankings" if "/rankings/" in caminho else None
     if not secao:
         return ""
-    atual = "/fiis/" if caminho.startswith("/fiis/") else "/bdrs/" if caminho.startswith("/bdrs/") else "/"
+    atual = next((b for b in FUNDOS_BASES if caminho.startswith(b)), "/")
     itens = []
     for nome, url in ABAS_TIPO[secao]:
-        on = (url.startswith(atual) if atual != "/" else not url.startswith(("/fiis/", "/bdrs/")))
+        on = (url.startswith(atual) if atual != "/" else not url.startswith(FUNDOS_BASES))
         itens.append(f'<a href="{url}"{" aria-current=\"page\"" if on else ""}>{nome}</a>')
     rot = "Rankings de" if secao == "rankings" else "Filtrar"
     return f'<nav class="abas-tipo" aria-label="{rot} ações, FIIs ou BDRs">{"".join(itens)}</nav>'
@@ -2004,7 +2005,7 @@ def escrever(saida: Path, caminho: str, conteudo: str):
     if PREFIXO and destino.suffix == ".html":
         conteudo = re.sub(r'(href|src|data-indice)="/(?!/)', lambda m: f'{m.group(1)}="{PREFIXO}/', conteudo)
     if PREFIXO and destino.name == "busca.json":
-        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/').replace('"/fiis/', f'"{PREFIXO}/fiis/')
+        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/').replace('"/fiis/', f'"{PREFIXO}/fiis/').replace('"/fiagros/', f'"{PREFIXO}/fiagros/').replace('"/fi-infra/', f'"{PREFIXO}/fi-infra/')
     destino.write_text(conteudo, encoding="utf-8")
 
 
@@ -2046,11 +2047,11 @@ def gerar(saida: Path) -> int:
         paginas.append(f"/acionistas/{g['slug']}/")
     from gerar_bdr import gerar_bdrs
     bdrs = gerar_bdrs(B, saida, paginas, escrever)
-    from gerar_fii import gerar_fiis
+    from gerar_fii import gerar_fiis, url_tk as gf_url
     fiis = gerar_fiis(B, saida, paginas, escrever)
     from gerar_carteira import gerar_carteira
     gerar_carteira(B, saida, paginas, escrever, acoes, bdrs, fiis)
-    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], f"/fiis/{tk.lower()}/"] for tk in fiis] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
+    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], gf_url(B, tk)] for tk in fiis] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
     escrever(saida, "/busca.json", json.dumps(busca, ensure_ascii=False, separators=(",", ":")))
     hoje = dt.date.today().isoformat()
     escrever(saida, "/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'

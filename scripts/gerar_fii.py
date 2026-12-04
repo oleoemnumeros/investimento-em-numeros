@@ -21,6 +21,18 @@ PALAVRAS = [("Shoppings", r"shopping|mall|outlet"), ("Logística", r"galp[aã]o|
             ("Varejo", r"loja|supermercado|varejo|atacad|assa[ií]|carrefour|p[aã]o de a[cç]"),
             ("Educacional", r"escola|universidade|faculdade|campus|col[eé]gio"), ("Residencial", r"residencial|apartament")]
 LIQ_RANKING_FII = 500_000
+# Fundos do mesmo robô: FIIs, Fiagros e FI-Infra (campo "classe" em fiis.json.gz; sem o campo, é FII)
+CLASSES = {"fii": {"base": "/fiis/", "sigla": "FII", "plural": "FIIs", "fonte": "informe mensal"},
+           "fiagro": {"base": "/fiagros/", "sigla": "Fiagro", "plural": "Fiagros", "fonte": "informe mensal do Fiagro"},
+           "infra": {"base": "/fi-infra/", "sigla": "FI-Infra", "plural": "FI-Infra", "fonte": "informe diário"}}
+
+
+def classe_de(B, c) -> str:
+    return (B.fii.get(c) or {}).get("classe") or "fii"
+
+
+def url_tk(B, tk) -> str:
+    return CLASSES[classe_de(B, B.fii_tk.get(tk))]["base"] + tk.lower() + "/"
 
 
 def r_(v, c=4):
@@ -44,7 +56,7 @@ def mensal(B, c):
 def ultimo(B, c, campo="vp_cota", ate=None):
     """Último mês com o campo preenchido (até a data `ate`, contando que o informe sai ~45 dias depois do mês)."""
     lim = None
-    if ate:
+    if ate and classe_de(B, c) != "infra":   # FI-Infra: informe diário, sem a defasagem do mensal
         lim = (dt.date.fromisoformat(ate) - dt.timedelta(days=45)).isoformat()[:7]
     for mes, d in reversed(mensal(B, c)):
         if lim and mes > lim:
@@ -56,6 +68,8 @@ def ultimo(B, c, campo="vp_cota", ate=None):
 
 def tipo_fundo(B, c):
     """Tijolo, papel, fundo de fundos ou híbrido, pela composição do ativo no último informe mensal."""
+    if classe_de(B, c) != "fii":
+        return CLASSES[classe_de(B, c)]["sigla"]
     corr = B.fii_corr.get((B.fii[c].get("tickers") or [""])[0], {})
     if corr.get("tipo"):
         return corr["tipo"]
@@ -83,6 +97,8 @@ def segmento(B, c):
     corr = B.fii_corr.get(tk, {})
     if corr.get("segmento"):
         return corr["segmento"]
+    if classe_de(B, c) != "fii":
+        return f.get("segmento") or "Outros"
     seg = (f.get("segmento") or "").strip()
     tp = tipo_fundo(B, c)
     if seg.lower() not in GENERICOS and tp not in ("Papel", "Fundo de fundos"):
@@ -217,7 +233,7 @@ def resumo(B, tk):
     for mes, d in mensal(B, c):
         if mes <= (dt.date.fromisoformat(B.ult_pregao) - dt.timedelta(days=365 + 45)).isoformat()[:7] and d.get("cotistas"):
             cot_ant = d["cotistas"]
-    x = {"tk": tk, "cnpj": c, "nome": curto(f["nome"]), "nome_completo": f["nome"], "tipo": tipo_fundo(B, c), "segmento": segmento(B, c),
+    x = {"tk": tk, "cnpj": c, "nome": curto(f["nome"]) if classe_de(B, c) == "fii" else (B.fii_corr.get(tk, {}).get("nome") or curto_outros(f["nome"], classe_de(B, c), f.get("segmento") or "")), "nome_completo": f["nome"], "tipo": tipo_fundo(B, c), "segmento": segmento(B, c),
          "preco": preco, "dy": dy, "tot12": tot12, "vp": vp, "mes_vp": mes_vp, "pvp": pvp, "pl": ml.get("pl") if ml else None,
          "cotistas": mc.get("cotistas") if mc else None, "cotistas_ant": cot_ant, "ult": ult, "txa": txa if txa else None, "vac": vac,
          "meses_pagos": meses_pagos, "liq": liq, "hist": hist, "rend": rend, "ifix": B.ifix.get(tk)}
@@ -230,6 +246,21 @@ def resumo(B, tk):
     x["cot12"] = ((x["cotistas"] / cot_ant - 1) * 100) if x["cotistas"] and cot_ant else None
     _CACHE[tk] = x
     return x
+
+
+def curto_outros(nome: str, cl: str, seg: str = "") -> str:
+    """Nome curto de Fiagro e FI-Infra: corta no primeiro "FI", "FIC", "Fundo", "Fiagro"... (ex.: "Sparta Infra FI em Cotas..." -> "Sparta Infra")."""
+    n = re.sub(r"^(CLASSE \w+ DE COTAS (DO|DA|DE) |FUNDO DE INVESTIMENTO )", "", (nome or "").upper().strip())
+    n = re.split(r"\s+-\s+|-FUNDO\b|\s(FI|FIF|FIC|FC|CIC|FUNDO|FDO|FIAGRO|FI-INFRA|FIAGRO-IMOBILI[ÁA]RIO|FIAGRO-DIREITOS|RESPONSABILIDADE|RESP|LTDA|R\.)\b", n)[0].strip(" -")
+    n = re.sub(r"(\s(DO|DA|DE|DOS|DAS))+$", "", re.sub(r"(\s\w{1,2}\.)+$", "", n))   # abreviações soltas no fim ("CAPITANIA AGRO S.", "RECEBÍVEIS DO A.")
+    if not n or n.startswith("FIAGRO"):
+        n = re.sub(r"\bFIAGRO\b", "", (nome or "").upper()).strip(" -")[:30]
+    t = n.title()
+    for a, b in ((" De ", " de "), (" Do ", " do "), (" Da ", " da "), (" E ", " e "), ("Btg", "BTG"), ("Cdi", "CDI"), ("Ii", "II"), ("Usd", "USD"), ("Xp ", "XP "), ("Jgp", "JGP"), ("Brb", "BRB"), ("Fg ", "FG "), (" Cra", " CRA"), ("Az ", "AZ ")):
+        t = t.replace(a, b)
+    if len(t.split()) == 1:   # só o nome da gestora: completa com o tipo
+        t += " Infra" + (" CDI" if "CDI" in seg else "") if cl == "infra" else " Agro"
+    return t
 
 
 def curto(nome: str) -> str:
@@ -246,9 +277,9 @@ def curto(nome: str) -> str:
     return t
 
 
-def fiis_com_pagina(B) -> list:
+def fiis_com_pagina(B, classe="fii") -> list:
     lim = (dt.date.fromisoformat(B.ult_pregao) - dt.timedelta(days=30)).isoformat()
-    return sorted(tk for tk in B.fii_tk if B.serie(tk) and B.serie(tk)[-1][0] >= lim)
+    return sorted(tk for tk in B.fii_tk if classe_de(B, B.fii_tk[tk]) == classe and B.serie(tk) and B.serie(tk)[-1][0] >= lim)
 
 
 # ---------------------------------------------------------------- pedaços da página
@@ -381,12 +412,17 @@ def bloco_papel(B, x) -> str:
     _, d = ultimo(B, x["cnpj"], "investido")
     comp = {}
     if d:
-        for k, n in (("imoveis", "Imóveis"), ("cri", "CRI e CRA"), ("lci", "LCI e LCA"), ("fii", "Cotas de outros FIIs"), ("caixa", "Caixa e renda fixa")):
+        rural = classe_de(B, x["cnpj"]) == "fiagro"
+        for k, n in (("imoveis", "Imóveis rurais" if rural else "Imóveis"), ("cri", "CRI e CRA"), ("lci", "LCI e LCA"), ("fii", "Cotas de outros FIIs"), ("caixa", "Caixa e renda fixa")):
             if d.get(k):
                 comp[n] = d[k]
         soc = sum(v for k, v in at.items() if "Socied" in k)
         if soc:
             comp["Imóveis em sociedades (SPEs)"] = soc
+    if classe_de(B, x["cnpj"]) == "fiagro" and d and d.get("investido"):   # no Fiagro, o resto do investido é crédito do agro (CRA e outros)
+        resto = d["investido"] - sum(v for k, v in comp.items() if k != "Caixa e renda fixa")
+        if resto > 0:
+            comp["Crédito do agro e outros"] = resto
     tot = sum(comp.values())
     if not tot:
         return ""
@@ -529,6 +565,8 @@ def pg_fii(B, tk: str) -> str:
     x = resumo(B, tk)
     c = x["cnpj"]
     f = B.fii[c]
+    cl = classe_de(B, c)
+    K = CLASSES[cl]
     s = B.serie_ajustada(tk)
     hoje_var = (s[-1][1] / s[-2][1] - 1) * 100 if len(s) >= 2 and s[-2][1] else None
     ult = x["ult"]
@@ -540,23 +578,35 @@ def pg_fii(B, tk: str) -> str:
     ultl = (f'<p class="ibov-linha">Último rendimento: <strong>R$ {nf(ult["valor"], 4)} por cota</strong> · data-com {data_br(ult["com"])}'
             f'{" · pagamento " + data_br(ult["pag"]) if ult.get("pag") else ""} · {pct(x["dym"], 2)} do preço de hoje</p>') if ult else ""
     hero = f"""<section class="cd hero"><div>
-<p class="eyebrow">FII · {esc(x['tipo'])} · {esc(x['segmento'])}</p>
+<p class="eyebrow">{K['sigla']}{' · ' + esc(x['tipo']) if cl == 'fii' else ''} · {esc(x['segmento'])}</p>
 <h1>{esc(tk)} <span>{esc(x['nome'])}</span></h1>
 <div class="preco"><strong>{brl(x['preco']) if x['preco'] else '–'}</strong>{f'<span class="{"up" if hoje_var > 0 else "dn"}">{"▲" if hoje_var > 0 else "▼"} {pct(abs(hoje_var), 1)} no dia</span>' if hoje_var else ''}</div>
 <div class="chips">{chip(var_pct(s, 30), 'mês')}{chip(var_pct(s, 365), '12 meses')}<span class="chip">fechamento de {data_br(B.ult_pregao)}</span></div>
 {ultl}{ifix}
 </div><div class="acoes-btn"><button type="button" class="btn" data-carteira="{esc(tk)}">+ Minha carteira</button></div></section>"""
 
-    ficha = [("Nome", esc(f["nome"])), ("CNPJ", esc(c)), ("Tipo", esc(x["tipo"]) + ' <span class="sm">(pela composição do ativo)</span>'),
-             ("Segmento", esc(x["segmento"])), ("Gestão", esc(f.get("gestao") or "–")), ("Administrador", esc((f.get("admin") or "–").title())),
-             ("Público-alvo", esc((f.get("publico") or "–").capitalize())), ("Início", data_br(f.get("inicio") or "")), ("Prazo", esc(f.get("prazo") or "–"))]
+    if cl == "fii":
+        ficha = [("Nome", esc(f["nome"])), ("CNPJ", esc(c)), ("Tipo", esc(x["tipo"]) + ' <span class="sm">(pela composição do ativo)</span>'),
+                 ("Segmento", esc(x["segmento"])), ("Gestão", esc(f.get("gestao") or "–")), ("Administrador", esc((f.get("admin") or "–").title())),
+                 ("Público-alvo", esc((f.get("publico") or "–").capitalize())), ("Início", data_br(f.get("inicio") or "")), ("Prazo", esc(f.get("prazo") or "–"))]
+    else:
+        ficha = [("Nome", esc(f["nome"])), ("CNPJ", esc(c)), ("Tipo", K["sigla"]), ("Segmento", esc(x["segmento"])),
+                 ("Gestor", esc((f.get("gestor") or "–").title())), ("Administrador", esc((f.get("admin") or "–").title())),
+                 ("Público-alvo", esc((f.get("publico") or "–").capitalize())), ("Início", data_br(f.get("inicio") or ""))]
+        if f.get("indicador"):
+            ficha.append(("Referência de desempenho", esc(f["indicador"])))
     if f.get("site"):
         site = f["site"] if f["site"].startswith("http") else "https://" + f["site"]
         ficha.append(("Site do administrador", f'<a href="{esc(site)}" rel="nofollow noopener">{esc(site.split("//")[-1].rstrip("/"))}</a>'))
+    nota_sobre = {"fii": "Cadastro do informe mensal à CVM. Tipo: tijolo quando 60% ou mais do que o fundo investiu está em imóveis; papel, em CRI e LCI; "
+                         "fundo de fundos, em cotas de outros FIIs; híbrido nos demais casos.",
+                  "fiagro": "Cadastro do informe mensal do Fiagro à CVM. Segmento: terras agrícolas quando metade ou mais do investido está em imóveis rurais; "
+                            "crédito do agro (CRA e outros títulos) nos demais casos.",
+                  "infra": "Cadastro de fundos da CVM. FI-Infra (Lei 12.431) investe em debêntures incentivadas de projetos de infraestrutura; "
+                           "o segmento diz se a carteira acompanha o CDI ou a inflação (IPCA)."}[cl]
     sobre = (f'<details class="cd sobre"><summary><h2>Sobre o fundo</h2><span class="sm">cadastro, gestão e administrador</span></summary>'
              f'<dl class="ficha">{"".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in ficha)}</dl>'
-             f'<p class="sm">Cadastro do informe mensal à CVM. Tipo: tijolo quando 60% ou mais do que o fundo investiu está em imóveis; papel, em CRI e LCI; '
-             f'fundo de fundos, em cotas de outros FIIs; híbrido nos demais casos.</p></details>')
+             f'<p class="sm">{nota_sobre}</p></details>')
 
     graf = (f'<section class="cd"><div class="cab"><h2>Cotação</h2>{gs.seletor_periodo()}</div>'
             f'<p class="sm">Fechamento na B3, ajustado por desdobramentos e grupamentos (rendimentos não).</p>'
@@ -564,7 +614,9 @@ def pg_fii(B, tk: str) -> str:
     it = [("DY 12 meses", pct(x["dy"])), ("P/VP", mult(x["pvp"], 2)), ("Valor patrimonial por cota", brl(x["vp"]) if x["vp"] else "–"),
           ("Rendimento nos últimos 12 meses", brl(x["tot12"], 2) if x["tot12"] else "–"), ("Patrimônio líquido", brl_abrev(x["pl"]) if x["pl"] else "–"),
           ("Cotistas", nf(x["cotistas"], 0) if x["cotistas"] else "–"), ("Liquidez diária", brl_abrev(x["liq"]) if x["liq"] else "–"),
-          ("Taxa de administração (12m)", pct(x["txa"], 2) + " do PL" if x["txa"] else "–")]
+          ("Taxa de administração (12m)" if cl == "fii" else "Taxas de administração e gestão (12m)", pct(x["txa"], 2) + " do PL" if x["txa"] else "–")]
+    if cl == "infra":
+        it = [i for i in it if not i[0].startswith("Taxa")]
     if x["tipo"] == "Tijolo" and x["vac"] is not None:
         it.append(("Vacância (ponderada pela receita)", pct(x["vac"], 1)))
     it.append(("Meses com rendimento (12m)", f'{x["meses_pagos"]} de 12'))
@@ -572,11 +624,12 @@ def pg_fii(B, tk: str) -> str:
     hist = x["hist"]
     termos = (gs.termometro(x["pvp"], hist, "P/VP", fmt=lambda v: mult(v, 2), lo=0.05, hi=10, chave=1)
               + gs.termometro(x["dy"], [h for h in hist if h[2]], "Dividend yield (12m)", fmt=pct, lo=0, hi=40, alto_bom=True, chave=2))
-    indic = (f'<section class="cd"><h2>Indicadores</h2><p class="sm">Preço de {data_br(B.ult_pregao)}; patrimônio e cotas do informe mensal de {mes_br(x["mes_vp"])}; '
-             f'rendimentos da B3 (amortizações não entram no DY). Taxa de administração: despesa com a taxa nos últimos 12 informes ÷ patrimônio.</p>'
+    indic = (f'<section class="cd"><h2>Indicadores</h2><p class="sm">Preço de {data_br(B.ult_pregao)}; patrimônio e cotas do {K["fonte"]} de {mes_br(x["mes_vp"])}'
+             f'{" (fim do mês)" if cl == "infra" else ""}; rendimentos da B3 (amortizações não entram no DY).'
+             f'{" Taxa de administração: despesa com a taxa nos últimos 12 informes ÷ patrimônio." if cl != "infra" else ""}</p>'
              f'<div class="inds">{tiles}</div>'
              + (f'<h3 class="termo-tit">Termômetros: hoje contra a história do próprio fundo</h3><p class="sm">Cada barra vai do menor ao maior valor mensal '
-                f'dos últimos 10 anos; o traço é hoje. Não diz se o fundo está barato ou caro.</p>{termos}' if termos else "") + '</section>')
+                f'{"dos últimos 10 anos" if cl == "fii" else "desde o primeiro informe com dados"}; o traço é hoje. Não diz se o fundo está barato ou caro.</p>{termos}' if termos else "") + '</section>')
 
     hg = ""
     pts_pvp = [(h[0], h[1]) for h in hist if h[1]]
@@ -596,25 +649,31 @@ def pg_fii(B, tk: str) -> str:
     papel = bloco_papel(B, x)
     meio = f'<div class="g2">{gcot}{papel}</div>' if gcot or papel else ""
     pares = pares_fii(B, x)
-    corpo = (f'<p class="sm migalha"><a href="/fiis/">FIIs</a> › {esc(tk)}</p>{hero}{sobre}<div class="g2">{graf}{indic}</div>'
+    corpo = (f'<p class="sm migalha"><a href="{K["base"]}">{K["plural"]}</a> › {esc(tk)}</p>{hero}{sobre}<div class="g2">{graf}{indic}</div>'
              f'{bloco_rendimentos(B, x)}{calculadora(x)}{hg}{meio}{bloco_resultado(B, x)}{bloco_imoveis(B, x)}{bloco_docs(B, x)}{pares}')
-    desc = (f"{tk} ({x['nome']}): cotação, dividend yield, P/VP, rendimentos mês a mês, imóveis, cotistas e documentos. Dados da B3 e da CVM.")
-    return gs.pagina(B, f"/fiis/{tk.lower()}/", f"{tk}: rendimentos, DY, P/VP e imóveis do {x['nome']}", desc, corpo, "/fiis/")
+    if cl == "fii":
+        desc = (f"{tk} ({x['nome']}): cotação, dividend yield, P/VP, rendimentos mês a mês, imóveis, cotistas e documentos. Dados da B3 e da CVM.")
+        tit = f"{tk}: rendimentos, DY, P/VP e imóveis do {x['nome']}"
+    else:
+        desc = (f"{tk} ({x['nome']}), {K['sigla']}: cotação, dividend yield, P/VP, rendimentos mês a mês, patrimônio e cotistas. Dados da B3 e da CVM.")
+        tit = f"{tk}: rendimentos, DY e P/VP do {K['sigla']} {x['nome']}"
+    return gs.pagina(B, f"{K['base']}{tk.lower()}/", tit, desc, corpo, "/fiis/")
 
 
 def pares_fii(B, x) -> str:
     seg = x["segmento"]
-    outros = [resumo(B, t) for t in fiis_com_pagina(B) if t != x["tk"] and resumo(B, t)["segmento"] == seg]
+    cl = classe_de(B, x["cnpj"])
+    outros = [resumo(B, t) for t in fiis_com_pagina(B, cl) if t != x["tk"] and resumo(B, t)["segmento"] == seg]
     outros = sorted(outros, key=lambda y: -(y["pl"] or 0))[:6]
     if not outros:
         return ""
     linhas = ""
     for y in [x] + outros:
-        nome = f'<strong>{y["tk"]}</strong>' if y is x else f'<a href="/fiis/{y["tk"].lower()}/">{y["tk"]}</a>'
+        nome = f'<strong>{y["tk"]}</strong>' if y is x else f'<a href="{url_tk(B, y["tk"])}">{y["tk"]}</a>'
         linhas += (f'<tr{" class=hl" if y is x else ""}><td>{nome}<br><span class="sm">{esc(y["nome"][:28])}</span></td><td>{pct(y["dy"])}</td>'
                    f'<td>{mult(y["pvp"], 2)}</td><td>{brl_abrev(y["pl"]) if y["pl"] else "–"}</td><td>{brl_abrev(y["liq"]) if y["liq"] else "–"}</td></tr>')
     return (f'<section class="cd"><h2>Comparação com o segmento</h2><p class="sm">{esc(seg)} · os maiores fundos do mesmo segmento, por patrimônio</p>'
-            f'<div class="tw"><table class="tb"><thead><tr><th class="nm">FII</th><th>DY 12m</th><th>P/VP</th><th>Patrimônio</th><th>Liquidez</th></tr></thead>'
+            f'<div class="tw"><table class="tb"><thead><tr><th class="nm">{CLASSES[cl]["sigla"]}</th><th>DY 12m</th><th>P/VP</th><th>Patrimônio</th><th>Liquidez</th></tr></thead>'
             f'<tbody>{linhas}</tbody></table></div></section>')
 
 
@@ -626,7 +685,7 @@ def linha(B, tk, pos=None):
     x = resumo(B, tk)
     s = B.serie(tk)
     dia = (s[-1][4] / s[-2][4] - 1) * 100 if len(s) >= 2 and s[-2][4] else None
-    return (f'<tr>{f"<td>{pos}</td>" if pos else ""}<td class="nm"><a href="/fiis/{tk.lower()}/"><strong>{tk}</strong></a><br>'
+    return (f'<tr>{f"<td>{pos}</td>" if pos else ""}<td class="nm"><a href="{url_tk(B, tk)}"><strong>{tk}</strong></a><br>'
             f'<span class="sm">{esc(x["nome"][:30])} · {esc(x["segmento"])}</span></td><td>{brl(x["preco"])}</td>'
             f'<td class="{"up" if (dia or 0) > 0 else "dn" if (dia or 0) < 0 else ""}">{pct(dia, 1, True)}</td><td>{pct(x["dy"])}</td><td>{mult(x["pvp"], 2)}</td>'
             f'<td>{"R$ " + nf(x["ult"]["valor"], 2) if x["ult"] else "–"}</td><td>{brl_abrev(x["pl"]) if x["pl"] else "–"}</td>'
@@ -667,7 +726,8 @@ def pg_lista(B, fiis) -> str:
              '<div class="bg-in"><input id="busca2" type="search" placeholder="Ex.: MXRF11, HGLG11, KNRI11" autocomplete="off" data-indice="/busca.json" data-res="busca2-res" data-so-acoes></div>'
              '<ul id="busca2-res" class="busca-res fixo"></ul>'
              '<p class="sm"><a href="/fiis/agenda/">Agenda de rendimentos do mês</a> · <a href="/fiis/ifix/">Carteira do IFIX</a> · '
-             '<a href="/fiis/filtro/">Filtro de FIIs</a> · <a href="/fiis/rankings/">Rankings de FIIs</a></p></section>')
+             '<a href="/fiis/filtro/">Filtro de FIIs</a> · <a href="/fiis/rankings/">Rankings de FIIs</a> · '
+             '<a href="/fiagros/">Fiagros</a> · <a href="/fi-infra/">FI-Infra</a></p></section>')
     corpo = (f'{graf}{busca}'
              f'<div class="g2"><section class="cd"><h2>Maiores altas do dia</h2><ul class="mini">{lista(altas)}</ul></section>'
              f'<section class="cd"><h2>Maiores baixas do dia</h2><ul class="mini">{lista(baixas)}</ul></section></div>'
@@ -798,7 +858,9 @@ def dados_filtro(B, fiis) -> str:
     return json.dumps({"data": B.ult_pregao, "cols": cols, "linhas": linhas}, ensure_ascii=False, separators=(",", ":"))
 
 
-def pg_filtro(B, fiis) -> str:
+def pg_filtro(B, fiis, cl="fii") -> str:
+    if cl != "fii":
+        return pg_filtro_outros(B, fiis, cl)
     segs = sorted({resumo(B, t)["segmento"] for t in fiis})
     opcoes = ('<optgroup label="Indicadores de hoje">' + "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in FILTRO if not k.endswith(("_p", "_m")))
               + '</optgroup><optgroup label="Comparado com a história do próprio fundo">'
@@ -829,6 +891,90 @@ def pg_filtro(B, fiis) -> str:
              f'<script src="/filtro.js?v={gs.CSS_V}" defer></script>')
     return gs.pagina(B, "/fiis/filtro/", "Filtro de FIIs por DY, P/VP, vacância e cotistas",
                      "Filtre os fundos imobiliários da B3 por dividend yield, P/VP, vacância, taxa de administração, patrimônio, cotistas e liquidez.", corpo, "/fiis/")
+
+
+FILTRO_OUTROS = ("dy", "pvp", "dym", "txa", "pl", "cot", "cot12", "v12", "liq")
+
+
+def pg_filtro_outros(B, tks, cl) -> str:
+    K = CLASSES[cl]
+    segs = sorted({resumo(B, t)["segmento"] for t in tks})
+    campos = [f for f in FILTRO if f[0] in FILTRO_OUTROS and not (cl == "infra" and f[0] == "txa")]
+    opcoes = "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in campos)
+    meta = json.dumps([{"k": k, "r": r, "u": u, "c": c, "a": a} for k, r, u, c, a in FILTRO], ensure_ascii=False)
+    slug = cl if cl != "infra" else "fi-infra"
+    nomes = json.dumps({"ibov": f" {K['plural']}", "todas": f" {K['plural']} com página", "item": K["sigla"], "vazio": f"Nenhum {K['sigla']}",
+                        "csv": f"filtro-{slug}"}, ensure_ascii=False)
+    atalhos = [("DY acima de 12%", "dy=12~"), ("P/VP até 0,9", "pvp=0~0.9"), ("Mais de 10 mil cotistas", "cot=10~"), ("Liquidez acima de R$ 1 mi/dia", "liq=1~")]
+    sobre = ("Fiagros (fundos das cadeias do agronegócio): crédito do agro (CRA) e terras agrícolas" if cl == "fiagro"
+             else "FI-Infra: fundos de debêntures incentivadas de infraestrutura (Lei 12.431)")
+    corpo = (f'<p class="sm migalha"><a href="{K["base"]}">{K["plural"]}</a> › Filtro</p><section class="cd hero"><div><p class="eyebrow">Filtro de {K["plural"]}</p>'
+             f'<h1>Filtre os {K["plural"]} por indicador</h1><p class="lede">{sobre}. DY, P/VP, patrimônio, cotistas e liquidez. '
+             f'Fechamento de {data_br(B.ult_pregao)}.</p></div></section>'
+             f'<section class="cd filtro" id="filtro" data-meta=\'{esc(meta)}\' data-json="/dados/filtro-{slug}.json" data-base="{K["base"]}" data-nomes=\'{esc(nomes)}\' '
+             f'data-cols="dy,pvp,dym,pl,cot,liq" data-padrao="dy,pvp" data-ordem="pl">'
+             f'<div class="f-lin"><label>{K["plural"]}<select id="f-univ"><option value="todas">Todos com página</option></select></label>'
+             f'<label>Segmento<select id="f-setor"><option value="">Todos</option>{"".join(f"<option>{esc(s)}</option>" for s in segs)}</select></label></div>'
+             f'<div id="f-regras"></div>'
+             f'<div class="f-lin"><label>Adicionar filtro<select id="f-add"><option value="">Escolha um indicador…</option>{opcoes}</select></label></div>'
+             f'<p class="sm">Atalhos: ' + " ".join(f'<button type="button" class="chip f-at" data-q="{q}">{esc(r)}</button>' for r, q in atalhos) +
+             ' <button type="button" class="chip f-at" data-q="">Limpar</button></p>'
+             f'<p class="f-tot" id="f-tot" aria-live="polite"></p>'
+             f'<div class="tw"><table class="tb tb-t" id="f-tab"><thead></thead><tbody></tbody></table></div>'
+             f'<p class="sm"><button type="button" class="btn" id="f-csv">Baixar resultado (CSV)</button> '
+             f'<button type="button" class="btn" id="f-link">Copiar link deste filtro</button> <span id="f-msg" class="sm"></span></p>'
+             f'<p class="sm">Toque no título de uma coluna para ordenar. Dados da B3 (preço, rendimentos) e da CVM (patrimônio, cotistas). Sem recomendação de investimento.</p>'
+             f'<noscript><p>O filtro precisa de JavaScript. A lista completa está em <a href="{K["base"]}">{K["plural"]}</a>.</p></noscript></section>'
+             f'<script src="/filtro.js?v={gs.CSS_V}" defer></script>')
+    return gs.pagina(B, f"{K['base']}filtro/", f"Filtro de {K['plural']} por DY, P/VP e cotistas",
+                     f"Filtre os {K['plural']} da B3 por dividend yield, P/VP, patrimônio, cotistas e liquidez.", corpo, "/fiis/")
+
+
+def pg_lista_outros(B, tks, cl) -> str:
+    """Página inicial dos Fiagros ou dos FI-Infra: o que são, altas e baixas do dia e a lista completa por patrimônio."""
+    K = CLASSES[cl]
+    ordem = sorted(tks, key=lambda t: -(resumo(B, t)["pl"] or 0))
+    com_dia = []
+    for tk in tks:
+        sr = B.serie(tk)
+        if len(sr) >= 2 and sr[-2][4] and sr[-1][5] > 200_000:
+            com_dia.append(((sr[-1][4] / sr[-2][4] - 1) * 100, tk))
+    lista = lambda xs: "".join(f'<li><a href="{url_tk(B, t)}"><strong>{t}</strong></a><span class="sm">{esc(resumo(B, t)["nome"][:24])}</span>'
+                               f'<span class="{"up" if v > 0 else "dn"}">{pct(v, 1, True)}</span></li>' for v, t in xs)
+    altas, baixas = sorted(com_dia, reverse=True)[:6], sorted(com_dia)[:6]
+    por_seg = {}
+    for t in tks:
+        por_seg[resumo(B, t)["segmento"]] = por_seg.get(resumo(B, t)["segmento"], 0) + 1
+    segs = " · ".join(f"{k}: {v}" for k, v in sorted(por_seg.items(), key=lambda kv: -kv[1]))
+    liq = "R$ " + nf(B.fii_liq / 1000, 0) + " mil"
+    cab = CAB.replace("<th class=nm>FII</th>", f"<th class=nm>{K['sigla']}</th>")
+    if cl == "fiagro":
+        h1, lede = "Fiagros: rendimentos, DY e P/VP", "Fundos das cadeias do agronegócio negociados na B3"
+        texto = ('<h2>O que é Fiagro</h2><p>Fiagro é o fundo de investimento nas cadeias produtivas agroindustriais. Os negociados na bolsa investem, '
+                 'na maioria, em crédito do agro (CRA e outros títulos de produtores e empresas do setor) e, alguns, em terras agrícolas arrendadas. '
+                 'Como os FIIs, distribuem a maior parte do resultado, em geral todo mês.</p>'
+                 '<p>Para a pessoa física, os rendimentos são isentos de imposto de renda quando o fundo tem pelo menos 100 cotistas, é negociado em bolsa '
+                 'e o investidor tem menos de 10% das cotas. Os números vêm do informe mensal que o Fiagro entrega à CVM (publicado desde maio de 2025) '
+                 'e da B3 (cotação e rendimentos). Nada aqui é recomendação de investimento.</p>')
+    else:
+        h1, lede = "FI-Infra: rendimentos, DY e P/VP", "Fundos de debêntures incentivadas de infraestrutura negociados na B3"
+        texto = ('<h2>O que é FI-Infra</h2><p>FI-Infra é o fundo que investe em debêntures incentivadas (Lei 12.431), títulos de dívida que financiam projetos de '
+                 'infraestrutura: energia, saneamento, rodovias, portos. Os listados na bolsa distribuem rendimentos, em geral todo mês. Alguns acompanham o CDI; '
+                 'outros, a inflação (IPCA) mais juros.</p>'
+                 '<p>Para a pessoa física, os rendimentos e o ganho na venda das cotas são isentos de imposto de renda. O valor patrimonial da cota vem do '
+                 'informe diário que o fundo entrega à CVM; cotação e rendimentos, da B3. Nada aqui é recomendação de investimento.</p>')
+    corpo = (f'<section class="cd hero"><div><p class="eyebrow">{K["plural"]}</p><h1>{h1}</h1>'
+             f'<p class="lede">{lede}: {len(tks)} fundos com pelo menos {liq} negociados por dia, do maior patrimônio para o menor. Fechamento de {data_br(B.ult_pregao)}.</p>'
+             f'<p class="sm">{segs}</p><p class="sm"><a href="{K["base"]}filtro/">Filtrar {K["plural"]} por indicador</a> · <a href="/fiis/">FIIs</a> · '
+             + (f'<a href="/fi-infra/">FI-Infra</a>' if cl == "fiagro" else f'<a href="/fiagros/">Fiagros</a>') + '</p></div></section>'
+             + (f'<div class="g2"><section class="cd"><h2>Maiores altas do dia</h2><ul class="mini">{lista(altas)}</ul></section>'
+                f'<section class="cd"><h2>Maiores baixas do dia</h2><ul class="mini">{lista(baixas)}</ul></section></div>' if com_dia else "")
+             + f'<section class="cd"><h2>Todos os {K["plural"]}</h2><p class="sm">DY: rendimentos dos últimos 12 meses ÷ preço. P/VP: preço ÷ valor patrimonial por cota. '
+             f'Só fundos com giro acima de R$ 200 mil entram nas altas e baixas.</p>'
+             f'<div class="tw"><table class="tb"><thead><tr>{cab}</tr></thead><tbody>{"".join(linha(B, t) for t in ordem)}</tbody></table></div></section>'
+             f'<section class="cd texto">{texto}</section>')
+    desc = (f"Todos os {K['plural']} da B3 com preço, dividend yield, P/VP, último rendimento, patrimônio e liquidez, atualizados a cada pregão.")
+    return gs.pagina(B, K["base"], f"{h1} de todos os fundos da B3", desc, corpo, "/fiis/")
 
 
 RANKINGS = [
@@ -932,4 +1078,19 @@ def gerar_fiis(B, saida, paginas: list, escrever) -> list:
     for tk in fiis:
         escrever(saida, f"/fiis/{tk.lower()}/", pg_fii(B, tk))
         paginas.append(f"/fiis/{tk.lower()}/")
-    return fiis
+    todos = list(fiis)
+    for cl in ("fiagro", "infra"):   # Fiagros e FI-Infra: lista, filtro e uma página por fundo
+        tks = fiis_com_pagina(B, cl)
+        if not tks:
+            continue
+        K = CLASSES[cl]
+        slug = cl if cl != "infra" else "fi-infra"
+        escrever(saida, K["base"], pg_lista_outros(B, tks, cl))
+        escrever(saida, f"{K['base']}filtro/", pg_filtro(B, tks, cl))
+        escrever(saida, f"/dados/filtro-{slug}.json", dados_filtro(B, tks))
+        paginas += [K["base"], f"{K['base']}filtro/"]
+        for tk in tks:
+            escrever(saida, url_tk(B, tk), pg_fii(B, tk))
+            paginas.append(url_tk(B, tk))
+        todos += tks
+    return todos
