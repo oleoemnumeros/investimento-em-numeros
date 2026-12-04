@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<DadosEconomicoFinanceiros xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<DadosGerais>
+		<NomeFundo>CSHG LOGISTICA - FUNDO DE INVESTIMENTO IMOBILIÁRIO - FII</NomeFundo>
+		<CNPJFundo>11728688000147</CNPJFundo>
+		<NomeAdministrador>CREDIT SUISSE HEDGING - GRIFFO CORRETORA DE VALORES S.A.</NomeAdministrador>
+		<CNPJAdministrador>61809182000130</CNPJAdministrador>
+		<ResponsavelInformacao>Bruno Laskowsky</ResponsavelInformacao>
+		<TelefoneContato>(11) 3701-8600</TelefoneContato>
+		<CodISINCota>BRHGLGCTF004</CodISINCota>
+		<CodNegociacaoCota>HGLG11</CodNegociacaoCota>
+	</DadosGerais>
+	<InformeRendimentos>
+		<Rendimento>
+			<DataAprovacao>2017-05-31</DataAprovacao>
+			<DataBase>2017-05-31</DataBase>
+			<DataPagamento>2017-06-14</DataPagamento>
+			<ValorProventoCota>8.7</ValorProventoCota>
+			<PeriodoReferencia>Maio</PeriodoReferencia>
+			<Ano>2017</Ano>
+			<RendimentoIsentoIR>true</RendimentoIsentoIR>
+		</Rendimento>
+		<Amortizacao tipo=""/>
+	</InformeRendimentos>
+</DadosEconomicoFinanceiros>
