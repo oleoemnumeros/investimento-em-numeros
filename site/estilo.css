@@ -136,10 +136,17 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .familia p a{color:var(--navy);text-decoration:underline;text-underline-offset:3px}
 
 /* FIIs: mapa dos imóveis (cidade) */
-.mapa{width:100%;max-width:520px;height:auto;display:block;margin:8px auto}
-.mapa .uf{fill:#eef2f0;stroke:#fff;stroke-width:1}
-.mapa .uf.on{fill:#d7e8de}
-.mapa .pt{fill:rgba(15,107,66,.5);stroke:#0f6b42;stroke-width:1}
+.mapa-box{display:grid;gap:12px}
+@media(min-width:720px){.mapa-box{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:center}}
+.mapa{width:100%;height:auto;display:block;background:#dbe7ef;border-radius:10px}
+.mapa .uf{fill:#f7f9fa;stroke:#9fb1bd;stroke-width:calc(1px * var(--z,1));stroke-linejoin:round}
+.mapa .uf.on{fill:#e3f0e8}
+.mapa .pt{fill:#0f6b42;fill-opacity:.78;stroke:#fff;stroke-width:calc(1.5px * var(--z,1))}
+.mapa .rot{fill:#0f1d2b;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:calc(3px * var(--z,1));stroke-linejoin:round}
+.mapa-leg{list-style:none;margin:0;padding:0}
+.mapa-leg li{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--fundo)}
+.mapa-leg li b{margin-left:auto}
+.mapa-leg .bol{display:inline-block;border-radius:50%;background:#0f6b42;opacity:.78;flex:none}
 .g2.sem-borda>div{min-width:0}
 .calc-res{font-size:1.05rem;margin-top:8px}
 #calc-renda input{max-width:200px}

@@ -542,12 +542,13 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "16"
+CSS_V = "17"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
+    ativo = "/" if ativo in ("/acoes/", "/ibovespa/") else ativo   # a página inicial é a de ações
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Início"), ("/acoes/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "FIIs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/sobre/", "Sobre")))
+                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "FIIs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
