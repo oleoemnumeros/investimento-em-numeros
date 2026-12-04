@@ -181,3 +181,5 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .cart-barra-fundo div{height:100%;background:var(--verde2)}
 .add-cart{margin:-6px 0 14px;font-size:14px}
 .add-cart a{color:var(--verde);font-weight:600}
+.cart-tipo{margin:18px 0 6px;font-size:18px}
+.cart-tipo .sm{display:block;font-weight:400;color:var(--muted);font-size:13px}

@@ -99,8 +99,9 @@ def pg_carteira(B) -> str:
     corpo = f"""<section class="cd hero"><div><p class="eyebrow">Minha carteira</p><h1>Sua carteira de ações, FIIs e BDRs</h1>
 <p class="lede">Coloque os papéis que você tem e as quantidades. A página mostra quanto vale a carteira, quanto ela rende em dividendos,
 quanto você vai receber nos próximos pagamentos e os fatos relevantes e comunicados recentes dos seus papéis.</p>
-<p class="sm"><strong>Sua carteira fica só neste navegador:</strong> não pedimos cadastro e nada é enviado para nós. Em outro aparelho,
-use "Copiar a lista" e cole lá. Cotações e proventos do fechamento de {gs.data_br(B.ult_pregao)}.</p></div></section>
+<p class="sm"><strong>Sua carteira fica guardada neste navegador:</strong> não pedimos cadastro e nada é enviado para nós. Ela continua aqui
+quando você volta ou quando o site é atualizado. Para garantir (ou levar para outro aparelho), use <strong>"Guardar link da carteira"</strong>
+e salve o link nos favoritos ou mande para você mesmo. Cotações e proventos do fechamento de {gs.data_br(B.ult_pregao)}.</p></div></section>
 <section class="cd" id="cart-montar"><h2>Montar a carteira</h2>
 <form id="cart-form" class="cart-form" autocomplete="off">
 <label>Papel <input id="cart-tk" list="cart-lista" placeholder="Ex.: BBDC4, MXRF11" required maxlength="8" style="text-transform:uppercase"></label>
@@ -112,7 +113,8 @@ use "Copiar a lista" e cole lá. Cotações e proventos do fechamento de {gs.dat
 <p class="sm">Um papel por linha, com a quantidade ao lado (ex.: <code>BBDC4 300</code>). Serve para levar a carteira para outro aparelho.</p>
 <textarea id="cart-texto" rows="6" style="width:100%"></textarea>
 <p><button class="btn" type="button" id="cart-importar">Usar esta lista</button> <button class="btn on" type="button" id="cart-copiar">Copiar a lista</button>
-<button class="btn on" type="button" id="cart-limpar">Apagar a carteira</button></p></details></section>
+<button class="btn on" type="button" id="cart-limpar">Apagar a carteira</button></p></details>
+<p><button class="btn on" type="button" id="cart-link">Guardar link da carteira</button></p></section>
 <div id="cart-saida" hidden>
 <section class="cd"><h2>Resumo</h2><div class="inds" id="cart-resumo"></div>
 <p class="sm">Renda em 12 meses: proventos que cada papel pagou nos últimos 12 meses × a sua quantidade (dividendos e JCP brutos, antes do imposto do JCP).
@@ -120,8 +122,8 @@ Não é promessa de pagamento futuro.</p></section>
 <section class="cd"><h2>Próximos proventos</h2><div class="tw"><table class="tb"><thead><tr><th>Papel</th><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>Por cota</th><th>Você recebe</th></tr></thead>
 <tbody id="cart-prov"></tbody></table></div>
 <p class="sm">Recebe quem tinha o papel no fim do pregão da data-com. A conta usa a quantidade de hoje. JCP tem 15% de imposto retido na fonte; o valor mostrado é bruto.</p></section>
-<section class="cd"><h2>Seus papéis</h2><div class="tw"><table class="tb"><thead><tr><th>Papel</th><th>Quantidade</th><th>Preço</th><th>Valor</th><th>% da carteira</th><th>DY 12m</th><th>Renda 12m</th><th></th></tr></thead>
-<tbody id="cart-pos"></tbody></table></div></section>
+<section class="cd"><h2>Seus papéis</h2><div id="cart-pos"></div>
+<p class="sm">% da carteira: peso do papel no valor total (ações, FIIs e BDRs juntos).</p></section>
 <div class="g2"><section class="cd"><h2>Por setor</h2><div id="cart-setor"></div></section>
 <section class="cd"><h2>Fatos relevantes e comunicados recentes</h2><ul class="docs" id="cart-docs"></ul>
 <p class="sm">Documentos dos últimos {DIAS_DOCS} dias dos seus papéis (CVM e Fundos.NET). Para FIIs, os avisos de rendimento estão em "Próximos proventos".</p></section></div>

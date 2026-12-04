@@ -5,6 +5,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var DADOS = null;
   var cart = ler();
+  var textoEditado = false;   // a pessoa mexeu na caixa de colar: não sobrescrever o que ela digitou
 
   function ler() {
     try { var v = JSON.parse(localStorage.getItem(CHAVE) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
@@ -39,11 +40,11 @@
   function desenhar() {
     var tem = cart.length > 0 && DADOS;
     $("cart-saida").hidden = !tem; $("cart-vazia").hidden = !!tem;
-    $("cart-texto").value = cart.map(function (x) { return x.tk + " " + String(x.q).replace(".", ","); }).join("\n");
+    if (!textoEditado) $("cart-texto").value = cart.map(function (x) { return x.tk + " " + String(x.q).replace(".", ","); }).join("\n");
     if (!tem) return;
-    var A = DADOS.ativos, total = 0, renda = 0, linhas = [], setores = {}, prov = [], docs = [];
+    var A = DADOS.ativos, total = 0, renda = 0, linhas = [], setores = {}, prov = [], docs = [], fora = [];
     cart.forEach(function (x) {
-      var a = A[x.tk]; if (!a) return;
+      var a = A[x.tk]; if (!a) { fora.push(x.tk); return; }
       var v = a.p * x.q; total += v; renda += (a.r12 || 0) * x.q;
       var s = a.t === "fii" ? "FII · " + (a.s || "outros") : a.t === "bdr" ? "BDR · " + (a.s || "exterior") : (a.s || "Outros");
       setores[s] = (setores[s] || 0) + v;
@@ -54,13 +55,24 @@
       linhas.push({ x: x, a: a, v: v });
     });
     linhas.sort(function (p, q) { return q.v - p.v; });
-    $("cart-pos").innerHTML = linhas.map(function (l) {
-      return '<tr><td><a href="' + l.a.u + '"><strong>' + l.x.tk + '</strong></a><br><span class="sm">' + esc(l.a.n) + '</span></td>' +
-        '<td><input class="cart-qtd" data-tk="' + l.x.tk + '" type="number" min="0" step="any" value="' + l.x.q + '" aria-label="Quantidade de ' + l.x.tk + '"></td>' +
-        '<td>' + fR(l.a.p) + '</td><td>' + fR(l.v) + '</td><td>' + fN(total ? l.v / total * 100 : null, 1) + '%</td>' +
-        '<td>' + (l.a.dy == null ? "–" : fN(l.a.dy, 1) + "%") + '</td><td>' + fR((l.a.r12 || 0) * l.x.q) + '</td>' +
-        '<td><button type="button" class="cart-tirar" data-tk="' + l.x.tk + '" aria-label="Tirar ' + l.x.tk + ' da carteira">✕</button></td></tr>';
+    // separado por tipo: ações, FIIs e BDRs, cada um com a sua tabela e o seu subtotal
+    var TIPOS = [["acao", "Ações"], ["fii", "FIIs (fundos imobiliários)"], ["bdr", "BDRs"]];
+    $("cart-pos").innerHTML = TIPOS.map(function (T) {
+      var ls = linhas.filter(function (l) { return l.a.t === T[0]; });
+      if (!ls.length) return "";
+      var vt = ls.reduce(function (s, l) { return s + l.v; }, 0), rt = ls.reduce(function (s, l) { return s + (l.a.r12 || 0) * l.x.q; }, 0);
+      return '<h3 class="cart-tipo">' + T[1] + ' <span class="sm">' + fR(vt) + ' · ' + fN(total ? vt / total * 100 : null, 1) + '% da carteira · DY ' +
+        (vt ? fN(rt / vt * 100, 1) : "–") + '% · renda 12m ' + fR(rt) + '</span></h3>' +
+        '<div class="tw"><table class="tb"><thead><tr><th>Papel</th><th>Quantidade</th><th>Preço</th><th>Valor</th><th>% da carteira</th><th>DY 12m</th><th>Renda 12m</th><th></th></tr></thead><tbody>' +
+        ls.map(function (l) {
+          return '<tr><td><a href="' + l.a.u + '"><strong>' + l.x.tk + '</strong></a><br><span class="sm">' + esc(l.a.n) + '</span></td>' +
+            '<td><input class="cart-qtd" data-tk="' + l.x.tk + '" type="number" min="0" step="any" value="' + l.x.q + '" aria-label="Quantidade de ' + l.x.tk + '"></td>' +
+            '<td>' + fR(l.a.p) + '</td><td>' + fR(l.v) + '</td><td>' + fN(total ? l.v / total * 100 : null, 1) + '%</td>' +
+            '<td>' + (l.a.dy == null ? "–" : fN(l.a.dy, 1) + "%") + '</td><td>' + fR((l.a.r12 || 0) * l.x.q) + '</td>' +
+            '<td><button type="button" class="cart-tirar" data-tk="' + l.x.tk + '" aria-label="Tirar ' + l.x.tk + ' da carteira">✕</button></td></tr>';
+        }).join("") + '</tbody></table></div>';
     }).join("");
+    if (fora.length) $("cart-pos").innerHTML += '<p class="sm">Sem cotação hoje (guardados na carteira mesmo assim): ' + fora.join(", ") + '.</p>';
     prov.sort(function (p, q) { return (p.pag || p.com).localeCompare(q.pag || q.com); });
     var aReceber = prov.filter(function (p) { return p.pag && p.pag >= hoje; }).reduce(function (s, p) { return s + p.rec; }, 0);
     var prox = prov.filter(function (p) { return p.pag && p.pag >= hoje; })[0];
@@ -100,6 +112,7 @@
     var t = e.target.closest(".cart-tirar"); if (!t) return;
     por(t.dataset.tk, 0); gravar(); desenhar();
   });
+  $("cart-texto").addEventListener("input", function () { textoEditado = true; });
   $("cart-importar").addEventListener("click", function () {
     var erros = [], novo = [];
     $("cart-texto").value.split(/\n+/).forEach(function (l) {
@@ -108,7 +121,8 @@
       if (DADOS && !DADOS.ativos[tk]) { erros.push(tk); return; }
       if (q > 0) novo.push({ tk: tk, q: q });
     });
-    cart = novo; gravar(); desenhar();
+    if (!novo.length) { msg("Nenhum papel reconhecido na lista; a carteira continua como estava."); return; }
+    cart = novo; textoEditado = false; gravar(); desenhar();
     msg(erros.length ? "Não reconhecidos: " + erros.join(", ") : "Carteira atualizada.");
   });
   $("cart-copiar").addEventListener("click", function () {
@@ -116,15 +130,33 @@
     if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { msg("Lista copiada."); }, function () { $("cart-texto").select(); });
     else $("cart-texto").select();
   });
+  function link() {
+    return location.origin + "/carteira/#c=" + cart.map(function (x) { return x.tk + ":" + x.q; }).join(",");
+  }
+  $("cart-link").addEventListener("click", function () {
+    if (!cart.length) { msg("A carteira está vazia."); return; }
+    var u = link();
+    if (navigator.share) { navigator.share({ title: "Minha carteira", url: u }).catch(function () {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { msg("Link copiado. Salve nos favoritos ou mande para você mesmo: ao abrir, a carteira volta."); });
+    else prompt("Copie o link da sua carteira:", u);
+  });
   $("cart-limpar").addEventListener("click", function () {
     if (!cart.length) return;
-    cart = []; gravar(); desenhar(); msg("Carteira apagada deste navegador.");
+    if (!window.confirm("Apagar toda a carteira deste navegador?")) return;
+    cart = []; textoEditado = false; gravar(); desenhar(); msg("Carteira apagada deste navegador.");
   });
 
   fetch("/dados/carteira.json").then(function (r) { return r.json(); }).then(function (d) {
     DADOS = d;
     var ops = Object.keys(d.ativos).sort().map(function (tk) { return '<option value="' + tk + '">' + esc(d.ativos[tk].n) + '</option>'; });
     $("cart-lista").innerHTML = ops.join("");
+    var h = location.hash.match(/^#c=([A-Za-z0-9:.,]+)/);   // carteira vinda de um link guardado
+    if (h) {
+      var nova = h[1].split(",").map(function (i) { var z = i.split(":"); return { tk: z[0].toUpperCase(), q: parseFloat(z[1]) }; })
+        .filter(function (x) { return x.tk && x.q > 0; });
+      if (nova.length) { cart = nova; gravar(); msg("Carteira carregada do link (" + nova.length + " papéis)."); }
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    }
     var p = new URLSearchParams(location.search).get("adicionar");  // botão "Adicionar à minha carteira" das páginas de cada papel
     if (p) { $("cart-tk").value = p.toUpperCase(); $("cart-q").focus(); }
     desenhar();
