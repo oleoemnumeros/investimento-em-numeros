@@ -1,0 +1,16 @@
+name: sonda
+on:
+  push:
+    branches: [sonda-rend]
+    paths: [sonda/s.py]
+permissions:
+  contents: write
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 sonda/s.py
+      - run: |
+          git config user.name robo; git config user.email robo@users.noreply.github.com
+          rm -rf sonda/out; mv out sonda/out; git add sonda/out; git commit -qm "saida sonda" && git push
