@@ -6,6 +6,10 @@ on:
     - cron: "37 23 * * 1-5"
     - cron: "13 10 * * 1-6"
   workflow_dispatch:
+    inputs:
+      rend_max:
+        description: "Máximo de avisos de rendimento de FII a baixar nesta rodada"
+        default: "4000"
   push:
     branches: [main]
     paths:
@@ -67,6 +71,8 @@ jobs:
       - name: FIIs (CVM, B3 e Fundos.NET)
         id: fiis
         continue-on-error: true
+        env:
+          FII_REND_MAX: ${{ github.event.inputs.rend_max || '4000' }}
         run: python scripts/fiis.py
 
       - name: Dados operacionais (Óleo, Voo e Comex em Números)

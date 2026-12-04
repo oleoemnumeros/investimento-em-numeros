@@ -1,8 +1,7 @@
 """Páginas de fundos imobiliários (FIIs): lista, página de cada fundo, agenda de rendimentos, IFIX, filtro e rankings.
 
 Cotação e rendimentos: B3. Patrimônio, cotas, cotistas, composição, imóveis e resultado: informes mensal e trimestral da CVM.
-Documentos: Fundos.NET (B3). A B3 só devolve os rendimentos dos últimos ~12 meses; antes disso o rendimento por cota é
-estimado pelo informe mensal (dividend yield do mês sobre o patrimônio × valor patrimonial da cota) e aparece mais claro.
+Documentos e histórico de rendimentos: Fundos.NET (B3), pelos avisos estruturados de "Rendimentos e Amortizações".
 """
 from __future__ import annotations
 
@@ -113,22 +112,33 @@ def fator(B, tk, d):
 
 
 def rendimentos(B, tk):
-    """{AAAA-MM (mês da data-com): (R$ por cota na base de hoje, exato?)}: B3 quando houver; antes, estimativa do informe mensal."""
+    """{AAAA-MM (mês da data-com): (R$ por cota na base de hoje, True)}. Fonte: avisos estruturados de "Rendimentos e Amortizações"
+    que o fundo entrega ao Fundos.NET (B3), desde ~2016; meses que faltarem lá vêm da lista de proventos da B3 (últimos ~12 meses)."""
     c = B.fii_tk[tk]
+    isin = (B.ativos.get(tk) or {}).get("isin")
+    f = B.fii_rend.get(c) or {}
+    docs = f.get("docs") or {}
+    vale = {}   # (tipo, data-com) -> (id do aviso, valor): um aviso retificado vale o mais recente
+    for i in f.get("ativos") or []:
+        for it_isin, it_tk, tipo, com, pag, v in docs.get(str(i)) or []:
+            if tipo != "RENDIMENTO" or not (it_isin == isin or (it_tk or "").strip() == tk):
+                continue
+            k = (tipo, com)
+            if k not in vale or i > vale[k][0]:
+                vale[k] = (i, v)
     out = {}
+    for (_, com), (_, v) in vale.items():
+        k = com[:7]
+        out[k] = (out.get(k, (0.0,))[0] + v * fator(B, tk, com), True)
+    b3 = {}
     for x in B.proventos(tk):
         if str(x.get("tipo", "")).upper().startswith(("AMORT", "REST")):
             continue
         k = x["com"][:7]
-        v, _ = out.get(k, (0.0, True))
-        out[k] = (v + x["valor"] * fator(B, tk, x["com"]), True)
-    ini = min(out) if out else "9999"
-    for mes, d in mensal(B, c):
-        if mes >= ini or d.get("dy_mes") is None or not d.get("vp_cota"):
-            continue
-        v = d["dy_mes"] * d["vp_cota"] * fator(B, tk, f"{mes}-28")
-        if v > 0:
-            out[mes] = (v, False)
+        b3[k] = b3.get(k, 0.0) + x["valor"] * fator(B, tk, x["com"])
+    for k, v in b3.items():
+        if k not in out:
+            out[k] = (v, True)
     return dict(sorted(out.items()))
 
 
@@ -243,6 +253,7 @@ def fiis_com_pagina(B) -> list:
 
 # ---------------------------------------------------------------- pedaços da página
 def mapa(imoveis) -> str:
+    """Mapa das cidades dos imóveis. Se os imóveis ficam numa região só, o mapa aproxima nela."""
     base = le_json(DADOS / "manuais" / "brasil_ufs.json", {}) or {}
     if not base:
         return ""
@@ -252,22 +263,86 @@ def mapa(imoveis) -> str:
         if i.get("lat") is None:
             continue
         k = (i["cidade"], i["uf"])
-        x = por.setdefault(k, {"lat": i["lat"], "lon": i["lon"], "n": 0, "rec": 0.0})
+        x = por.setdefault(k, {"lat": i["lat"], "lon": i["lon"], "n": 0, "rec": 0.0, "im": []})
         x["n"] += 1
         x["rec"] += i.get("receitas") or 0
+        x["im"].append(i)
     if not por:
         return ""
-    tot = sum(v["rec"] for v in por.values()) or 1
-    ufs = {u for (_, u) in por}
-    paths = "".join(f'<path d="{d}" class="{"uf on" if u in ufs else "uf"}"><title>{u}</title></path>' for u, d in base["ufs"].items())
-    pts = ""
-    for (cid, uf), v in sorted(por.items(), key=lambda kv: -kv[1]["rec"]):
+    tot = sum(v["rec"] for v in por.values())
+    pts = []
+    for (cid, uf), v in por.items():
         x = (v["lon"] * pj["k"] - pj["x0"]) * pj["esc"]
         y = (-v["lat"] - pj["y0"]) * pj["esc"]
-        raio = 4 + 16 * math.sqrt(v["rec"] / tot) if v["rec"] else 4
-        pts += (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{raio:.1f}" class="pt"><title>{esc(cid)} ({uf}): {v["n"]} imóve{"l" if v["n"] == 1 else "is"}'
-                f'{f", {nf(v["rec"] / tot * 100, 0)}% da receita dos imóveis" if v["rec"] else ""}</title></circle>')
-    return (f'<svg class="mapa" viewBox="0 0 {pj["w"]} {pj["h"]}" role="img" aria-label="Mapa das cidades dos imóveis">{paths}{pts}</svg>')
+        peso = v["rec"] / tot if tot else v["n"] / sum(w["n"] for w in por.values())
+        pts.append((peso, cid, uf, x, y, v))
+    pts.sort(key=lambda p: -p[0])
+    # enquadramento: todos os pontos com folga; no mínimo 200 px de lado (no Brasil inteiro, 600)
+    xs, ys = [p[3] for p in pts], [p[4] for p in pts]
+    lado = max(max(xs) - min(xs), max(ys) - min(ys), 200) * 1.25
+    cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
+    lado = min(lado, max(pj["w"], pj["h"]))
+    vx = min(max(cx - lado / 2, 0), pj["w"] - lado) if lado < pj["w"] else (pj["w"] - lado) / 2
+    vy = min(max(cy - lado / 2, 0), pj["h"] - lado) if lado < pj["h"] else (pj["h"] - lado) / 2
+    z = lado / 600   # escala: raios e letras acompanham o zoom
+    ufs = {p[2] for p in pts}
+    paths = "".join(f'<path d="{d}" class="{"uf on" if u in ufs else "uf"}"/>' for u, d in base["ufs"].items())
+    bolas, nomes, postos = "", "", []
+    fonte = 19 * z
+    for n, (peso, cid, uf, x, y, v) in enumerate(pts):
+        r = (8 + 26 * math.sqrt(peso)) * z
+        info = f'{v["n"]} imóve{"l" if v["n"] == 1 else "is"}' + (f", {nf(peso * 100, 0)}% da receita" if tot else "")
+        bolas = (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" class="pt" data-c="{n}" tabindex="0" role="button">'
+                 f'<title>{esc(cid)}/{uf}: {info}</title></circle>') + bolas
+        # nome das maiores cidades, sem encavalar: pula se já houver um nome perto
+        lx, ly = x + r + 4 * z, y + fonte * 0.35
+        larg = len(cid) * fonte * 0.55
+        if n < 6 and all(abs(ly - py) > fonte * 1.1 or lx > px + pl or lx + larg < px for px, py, pl in postos):
+            if lx + larg > vx + lado:   # perto da borda direita: o nome vai à esquerda do ponto
+                lx = x - r - 4 * z - larg
+            postos.append((lx, ly, larg))
+            nomes += f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="{fonte:.1f}" class="rot">{esc(cid)}</text>'
+    svg = (f'<svg class="mapa" viewBox="{vx:.0f} {vy:.0f} {lado:.0f} {lado:.0f}" role="img" aria-label="Mapa das cidades dos imóveis" '
+           f'style="--z:{z:.3f}">{paths}{bolas}{nomes}</svg>')
+    lista = "".join(f'<li><button type="button" data-c="{n}"><span class="bol" style="width:{8 + 14 * math.sqrt(p[0]):.0f}px;height:{8 + 14 * math.sqrt(p[0]):.0f}px"></span>'
+                    f'<span>{esc(p[1])}/{p[2]}</span><b>{nf(p[0] * 100, 0) + "%" if tot else str(p[5]["n"])}</b></button></li>' for n, p in enumerate(pts[:8]))
+    mais = f'<li class="sm">e mais {len(pts) - 8} cidades no mapa</li>' if len(pts) > 8 else ""
+    # o que aparece ao tocar numa bolinha: até 6 imóveis da cidade, com área, vacância, parte da receita e setor dos inquilinos
+    dados = []
+    for peso, cid, uf, x, y, v in pts:
+        ims = sorted(v["im"], key=lambda i: -(i.get("receitas") or 0))
+        dados.append({"c": f"{cid}/{uf}", "n": v["n"], "p": round(peso * 100) if tot else None,
+                      "i": [{"n": i.get("nome") or "Imóvel sem nome", "a": i.get("area"), "v": i.get("vacancia"), "r": i.get("receitas"),
+                             "s": i.get("setores") or [], "o": obs_util(i.get("obs"))} for i in ims[:6]]})
+    js = json.dumps(dados, ensure_ascii=False, separators=(",", ":"))
+    return (f'<div class="mapa-box" data-imoveis="{esc(js)}">{svg}<div><div class="mapa-info" aria-live="polite">'
+            f'<p class="sm">Toque numa bolinha (ou numa cidade da lista) para ver os imóveis daquela cidade.</p></div>'
+            f'<ul class="mapa-leg"><li class="sm"><strong>Cidades</strong>{" (parte da receita dos imóveis)" if tot else " (imóveis)"}</li>'
+            f'{lista}{mais}</ul></div></div>' + MAPA_JS)
+
+
+def obs_util(t: str | None) -> str:
+    """Observação do imóvel só quando diz algo (muitos administradores escrevem "-", "N/A" ou "Direito de propriedade")."""
+    t = (t or "").strip()
+    if len(t) < 25 or re.match(r"^(direito de (propriedade|superf[ií]cie)|n/?a|n[ãa]o se aplica|-)\b", t, re.I) and len(t) < 40:
+        return ""
+    return t
+
+
+MAPA_JS = """<script>(function(){var bs=document.querySelectorAll('.mapa-box');bs.forEach(function(b){
+var d=JSON.parse(b.getAttribute('data-imoveis')),box=b.querySelector('.mapa-info');
+function nf(v,c){return v.toLocaleString('pt-BR',{minimumFractionDigits:c,maximumFractionDigits:c});}
+function e(t){var x=document.createElement('div');x.textContent=t;return x.innerHTML;}
+function mostra(k){var c=d[k];if(!c)return;var h='<h3>'+e(c.c)+'</h3><p class="sm">'+c.n+(c.n==1?' imóvel':' imóveis')+(c.p!=null?' · '+c.p+'% da receita dos imóveis':'')+'</p><ul class="im-lista">';
+c.i.forEach(function(i){var a=[];if(i.a)a.push(nf(i.a,0)+' m²');if(i.v!=null)a.push('vacância '+nf(i.v*100,1)+'%');if(i.r)a.push(nf(i.r*100,1)+'% da receita do fundo');
+h+='<li><strong>'+e(i.n)+'</strong>'+(a.length?'<br><span class="sm">'+a.join(' · ')+'</span>':'');
+if(i.s.length)h+='<br><span class="sm">Inquilinos: '+i.s.map(function(s){return e(s[0])+(s[1]?' '+nf(s[1]*100,0)+'%':'');}).join(', ')+'</span>';
+if(i.o)h+='<br><span class="sm obs">'+e(i.o)+'</span>';h+='</li>';});
+if(c.n>c.i.length)h+='<li class="sm">e mais '+(c.n-c.i.length)+' imóveis nesta cidade</li>';box.innerHTML=h+'</ul>';
+b.querySelectorAll('.pt').forEach(function(p){p.classList.toggle('sel',p.getAttribute('data-c')==k);});}
+b.addEventListener('click',function(ev){var t=ev.target.closest('[data-c]');if(t)mostra(t.getAttribute('data-c'));});
+b.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.getAttribute('data-c'))mostra(ev.target.getAttribute('data-c'));});
+});})();</script>"""
 
 
 def bloco_imoveis(B, x) -> str:
@@ -277,11 +352,6 @@ def bloco_imoveis(B, x) -> str:
     if not imv:
         return ""
     data = t.get("data", "")
-    ordem = sorted(imv, key=lambda i: -(i.get("receitas") or 0))
-    linhas = "".join(
-        f'<tr><td class="nm">{esc(i["nome"] or "–")}</td><td>{esc(i["cidade"] + "/" + i["uf"]) if i.get("cidade") else "–"}</td>'
-        f'<td>{nf(i["area"], 0) + " m²" if i.get("area") else "–"}</td><td>{pct((i.get("vacancia") or 0) * 100, 1) if i.get("vacancia") is not None else "–"}</td>'
-        f'<td>{pct((i.get("receitas") or 0) * 100, 1) if i.get("receitas") is not None else "–"}</td></tr>' for i in ordem[:40])
     por_uf = {}
     for i in imv:
         if i.get("uf"):
@@ -297,12 +367,12 @@ def bloco_imoveis(B, x) -> str:
             barras += f'<div class="barra-l"><span>{esc(k)}</span><i style="width:{max(p, 1):.0f}%"></i><b>{nf(p, 0)}%</b></div>'
     sem = sum(1 for i in imv if not i.get("cidade"))
     return (f'<section class="cd"><h2>Imóveis</h2><p class="sm">{len(imv)} imóve{"l" if len(imv) == 1 else "is"} no informe trimestral de {data_br(data)}. '
-            f'O mapa mostra a cidade de cada imóvel (o ponto fica no centro da cidade; o tamanho segue a parte da receita).'
+            f'O ponto fica no centro da cidade e cresce com a parte da receita.'
             f'{f" {sem} sem cidade identificada no endereço informado." if sem else ""}</p>'
-            f'<div class="g2 sem-borda"><div>{mapa(imv)}{f"<p class=sm>Receita por estado: {ufs}</p>" if ufs else ""}</div>'
-            f'<div>{"<h3>Setor dos inquilinos</h3><p class=sm>Parte da receita do fundo, pelo setor informado de cada inquilino.</p>" + barras if barras else ""}</div></div>'
-            f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Imóvel</th><th>Cidade</th><th>Área</th><th>Vacância</th><th>% da receita</th></tr></thead><tbody>{linhas}</tbody></table></div>'
-            f'<p class="sm">Dados como o administrador informou à CVM. Vacância e receita são as do próprio informe.</p></section>')
+            f'{mapa(imv)}{f"<p class=sm>Receita por estado: {ufs}</p>" if ufs else ""}'
+            f'{"<h3>Setor dos inquilinos</h3><p class=sm>Parte da receita do fundo, pelo setor informado de cada inquilino.</p>" + barras if barras else ""}'
+            f'<p class="sm">Dados como o administrador informou à CVM. O informe traz o setor de cada inquilino, não o nome; '
+            f'quando o administrador cita o locatário, ele aparece nas observações do imóvel.</p></section>')
 
 
 def bloco_papel(B, x) -> str:
@@ -402,34 +472,31 @@ def bloco_rendimentos(B, x) -> str:
     ini = max(ano_fim - 10, int(min(rend)[:4]))
     anos_l = list(range(ini, ano_fim + 1))
     r4 = lambda v: nf(v, 2) if v >= 0.1 or v == 0 else nf(v, 3)
-    por_ano, est_ano = {}, {}
-    for k, (v, exato) in rend.items():
-        a = int(k[:4])
-        por_ano[a] = por_ano.get(a, 0.0) + v
-        if not exato:
-            est_ano[a] = True
+    por_ano = {}
+    for k, (v, _) in rend.items():
+        por_ano[int(k[:4])] = por_ano.get(int(k[:4]), 0.0) + v
     it_ano = [(f"{a % 100:02d}" if len(anos_l) > 8 else str(a), por_ano.get(a, 0.0),
-               f"{a}{' (até agora)' if a == ano_fim else ''}: R$ {nf(por_ano.get(a, 0.0), 2)} por cota{' (estimado em parte)' if est_ano.get(a) else ''}",
-               *(("#7fb89a",) if est_ano.get(a) else ())) for a in anos_l]
+               f"{a}{' (até agora)' if a == ano_fim else ''}: R$ {nf(por_ano.get(a, 0.0), 2)} por cota") for a in anos_l]
     it_mes = []
     for a in anos_l:
         for mm in range(1, 13):
             if a == ano_fim and mm > int(hoje[5:7]):
                 break
-            v, exato = rend.get(f"{a}-{mm:02d}", (0.0, True))
+            if f"{a}-{mm:02d}" < min(rend):
+                continue
+            v, _ = rend.get(f"{a}-{mm:02d}", (0.0, True))
             rot = (f"{a % 100:02d}" if mm == 1 and (len(anos_l) <= 6 or a % 2 == 0) else "")
-            it_mes.append((rot, v, f"{MESES[mm - 1]}/{a}: R$ {nf(v, 4)} por cota{'' if exato else ' (estimado pelo informe mensal)'}",
-                           *(() if exato else ("#7fb89a",))))
+            it_mes.append((rot, v, f"{MESES[mm - 1]}/{a}: R$ {nf(v, 4)} por cota"))
     g_ano = gs.svg_barras(it_ano, f"Rendimentos por cota de {x['tk']} por ano", rot_y=r4, rot_barra=r4, titulo_y="R$ por cota", titulo_x="Ano")
     g_mes = gs.svg_barras(it_mes, f"Rendimentos por cota de {x['tk']} por mês", rot_y=r4, titulo_y="R$ por cota", titulo_x="Mês")
     pv = [p for p in B.proventos(x["tk"])][:12]
     tab = "".join(f'<tr><td>{esc(gs.tipo_prov(p["tipo"]))}</td><td>{data_br(p["com"])}</td><td>{data_br(p["pag"]) or "–"}</td><td>{nf(p["valor"], 4)}</td>'
                   f'<td>{pct(p["valor"] / x["preco"] * 100, 2) if x["preco"] else "–"}</td></tr>' for p in pv)
-    prim = min((k for k, (v, e) in rend.items() if e), default=None)
+    prim = min(rend, default=None)
     return (f'<section class="cd"><div class="cab"><h2>Rendimentos ao longo do tempo</h2><div class="seg" role="group" aria-label="Agrupar por">'
             f'<button type="button" class="on" data-per="ano">Ano</button><button type="button" data-per="mes">Mês</button></div></div>'
-            f'<p class="sm">Em R$ por cota, pelo mês da data-com, ajustado por desdobramentos. '
-            f'{f"Desde {mes_br(prim)}: valores da B3. Antes, barras mais claras: estimados pelo informe mensal à CVM (dividend yield sobre o patrimônio × valor patrimonial da cota)." if prim else ""}</p>'
+            f'<p class="sm">Em R$ por cota, pelo mês da data-com, ajustado por desdobramentos. Valores dos avisos de rendimento que o fundo entrega ao '
+            f'Fundos.NET (B3){f", desde {mes_br(prim)}" if prim else ""}. Amortizações não entram.</p>'
             f'<div data-per-graf="ano">{g_ano}</div><div data-per-graf="mes" hidden>{g_mes}</div>'
             f'<p class="sm dica" data-dica>Toque numa barra para ver o valor.</p>'
             + (f'<h3>Últimos anúncios</h3><div class="tw"><table class="tb"><thead><tr><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/cota</th><th>% do preço de hoje</th></tr></thead>'
@@ -567,7 +634,18 @@ def linha(B, tk, pos=None):
 
 
 def pg_lista(B, fiis) -> str:
-    ordem = sorted(fiis, key=lambda t: -(resumo(B, t)["pl"] or 0))
+    """Página inicial dos FIIs, no mesmo formato da de ações: IFIX, busca, altas e baixas, os 20 maiores do IFIX."""
+    ref = "XFIX11"   # a B3 não publica a série diária do IFIX em dados abertos; o XFIX11 (ETF que replica o índice) serve de régua
+    sx = B.serie(ref)
+    graf = ""
+    if sx:
+        sa = [(l[0], l[4]) for l in sx]
+        dia = (sa[-1][1] / sa[-2][1] - 1) * 100 if len(sa) > 1 else None
+        graf = (f'<section class="cd"><div class="cab"><div><p class="eyebrow">IFIX</p><h2>Como os fundos imobiliários andaram</h2></div>{gs.seletor_periodo()}</div>'
+                f'<div class="chips">{chip(dia, "dia")}{chip(var_pct(sa, 30), "mês")}{chip(var_pct(sa, 365), "12 meses")}<span class="chip">fechamento de {data_br(sa[-1][0])}</span></div>'
+                f'{gs.graficos_periodo(sa, "IFIX (XFIX11)", "XFIX11 (R$ por cota)")}'
+                f'<p class="sm">Medido pelo XFIX11, o fundo de índice que replica o IFIX (em R$ por cota, desde o fim de 2020). '
+                f'O IFIX considera os rendimentos reinvestidos.</p></section>')
     com_dia = []
     for tk in fiis:
         sr = B.serie(tk)
@@ -576,30 +654,49 @@ def pg_lista(B, fiis) -> str:
     lista = lambda xs: "".join(f'<li><a href="/fiis/{t.lower()}/"><strong>{t}</strong></a><span class="sm">{esc(resumo(B, t)["nome"][:24])}</span>'
                                f'<span class="{"up" if v > 0 else "dn"}">{pct(v, 1, True)}</span></li>' for v, t in xs)
     altas, baixas = sorted(com_dia, reverse=True)[:6], sorted(com_dia)[:6]
+    no_ifix = [t for t in fiis if t in B.ifix] or fiis
+    top = sorted(no_ifix, key=lambda t: -(B.ifix.get(t) or 0) if B.ifix else -(resumo(B, t)["pl"] or 0))[:20]
+    soma = sum(B.ifix.get(t, 0) for t in top)
+    cab = CAB.replace("<th class=nm>FII</th>", "<th class=nm>FII</th><th>Peso no IFIX</th>", 1)
+    linhas = ""
+    for n, t in enumerate(top, 1):
+        lin = linha(B, t, n)
+        i = lin.index("</td>", lin.index('class="nm"')) + 5
+        linhas += lin[:i] + f'<td>{pct(B.ifix.get(t), 1) if B.ifix.get(t) else "–"}</td>' + lin[i:]
+    busca = ('<section class="cd busca-grande"><h2>Buscar um FII</h2><label class="sm" for="busca2">Digite o código (ex.: HGLG11) ou o nome do fundo</label>'
+             '<div class="bg-in"><input id="busca2" type="search" placeholder="Ex.: MXRF11, HGLG11, KNRI11" autocomplete="off" data-indice="/busca.json" data-res="busca2-res" data-so-acoes></div>'
+             '<ul id="busca2-res" class="busca-res fixo"></ul>'
+             '<p class="sm"><a href="/fiis/agenda/">Agenda de rendimentos do mês</a> · <a href="/fiis/ifix/">Carteira do IFIX</a> · '
+             '<a href="/fiis/filtro/">Filtro de FIIs</a> · <a href="/fiis/rankings/">Rankings de FIIs</a></p></section>')
+    corpo = (f'{graf}{busca}'
+             f'<div class="g2"><section class="cd"><h2>Maiores altas do dia</h2><ul class="mini">{lista(altas)}</ul></section>'
+             f'<section class="cd"><h2>Maiores baixas do dia</h2><ul class="mini">{lista(baixas)}</ul></section></div>'
+             f'<section class="cd"><h2>Os 20 maiores do IFIX</h2><p class="sm">Pelo peso na carteira do IFIX divulgada pela B3, no fechamento de {data_br(B.ult_pregao)}; '
+             f'juntos, somam {pct(soma, 0)} do índice. DY: rendimentos dos últimos 12 meses ÷ preço. P/VP: preço ÷ valor patrimonial por cota do último informe mensal. '
+             f'<a href="/fiis/ifix/">Ver todos os fundos do IFIX e seus pesos</a>. Só fundos com giro acima de R$ 500 mil entram nas altas e baixas.</p>'
+             f'<div class="tw"><table class="tb"><thead><tr><th>#</th>{cab}</tr></thead><tbody>{linhas}</tbody></table></div>'
+             f'<p><a class="btn on" href="/fiis/todos/">Ver todos os {len(fiis)} FIIs</a></p></section>'
+             f'<section class="cd texto"><h2>O que é FII</h2><p>Fundo imobiliário (FII) é um fundo negociado na bolsa que investe em imóveis (shoppings, galpões, '
+             f'escritórios, hospitais) ou em títulos ligados a imóveis, como CRI e LCI. A maior parte do resultado é distribuída aos cotistas, em geral todo mês, como rendimento.</p>'
+             f'<p>Os números desta seção vêm dos informes que os administradores entregam à CVM (patrimônio, cotas, cotistas, imóveis, resultado) '
+             f'e da B3 (cotação e rendimentos). Nada aqui é recomendação de investimento.</p></section>')
+    return gs.pagina(B, "/fiis/", "FIIs: IFIX, maiores altas e baixas e os maiores fundos imobiliários",
+                     "IFIX, maiores altas e baixas do dia e os 20 maiores fundos imobiliários do IFIX, com DY, P/VP, último rendimento e patrimônio.", corpo, "/fiis/")
+
+
+def pg_todos(B, fiis) -> str:
+    ordem = sorted(fiis, key=lambda t: -(resumo(B, t)["pl"] or 0))
     por_tipo = {}
     for t in fiis:
         por_tipo[resumo(B, t)["tipo"]] = por_tipo.get(resumo(B, t)["tipo"], 0) + 1
     tipos = " · ".join(f"{k}: {v}" for k, v in sorted(por_tipo.items(), key=lambda kv: -kv[1]))
     liq = "R$ " + nf(B.fii_liq / 1000, 0) + " mil"
-    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Fundos imobiliários</p><h1>FIIs: rendimentos, DY, P/VP e imóveis</h1>'
-             f'<p class="lede">{len(fiis)} fundos imobiliários com pelo menos {liq} negociados por dia, do maior patrimônio para o menor. '
-             f'Fechamento de {data_br(B.ult_pregao)}.</p><p class="sm">{tipos}</p>'
-             f'<p class="sm"><a href="/fiis/agenda/">Agenda de rendimentos</a> · <a href="/fiis/ifix/">Carteira do IFIX</a> · '
-             f'<a href="/fiis/filtro/">Filtro de FIIs</a> · <a href="/fiis/rankings/">Rankings de FIIs</a></p></div></section>'
-             f'<section class="cd busca-grande"><h2>Buscar um FII</h2><label class="sm" for="busca2">Digite o código (ex.: HGLG11) ou o nome do fundo</label>'
-             '<div class="bg-in"><input id="busca2" type="search" placeholder="Ex.: MXRF11, HGLG11, KNRI11" autocomplete="off" data-indice="/busca.json" data-res="busca2-res" data-so-acoes></div>'
-             '<ul id="busca2-res" class="busca-res fixo"></ul></section>'
-             f'<div class="g2"><section class="cd"><h2>Maiores altas do dia</h2><ul class="mini">{lista(altas)}</ul></section>'
-             f'<section class="cd"><h2>Maiores baixas do dia</h2><ul class="mini">{lista(baixas)}</ul></section></div>'
-             f'<section class="cd"><h2>Todos os FIIs com página</h2><p class="sm">DY: rendimentos dos últimos 12 meses ÷ preço. P/VP: preço ÷ valor patrimonial por cota do último informe mensal. '
-             f'Altas e baixas só entre fundos com giro acima de R$ 500 mil no dia.</p>'
-             f'<div class="tw"><table class="tb"><thead><tr>{CAB}</tr></thead><tbody>{"".join(linha(B, t) for t in ordem)}</tbody></table></div></section>'
-             f'<section class="cd texto"><h2>O que é FII</h2><p>Fundo imobiliário (FII) é um fundo negociado na bolsa que investe em imóveis (shoppings, galpões, '
-             f'escritórios, hospitais) ou em títulos ligados a imóveis, como CRI e LCI. A maior parte do resultado é distribuída aos cotistas, em geral todo mês, como rendimento.</p>'
-             f'<p>Os números desta seção vêm dos informes que os administradores entregam à CVM (patrimônio, cotas, cotistas, imóveis, resultado) '
-             f'e da B3 (cotação e rendimentos). Nada aqui é recomendação de investimento.</p></section>')
-    return gs.pagina(B, "/fiis/", "FIIs: rendimentos, dividend yield, P/VP e imóveis dos fundos imobiliários",
-                     "Lista dos fundos imobiliários da B3 com preço, DY, P/VP, último rendimento, patrimônio e liquidez, com dados da B3 e da CVM.", corpo, "/fiis/")
+    corpo = (f'<p class="sm migalha"><a href="/fiis/">FIIs</a> › Todos</p><section class="cd hero"><div><p class="eyebrow">FIIs</p><h1>Todos os fundos imobiliários</h1>'
+             f'<p class="lede">{len(fiis)} fundos com pelo menos {liq} negociados por dia, do maior patrimônio para o menor. Fechamento de {data_br(B.ult_pregao)}.</p>'
+             f'<p class="sm">{tipos}</p></div></section>'
+             f'<section class="cd"><div class="tw"><table class="tb"><thead><tr>{CAB}</tr></thead><tbody>{"".join(linha(B, t) for t in ordem)}</tbody></table></div></section>')
+    return gs.pagina(B, "/fiis/todos/", "Todos os FIIs: rendimentos, DY, P/VP e patrimônio",
+                     "Lista de todos os fundos imobiliários da B3 com preço, DY, P/VP, último rendimento, patrimônio e liquidez.", corpo, "/fiis/")
 
 
 def pg_agenda(B, fiis) -> str:
@@ -820,7 +917,7 @@ def gerar_fiis(B, saida, paginas: list, escrever) -> list:
     fiis = fiis_com_pagina(B)
     if not fiis:
         return []
-    for caminho, html in (("/fiis/", pg_lista(B, fiis)), ("/fiis/agenda/", pg_agenda(B, fiis)), ("/fiis/ifix/", pg_ifix(B, fiis)),
+    for caminho, html in (("/fiis/", pg_lista(B, fiis)), ("/fiis/todos/", pg_todos(B, fiis)), ("/fiis/agenda/", pg_agenda(B, fiis)), ("/fiis/ifix/", pg_ifix(B, fiis)),
                           ("/fiis/filtro/", pg_filtro(B, fiis))):
         if html:
             escrever(saida, caminho, html)

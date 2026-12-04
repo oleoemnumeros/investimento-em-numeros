@@ -249,6 +249,7 @@ class Base:
         for cod, p in (le_json(DADOS / "fii" / "proventos.json", {}) or {}).items():
             self.prov.setdefault(cod, p)
         self.fii_docs = le_json(DADOS / "fii" / "docs.json", {}) or {}
+        self.fii_rend = le_json(DADOS / "fii" / "rendimentos.json.gz", {}) or {}
         _ix = le_json(DADOS / "fii" / "ifix.json", {}) or {}
         self.ifix, self.ifix_data = _ix.get("ativos", {}), _ix.get("data", "")
         self.fii_corr = {k: v for k, v in (le_json(DADOS / "manuais" / "fii_correcoes.json", {}) or {}).items() if not k.startswith("_")}
@@ -542,12 +543,13 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "16"
+CSS_V = "18"
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
+    ativo = "/" if ativo in ("/acoes/", "/ibovespa/") else ativo   # a página inicial é a de ações
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Início"), ("/acoes/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "FIIs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/sobre/", "Sobre")))
+                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "FIIs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
@@ -1965,8 +1967,7 @@ def pg_sobre(B: Base) -> str:
              'A proporção (quantas BDRs equivalem a 1 ação lá fora) é a quantidade de BDRs emitidas informada pela B3 dividida pelas ações em circulação informadas à SEC, arredondada. '
              'P/L, P/VP e EV/EBITDA são calculados em dólar: preço da BDR × proporção ÷ PTAX do dia, vezes as ações em circulação. Empresas que publicam em outra moeda ficam só com cotação e dividendos.</li>'
              '<li><strong>FIIs:</strong> cotação e rendimentos da B3; patrimônio, cotas, cotistas, composição do ativo e taxa de administração do informe mensal à CVM; '
-             'imóveis, vacância, inquilinos e resultado do informe trimestral; documentos do Fundos.NET. A B3 só informa os rendimentos dos últimos 12 meses: antes disso, o rendimento por cota '
-             'é estimado pelo informe mensal (dividend yield do mês sobre o patrimônio × valor patrimonial da cota) e aparece mais claro nos gráficos. '
+             'imóveis, vacância, inquilinos e resultado do informe trimestral; documentos e histórico de rendimentos do Fundos.NET (avisos estruturados de "Rendimentos e Amortizações" que cada fundo entrega). '
              'O mapa mostra a cidade de cada imóvel, tirada do endereço informado, com o ponto no centro da cidade (coordenadas do IBGE). Tipo do fundo (tijolo, papel, fundo de fundos, híbrido) pela composição do ativo.</li>'
              '<li>Não fazemos recomendação de investimento. Os dados são públicos e organizados automaticamente; confira sempre a fonte antes de decidir.</li></ul></section>')
     return pagina(B, "/sobre/", "Como o site funciona", "Fontes e métodos do Investimento em Números.", corpo, "/sobre/")

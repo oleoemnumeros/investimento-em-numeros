@@ -233,7 +233,7 @@ def trimestral(cidades: Cidades, alvo: set) -> dict:
             if c in alvo:
                 out.setdefault(c, {}).setdefault("resultado", {})[g(r, "Data_Referencia")] = [
                     num(g(r, "Resultado_Trimestral_Liquido_Financeiro")), num(g(r, "Rendimentos_Declarados")), num(g(r, "Lucro_Contabil"))]
-        imov, inq, ativos = {}, {}, {}
+        imov, inq, ativos, setores_im = {}, {}, {}, {}
         for r in fs.get("imovel", []):
             c = g(r, "CNPJ_Fundo_Classe", "CNPJ_Fundo")
             if c not in ultimo or g(r, "Data_Referencia") != ultimo[c]:
@@ -243,7 +243,8 @@ def trimestral(cidades: Cidades, alvo: set) -> dict:
                 "nome": (g(r, "Nome_Imovel") or "").strip()[:80], "classe": g(r, "Classe"),
                 "cidade": cid[0] if cid else None, "uf": cid[1] if cid else None, "lat": cid[2] if cid else None, "lon": cid[3] if cid else None,
                 "area": num(g(r, "Area")), "vacancia": num(g(r, "Percentual_Vacancia")), "inadimplencia": num(g(r, "Percentual_Inadimplencia")),
-                "receitas": num(g(r, "Percentual_Receitas_FII")), "investido": num(g(r, "Percentual_Imovel_Total_Investido"))})
+                "receitas": num(g(r, "Percentual_Receitas_FII")), "investido": num(g(r, "Percentual_Imovel_Total_Investido")),
+                "obs": re.sub(r"\s+", " ", g(r, "Outras_Caracteristicas_Relevantes") or "").strip()[:240]})
         for r in fs.get("imovel_renda_acabado_inquilino", []):
             c = g(r, "CNPJ_Fundo_Classe", "CNPJ_Fundo")
             if c not in ultimo or g(r, "Data_Referencia") != ultimo[c]:
@@ -251,6 +252,9 @@ def trimestral(cidades: Cidades, alvo: set) -> dict:
             s = (g(r, "Setor_Atuacao") or "Não informado").strip().capitalize()
             inq.setdefault(c, {})
             inq[c][s] = inq[c].get(s, 0) + (num(g(r, "Percentual_Receitas_FII")) or 0)
+            k = (c, (g(r, "Nome_Imovel") or "").strip()[:80])   # setor dos inquilinos de cada imóvel (a CVM não traz o nome do locatário)
+            setores_im.setdefault(k, {})
+            setores_im[k][s] = setores_im[k].get(s, 0) + (num(g(r, "Percentual_Receita_Imovel")) or 0)
         for r in fs.get("ativo", []):
             c = g(r, "CNPJ_Fundo_Classe", "CNPJ_Fundo")
             if c not in ultimo or g(r, "Data_Referencia") != ultimo[c]:
@@ -258,6 +262,11 @@ def trimestral(cidades: Cidades, alvo: set) -> dict:
             t = (g(r, "Tipo") or "Outros").strip()
             ativos.setdefault(c, {})
             ativos[c][t] = ativos[c].get(t, 0) + (num(g(r, "Valor")) or 0)
+        for c, lst in imov.items():
+            for i in lst:
+                st = setores_im.get((c, i["nome"]))
+                if st:
+                    i["setores"] = sorted(([k, round(v, 4)] for k, v in st.items() if v), key=lambda kv: -kv[1])[:5]
         for c, d in ultimo.items():
             o = out.setdefault(c, {})
             if d >= o.get("data", ""):
@@ -286,6 +295,102 @@ def ifix() -> dict:
             break
         pg += 1
     return {"data": (d.get("header") or {}).get("date"), "ativos": ativos}
+
+
+FNET_REND = ("https://fnet.bmfbovespa.com.br/fnet/publico/pesquisarGerenciadorDocumentosDados?d=0&s={s}&l=200"
+             "&o%5B0%5D%5BdataEntrega%5D=desc&cnpjFundo={c}&idCategoriaDocumento=14&idTipoDocumento=41")
+FNET_DOC = "https://fnet.bmfbovespa.com.br/fnet/publico/downloadDocumento?id={}"
+
+
+def avisos_rendimento(cnpj: str) -> list:
+    """Ids ativos dos avisos estruturados "Rendimentos e Amortizações" do fundo no Fundos.NET (todos, desde ~2016)."""
+    ids, s = [], 0
+    while True:
+        d = json.loads(baixa(FNET_REND.format(s=s, c=re.sub(r"\D", "", cnpj)), headers={"X-Requested-With": "XMLHttpRequest"}, timeout=60))
+        lote = d.get("data") or []
+        ids += [x["id"] for x in lote if x.get("situacaoDocumento", "A") == "A"]
+        s += len(lote)
+        if not lote or s >= int(d.get("recordsTotal") or 0):
+            return ids
+
+
+def le_aviso(xml: str) -> list:
+    """[[isin, ticker, tipo, data-com, pagamento, valor por cota]] de um aviso (há dois modelos de XML, antigo e novo)."""
+    import xml.etree.ElementTree as ET
+    raiz = ET.fromstring(xml.encode("utf-8") if isinstance(xml, str) else xml)
+    t = lambda el, *n: next(((el.findtext(x) or "").strip() for x in n if (el.findtext(x) or "").strip()), "")
+    isin0 = t(raiz.find("DadosGerais"), "CodISINCota") if raiz.find("DadosGerais") is not None else ""
+    tk0 = t(raiz.find("DadosGerais"), "CodNegociacaoCota") if raiz.find("DadosGerais") is not None else ""
+    out = []
+
+    def pega(el, isin, tk):
+        for tipo, tag in (("RENDIMENTO", "Rendimento"), ("AMORTIZACAO", "Amortizacao")):
+            for r in el.findall(tag):
+                v = num(t(r, "ValorProvento", "ValorProventoCota"))
+                db = t(r, "DataBase")
+                if v and db:
+                    out.append([isin, tk, tipo, db[:10], t(r, "DataPagamento")[:10] or None, v])
+    inf = raiz.find("InformeRendimentos")
+    if inf is None:
+        return out
+    provs = inf.findall("Provento")
+    if provs:
+        for p in provs:
+            pega(p, t(p, "CodISIN"), t(p, "CodNegociacao"))
+    else:
+        pega(inf, isin0, tk0)
+    return out
+
+
+def rendimentos_fnet(alvo: dict, maximo: int) -> int:
+    """Atualiza data/fii/rendimentos.json com os avisos novos (no máximo `maximo` downloads por rodada; o resto fica para a próxima)."""
+    arq = PASTA / "rendimentos.json.gz"
+    dados = le_json(arq, {}) or {}
+    pend = []
+    for c in sorted(alvo):
+        try:
+            time.sleep(0.15)
+            ids = avisos_rendimento(c)
+        except Exception as e:  # noqa: BLE001
+            log(f"  avisos {c}: {e}")
+            continue
+        f = dados.setdefault(c, {"ativos": [], "docs": {}})
+        f["ativos"] = ids
+        pend += [(c, i) for i in ids if str(i) not in f["docs"]]
+    log(f"avisos de rendimento: {sum(len(v['docs']) for v in dados.values())} já lidos, {len(pend)} novos")
+
+    def baixa_um(ci):
+        c, i = ci
+        time.sleep(0.1)
+        try:
+            b = baixa(FNET_DOC.format(i), timeout=60)
+            try:
+                xml = base64.b64decode(b).decode("utf-8")
+            except Exception:  # noqa: BLE001
+                xml = b.decode("utf-8", "ignore") if isinstance(b, bytes) else b
+            return c, i, le_aviso(xml)
+        except Exception as e:  # noqa: BLE001
+            return c, i, e
+    import os
+    limite = time.time() + 60 * float(os.environ.get("FII_REND_MINUTOS", "35"))   # tempo máximo; o resto fica para a próxima rodada
+    feitos = erros = 0
+    fila = pend[:maximo]
+    with ThreadPoolExecutor(4) as ex:
+        for k in range(0, len(fila), 400):   # grava a cada lote, para não perder o que já foi lido
+            if time.time() > limite:
+                break
+            for c, i, r in ex.map(baixa_um, fila[k:k + 400]):
+                if isinstance(r, Exception):
+                    erros += 1
+                    continue
+                dados[c]["docs"][str(i)] = r
+                feitos += 1
+            grava_json(arq, dados, gz=True)
+    grava_json(arq, dados, gz=True)
+    pend = pend[feitos + erros:] if feitos + erros else pend
+    maximo = 0
+    log(f"avisos de rendimento: {feitos} lidos agora, {erros} erros, {len(pend)} para as próximas rodadas")
+    return feitos
 
 
 def documentos(cnpj: str) -> list:
@@ -434,6 +539,9 @@ def main() -> int:
                 docs[c] = r
     grava_json(PASTA / "docs.json", {c: v for c, v in sorted(docs.items()) if c in out})
     log(f"Fundos.NET: {len(out) - erros} fundos, {erros} erros")
+
+    import os
+    rendimentos_fnet(out, int(os.environ.get("FII_REND_MAX", "4000")))
 
     grava_json(PASTA / "fiis.json.gz", {"atualizado": HOJE.isoformat(), "liq_min": LIQ_MIN, "fundos": dict(sorted(out.items()))}, gz=True)
     log(f"FIIs com página: {len(out)}")
