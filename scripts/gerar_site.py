@@ -543,16 +543,20 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "26"
+CSS_V = "27"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
 ABAS_TIPO = {"rankings": (("Ações", "/rankings/"), ("FIIs", "/fiis/rankings/"), ("BDRs", "/bdrs/rankings/")),
              "filtro": (("Ações", "/filtro/"), ("FIIs", "/fiis/filtro/"), ("Fiagros", "/fiagros/filtro/"), ("FI-Infra", "/fi-infra/filtro/"), ("BDRs", "/bdrs/filtro/"))}
 FUNDOS_BASES = ("/fiis/", "/fiagros/", "/fi-infra/", "/bdrs/")
+ABAS_FUNDOS = (("FIIs", "/fiis/"), ("Fiagros", "/fiagros/"), ("FI-Infra", "/fi-infra/"))
 
 
 def abas_tipo(caminho: str) -> str:
+    if caminho in ("/fiis/", "/fiagros/", "/fi-infra/"):   # páginas iniciais dos fundos: troca FII, Fiagro e FI-Infra
+        itens = "".join(f'<a href="{u}"{" aria-current=\"page\"" if u == caminho else ""}>{n}</a>' for n, u in ABAS_FUNDOS)
+        return f'<nav class="abas-tipo" aria-label="FIIs, Fiagros ou FI-Infra">{itens}</nav>'
     secao = "filtro" if caminho.endswith("/filtro/") else "rankings" if "/rankings/" in caminho else None
     if not secao:
         return ""
@@ -567,12 +571,14 @@ def abas_tipo(caminho: str) -> str:
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     abas = abas_tipo(caminho)
-    if abas:  # nos rankings e filtros, o menu marca a seção (o tipo fica nas abas)
+    if abas and caminho in ("/fiis/", "/fiagros/", "/fi-infra/"):
+        corpo = abas + corpo
+    elif abas:  # nos rankings e filtros, o menu marca a seção (o tipo fica nas abas)
         corpo = abas + corpo
         ativo = "/filtro/" if caminho.endswith("/filtro/") else "/rankings/"
     ativo = "/" if ativo in ("/acoes/", "/ibovespa/") else ativo   # a página inicial é a de ações
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "FIIs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/sobre/", "Sobre")))
+                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
