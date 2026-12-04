@@ -165,3 +165,19 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .abas-tipo a{min-height:40px;display:inline-flex;align-items:center;padding:0 18px;border-radius:99px;border:1px solid var(--linha);background:#fff;color:var(--navy);font-weight:600;text-decoration:none}
 .abas-tipo a:hover{border-color:var(--verde);color:var(--verde)}
 .abas-tipo a[aria-current="page"]{background:var(--verde);border-color:var(--verde);color:#fff}
+
+/* Minha carteira */
+.cart-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.cart-form label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px}
+.cart-form input{min-height:44px;padding:0 12px;border:1px solid var(--linha);border-radius:10px;font:inherit;width:170px}
+.cart-colar{margin-top:12px}
+.cart-colar summary{cursor:pointer;font-weight:600;color:var(--verde)}
+.cart-colar textarea{font:inherit;border:1px solid var(--linha);border-radius:10px;padding:10px}
+.cart-qtd{width:90px;min-height:36px;padding:0 8px;border:1px solid var(--linha);border-radius:8px;font:inherit}
+.cart-tirar{border:0;background:transparent;color:var(--muted);font-size:18px;cursor:pointer;min-width:36px;min-height:36px}
+.cart-barra{margin:8px 0}
+.cart-barra-rot{display:flex;justify-content:space-between;font-size:14px}
+.cart-barra-fundo{height:8px;background:#f0f3f6;border-radius:99px;overflow:hidden}
+.cart-barra-fundo div{height:100%;background:var(--verde2)}
+.add-cart{margin:-6px 0 14px;font-size:14px}
+.add-cart a{color:var(--verde);font-weight:600}

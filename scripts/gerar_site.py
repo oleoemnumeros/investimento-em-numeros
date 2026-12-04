@@ -543,7 +543,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "19"
+CSS_V = "20"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
@@ -566,12 +566,17 @@ def abas_tipo(caminho: str) -> str:
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     abas = abas_tipo(caminho)
+    m_tk = re.fullmatch(r"/(acoes|fiis|bdrs)/([a-z]{4}\d{1,2})/", caminho)
+    if m_tk:  # atalho para a Minha carteira, logo depois do topo da página do papel
+        add = (f'<p class="add-cart"><a href="/carteira/?adicionar={m_tk.group(2).upper()}">+ Adicionar {m_tk.group(2).upper()} à minha carteira</a></p>')
+        i = corpo.find("</section>")
+        corpo = corpo[:i + 10] + add + corpo[i + 10:] if i >= 0 else add + corpo
     if abas:  # nos rankings e filtros, o menu marca a seção (o tipo fica nas abas)
         corpo = abas + corpo
         ativo = "/filtro/" if caminho.endswith("/filtro/") else "/rankings/"
     ativo = "/" if ativo in ("/acoes/", "/ibovespa/") else ativo   # a página inicial é a de ações
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "FIIs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/sobre/", "Sobre")))
+                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "FIIs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
@@ -2048,6 +2053,8 @@ def gerar(saida: Path) -> int:
     bdrs = gerar_bdrs(B, saida, paginas, escrever)
     from gerar_fii import gerar_fiis
     fiis = gerar_fiis(B, saida, paginas, escrever)
+    from gerar_carteira import gerar_carteira
+    gerar_carteira(B, saida, paginas, escrever, acoes, bdrs, fiis)
     busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], f"/fiis/{tk.lower()}/"] for tk in fiis] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
     escrever(saida, "/busca.json", json.dumps(busca, ensure_ascii=False, separators=(",", ":")))
     hoje = dt.date.today().isoformat()
