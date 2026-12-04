@@ -371,16 +371,25 @@ def rendimentos_fnet(alvo: dict, maximo: int) -> int:
             return c, i, le_aviso(xml)
         except Exception as e:  # noqa: BLE001
             return c, i, e
+    import os
+    limite = time.time() + 60 * float(os.environ.get("FII_REND_MINUTOS", "35"))   # tempo máximo; o resto fica para a próxima rodada
     feitos = erros = 0
+    fila = pend[:maximo]
     with ThreadPoolExecutor(4) as ex:
-        for c, i, r in ex.map(baixa_um, pend[:maximo]):
-            if isinstance(r, Exception):
-                erros += 1
-                continue
-            dados[c]["docs"][str(i)] = r
-            feitos += 1
+        for k in range(0, len(fila), 400):   # grava a cada lote, para não perder o que já foi lido
+            if time.time() > limite:
+                break
+            for c, i, r in ex.map(baixa_um, fila[k:k + 400]):
+                if isinstance(r, Exception):
+                    erros += 1
+                    continue
+                dados[c]["docs"][str(i)] = r
+                feitos += 1
+            grava_json(arq, dados, gz=True)
     grava_json(arq, dados, gz=True)
-    log(f"avisos de rendimento: {feitos} lidos agora, {erros} erros, {max(len(pend) - maximo, 0)} para as próximas rodadas")
+    pend = pend[feitos + erros:] if feitos + erros else pend
+    maximo = 0
+    log(f"avisos de rendimento: {feitos} lidos agora, {erros} erros, {len(pend)} para as próximas rodadas")
     return feitos
 
 
