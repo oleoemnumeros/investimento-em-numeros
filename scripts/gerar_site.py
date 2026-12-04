@@ -543,10 +543,32 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "18"
+CSS_V = "19"
+
+
+# Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
+ABAS_TIPO = {"rankings": (("Ações", "/rankings/"), ("FIIs", "/fiis/rankings/"), ("BDRs", "/bdrs/rankings/")),
+             "filtro": (("Ações", "/filtro/"), ("FIIs", "/fiis/filtro/"), ("BDRs", "/bdrs/filtro/"))}
+
+
+def abas_tipo(caminho: str) -> str:
+    secao = "filtro" if caminho.endswith("/filtro/") else "rankings" if "/rankings/" in caminho else None
+    if not secao:
+        return ""
+    atual = "/fiis/" if caminho.startswith("/fiis/") else "/bdrs/" if caminho.startswith("/bdrs/") else "/"
+    itens = []
+    for nome, url in ABAS_TIPO[secao]:
+        on = (url.startswith(atual) if atual != "/" else not url.startswith(("/fiis/", "/bdrs/")))
+        itens.append(f'<a href="{url}"{" aria-current=\"page\"" if on else ""}>{nome}</a>')
+    rot = "Rankings de" if secao == "rankings" else "Filtrar"
+    return f'<nav class="abas-tipo" aria-label="{rot} ações, FIIs ou BDRs">{"".join(itens)}</nav>'
 
 
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
+    abas = abas_tipo(caminho)
+    if abas:  # nos rankings e filtros, o menu marca a seção (o tipo fica nas abas)
+        corpo = abas + corpo
+        ativo = "/filtro/" if caminho.endswith("/filtro/") else "/rankings/"
     ativo = "/" if ativo in ("/acoes/", "/ibovespa/") else ativo   # a página inicial é a de ações
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
                   (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "FIIs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/sobre/", "Sobre")))

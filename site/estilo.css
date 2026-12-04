@@ -159,3 +159,9 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .im-lista{list-style:none;margin:8px 0 0;padding:0}.im-lista li{padding:7px 0;border-top:1px solid var(--linha)}
 .im-lista .obs{font-style:italic}
 .mapa-leg button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
+
+/* abas Ações · FIIs · BDRs nos rankings e no filtro */
+.abas-tipo{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 16px}
+.abas-tipo a{min-height:40px;display:inline-flex;align-items:center;padding:0 18px;border-radius:99px;border:1px solid var(--linha);background:#fff;color:var(--navy);font-weight:600;text-decoration:none}
+.abas-tipo a:hover{border-color:var(--verde);color:var(--verde)}
+.abas-tipo a[aria-current="page"]{background:var(--verde);border-color:var(--verde);color:#fff}
