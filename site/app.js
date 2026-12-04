@@ -39,12 +39,34 @@
     }
     c.querySelectorAll('input').forEach(function(i){i.addEventListener('input',calc)});calc();
   });
-  // minha carteira (salva no navegador)
-  function cart(){try{return JSON.parse(localStorage.getItem('carteira')||'[]')}catch(e){return []}}
-  function salva(c){try{localStorage.setItem('carteira',JSON.stringify(c))}catch(e){}}
+  // botão "+ Minha carteira" das páginas de cada papel: pede a quantidade e grava na mesma carteira da página /carteira/
+  // (chave "carteira-v1" + cópia de segurança; nunca mudar a chave, senão a pessoa perde a carteira)
+  var CK='carteira-v1';
+  function lerCart(){var v=[];try{v=JSON.parse(localStorage.getItem(CK)||'[]')}catch(e){v=[]}
+    if(!Array.isArray(v)||!v.length){try{var c=JSON.parse(localStorage.getItem(CK+'-copia')||'[]');if(Array.isArray(c)&&c.length)v=c}catch(e){}}
+    return Array.isArray(v)?v.filter(function(x){return x&&x.tk&&x.q>0}):[]}
+  function gravaCart(c){try{localStorage.setItem(CK,JSON.stringify(c));if(c.length)localStorage.setItem(CK+'-copia',JSON.stringify(c));else localStorage.removeItem(CK+'-copia');return true}catch(e){return false}}
+  function numQ(t){t=String(t||'').trim();if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');return parseFloat(t.replace(',','.'))}
+  function fQ(q){return q.toLocaleString('pt-BR',{maximumFractionDigits:4})}
   document.querySelectorAll('[data-carteira]').forEach(function(b){
-    var tk=b.getAttribute('data-carteira');function pinta(){var on=cart().indexOf(tk)>=0;b.classList.toggle('on',on);b.textContent=on?'✓ Na minha carteira':'+ Minha carteira'}
-    pinta();b.addEventListener('click',function(){var c=cart(),i=c.indexOf(tk);if(i>=0)c.splice(i,1);else c.push(tk);salva(c);pinta()});
+    var tk=b.getAttribute('data-carteira').toUpperCase(),caixa=b.parentNode;
+    var form=document.createElement('form');form.className='cart-rapida';form.hidden=true;
+    form.innerHTML='<label>Quantidade de '+tk+' <input type="text" inputmode="decimal" autocomplete="off" required></label>'+
+      '<div class="cart-rapida-b"><button type="submit" class="btn">Adicionar</button><button type="button" class="btn sec" data-a="tirar" hidden>Tirar da carteira</button><button type="button" class="lnk" data-a="cancelar">Cancelar</button></div><p class="sm cart-rapida-m" aria-live="polite"></p>';
+    var ver=document.createElement('a');ver.href='/carteira/';ver.className='sm cart-ver';ver.textContent='Ver minha carteira →';ver.hidden=true;
+    caixa.appendChild(form);caixa.appendChild(ver);
+    var inp=form.querySelector('input'),ok=form.querySelector('[type=submit]'),tirar=form.querySelector('[data-a=tirar]'),m=form.querySelector('.cart-rapida-m');
+    function item(){var c=lerCart();for(var i=0;i<c.length;i++)if(c[i].tk===tk)return c[i];return null}
+    function pinta(){var it=item();b.classList.toggle('on',!!it);b.textContent=it?'✓ Na carteira ('+fQ(it.q)+')':'+ Minha carteira';ver.hidden=!it;b.hidden=false;form.hidden=true}
+    function abre(){var it=item();inp.value=it?fQ(it.q):'';ok.textContent=it?'Salvar':'Adicionar';tirar.hidden=!it;m.textContent='';b.hidden=true;ver.hidden=true;form.hidden=false;inp.focus()}
+    b.addEventListener('click',abre);
+    form.querySelector('[data-a=cancelar]').addEventListener('click',pinta);
+    tirar.addEventListener('click',function(){var c=lerCart().filter(function(x){return x.tk!==tk});if(gravaCart(c))pinta();else m.textContent='Não foi possível guardar neste navegador.'});
+    form.addEventListener('submit',function(ev){ev.preventDefault();var q=numQ(inp.value);
+      if(!(q>0)){m.textContent='Digite a quantidade (ex.: 100).';inp.focus();return}
+      var c=lerCart(),achou=false;c.forEach(function(x){if(x.tk===tk){x.q=q;achou=true}});if(!achou)c.push({tk:tk,q:q});
+      if(gravaCart(c))pinta();else m.textContent='Não foi possível guardar neste navegador (modo anônimo?).'});
+    pinta();
   });
   // busca (a do topo e a caixa grande da página)
   var idx=null;

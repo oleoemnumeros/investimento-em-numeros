@@ -36,6 +36,24 @@
       else if (apagar) localStorage.removeItem(CHAVE + "-copia");
     } catch (e) { msg("Não foi possível guardar neste navegador (modo anônimo?). Use \"Guardar link da carteira\"."); }
   }
+  // lista antiga do botão "+ Minha carteira" (chave "carteira", só tickers, sem quantidade): oferece completar
+  function antigos() {
+    var v = [];
+    try { v = JSON.parse(localStorage.getItem("carteira") || "[]"); } catch (e) { v = []; }
+    if (!Array.isArray(v)) return;
+    var tem = {}; cart.forEach(function (x) { tem[x.tk] = 1; });
+    v = v.map(function (t) { return String(t).toUpperCase(); }).filter(function (t) { return /^[A-Z0-9]{4,6}$/.test(t) && !tem[t] && DADOS && DADOS.ativos[t]; });
+    try { if (v.length) localStorage.setItem("carteira", JSON.stringify(v)); else localStorage.removeItem("carteira"); } catch (e) {}
+    var box = document.getElementById("cart-antigos");
+    if (!v.length) { if (box) box.remove(); return; }
+    if (!box) { $("cart-saida").insertAdjacentHTML("beforebegin", '<p class="cd cart-antigos" id="cart-antigos"></p>'); box = document.getElementById("cart-antigos"); }
+    if (!box) return;
+    box.innerHTML = "Você marcou antes, sem quantidade: " + v.map(function (t) { return '<button type="button" class="cart-ant" data-tk="' + t + '">' + t + "</button>"; }).join(" ") + " · toque para informar a quantidade.";
+    box.querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () { var d = $("cart-montar-det"); d.open = true; $("cart-tk").value = b.getAttribute("data-tk"); $("cart-q").value = "";
+        if (d.scrollIntoView) d.scrollIntoView({ behavior: "smooth", block: "start" }); $("cart-q").focus(); });
+    });
+  }
   function msg(t) { $("cart-msg").textContent = t || ""; }
   var fN = function (v, c) { return (v == null || isNaN(v)) ? "–" : v.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c }); };
   var fR = function (v) { return v == null ? "–" : "R$ " + fN(v, 2); };
@@ -152,6 +170,7 @@
 
   // ---------------------------------------------------------------- página
   function desenhar() {
+    if (DADOS) try { antigos(); } catch (e) { /* lista antiga é só um extra */ }
     try { desenha(); } catch (e) {
       $("cart-saida").hidden = true; $("cart-vazia").hidden = true; $("cart-carregando").hidden = false;
       $("cart-carregando").innerHTML = "<p>Sua carteira está guardada (" + cart.length + " papéis), mas houve um erro ao montar a página. Recarregue a página; se continuar, use \"Guardar link da carteira\" e nos avise.</p>";
