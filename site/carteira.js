@@ -3,9 +3,14 @@
 (function () {
   "use strict";
   var CHAVE = "carteira-v1";
-  var $ = function (id) { return document.getElementById(id); };
+  var $ = function (id) { return document.getElementById(id) || FANTASMA; };
+  // elemento que não existe (página antiga ainda em cache com o script novo): aceita tudo e não quebra a página
+  var FANTASMA = { style: {}, dataset: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+    addEventListener: function () {}, insertAdjacentHTML: function () {}, querySelectorAll: function () { return []; }, focus: function () {}, select: function () {} };
+  function on(id, ev, fn) { var el = document.getElementById(id); if (el) el.addEventListener(ev, fn); }
   var DADOS = null;
   var cart = ler();
+  try { if (cart.length) localStorage.setItem(CHAVE + "-copia", JSON.stringify(cart)); } catch (e) { /* sem espaço */ }   // já cria a cópia de segurança
   var textoEditado = false;          // a pessoa mexeu na caixa de colar: não sobrescrever o que ela digitou
   var aberto = {};                   // listas expandidas ("ver todos"), mantidas entre redesenhos
   var filtro = { setor: "acao", docs: "todos", nt: "todos", cat: "" };
@@ -17,10 +22,19 @@
   var TAG = { fr: "fr", av: "av" };
 
   function ler() {
-    try { var v = JSON.parse(localStorage.getItem(CHAVE) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+    var v = [];
+    try { v = JSON.parse(localStorage.getItem(CHAVE) || "[]"); } catch (e) { v = []; }
+    if (!Array.isArray(v) || !v.length) {   // principal vazia ou estragada: tenta a cópia de segurança
+      try { var c = JSON.parse(localStorage.getItem(CHAVE + "-copia") || "[]"); if (Array.isArray(c) && c.length) v = c; } catch (e) { /* sem cópia */ }
+    }
+    return Array.isArray(v) ? v.filter(function (x) { return x && x.tk && x.q > 0; }) : [];
   }
-  function gravar() {
-    try { localStorage.setItem(CHAVE, JSON.stringify(cart)); } catch (e) { msg("Não foi possível guardar neste navegador (modo anônimo?). Use \"Guardar link da carteira\"."); }
+  function gravar(apagar) {
+    try {
+      localStorage.setItem(CHAVE, JSON.stringify(cart));
+      if (cart.length) localStorage.setItem(CHAVE + "-copia", JSON.stringify(cart));
+      else if (apagar) localStorage.removeItem(CHAVE + "-copia");
+    } catch (e) { msg("Não foi possível guardar neste navegador (modo anônimo?). Use \"Guardar link da carteira\"."); }
   }
   function msg(t) { $("cart-msg").textContent = t || ""; }
   var fN = function (v, c) { return (v == null || isNaN(v)) ? "–" : v.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c }); };
@@ -138,7 +152,15 @@
 
   // ---------------------------------------------------------------- página
   function desenhar() {
+    try { desenha(); } catch (e) {
+      $("cart-saida").hidden = true; $("cart-vazia").hidden = true; $("cart-carregando").hidden = false;
+      $("cart-carregando").innerHTML = "<p>Sua carteira está guardada (" + cart.length + " papéis), mas houve um erro ao montar a página. Recarregue a página; se continuar, use \"Guardar link da carteira\" e nos avise.</p>";
+      if (window.console) console.error(e);
+    }
+  }
+  function desenha() {
     var tem = cart.length > 0 && DADOS;
+    $("cart-carregando").hidden = true;
     $("cart-saida").hidden = !tem; $("cart-vazia").hidden = !!tem;
     if (!textoEditado) $("cart-texto").value = cart.map(function (x) { return x.tk + " " + String(x.q).replace(".", ","); }).join("\n");
     if (!tem) { $("cart-montar-det").open = true; return; }
@@ -279,24 +301,24 @@
       filtro[g.dataset.grupo] = s.dataset.v; aberto[g.dataset.grupo] = aberto["cart-" + g.dataset.grupo] = false; desenhar();
     }
   });
-  $("cart-ir-editar").addEventListener("click", function () { $("cart-montar-det").open = true; });
-  $("cart-doc-cat").addEventListener("change", function (e) { filtro.cat = e.target.value; aberto["cart-docs"] = false; desenhar(); });
-  $("cart-form").addEventListener("submit", function (e) {
+  on("cart-ir-editar", "click", function () { $("cart-montar-det").open = true; });
+  on("cart-doc-cat", "change", function (e) { filtro.cat = e.target.value; aberto["cart-docs"] = false; desenhar(); });
+  on("cart-form", "submit", function (e) {
     e.preventDefault();
     var tk = $("cart-tk").value, q = numero($("cart-q").value);
     var erro = por(tk, q); msg(erro);
     if (!erro) { gravar(); desenhar(); $("cart-tk").value = ""; $("cart-q").value = ""; $("cart-tk").focus(); }
   });
-  $("cart-pos").addEventListener("change", function (e) {
+  on("cart-pos", "change", function (e) {
     var t = e.target; if (!t.classList.contains("cart-qtd")) return;
     msg(por(t.dataset.tk, numero(t.value))); gravar(); desenhar();
   });
-  $("cart-pos").addEventListener("click", function (e) {
+  on("cart-pos", "click", function (e) {
     var t = e.target.closest(".cart-tirar"); if (!t) return;
     por(t.dataset.tk, 0); gravar(); desenhar();
   });
-  $("cart-texto").addEventListener("input", function () { textoEditado = true; });
-  $("cart-importar").addEventListener("click", function () {
+  on("cart-texto", "input", function () { textoEditado = true; });
+  on("cart-importar", "click", function () {
     var erros = [], novo = [];
     $("cart-texto").value.split(/\n+/).forEach(function (l) {
       var m = l.trim().match(/^([A-Za-z0-9]{4,8})[\s;,\t]+([\d.,]+)/); if (!m) { if (l.trim()) erros.push(l.trim()); return; }
@@ -308,7 +330,7 @@
     cart = novo; textoEditado = false; gravar(); desenhar();
     msg(erros.length ? "Não reconhecidos: " + erros.join(", ") : "Carteira atualizada.");
   });
-  $("cart-copiar").addEventListener("click", function () {
+  on("cart-copiar", "click", function () {
     var t = $("cart-texto").value;
     if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { msg("Lista copiada."); }, function () { $("cart-texto").select(); });
     else $("cart-texto").select();
@@ -316,17 +338,17 @@
   function link() {
     return location.origin + "/carteira/#c=" + cart.map(function (x) { return x.tk + ":" + x.q; }).join(",");
   }
-  $("cart-link").addEventListener("click", function () {
+  on("cart-link", "click", function () {
     if (!cart.length) { msg("A carteira está vazia."); return; }
     var u = link();
     if (navigator.share) { navigator.share({ title: "Minha carteira", url: u }).catch(function () {}); return; }
     if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { msg("Link copiado. Salve nos favoritos ou mande para você mesmo: ao abrir, a carteira volta."); });
     else prompt("Copie o link da sua carteira:", u);
   });
-  $("cart-limpar").addEventListener("click", function () {
+  on("cart-limpar", "click", function () {
     if (!cart.length) return;
     if (!window.confirm("Apagar toda a carteira deste navegador?")) return;
-    cart = []; textoEditado = false; gravar(); desenhar(); msg("Carteira apagada deste navegador.");
+    cart = []; textoEditado = false; gravar(true); desenhar(); msg("Carteira apagada deste navegador.");
   });
 
   fetch("/dados/carteira.json").then(function (r) { return r.json(); }).then(function (d) {
@@ -343,5 +365,7 @@
     if (p) { $("cart-montar-det").open = true; $("cart-tk").value = p.toUpperCase(); $("cart-q").focus(); }
     else if (cart.length) $("cart-montar-det").open = false;
     desenhar();
-  }).catch(function () { msg("Não foi possível carregar os dados. Recarregue a página."); });
+  }).catch(function () {
+    $("cart-carregando").innerHTML = "<p>Não foi possível carregar as cotações agora. Sua carteira continua guardada (" + cart.length + " papéis): recarregue a página.</p>";
+  });
 })();

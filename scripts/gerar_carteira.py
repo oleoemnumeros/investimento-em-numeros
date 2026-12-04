@@ -128,6 +128,7 @@ ou quando o site é atualizado. Para levar para outro aparelho ou guardar uma c�
 Cotações e proventos do fechamento de {gs.data_br(B.ult_pregao)}.</p>
 <p><a class="btn on" href="#cart-montar" id="cart-ir-editar">Adicionar ou editar papéis</a></p></div></section>
 
+<section class="cd" id="cart-carregando"><p>Carregando sua carteira…</p></section>
 <div id="cart-saida" hidden>
 <section class="cd cart-resumo"><div class="cart-total"><p>Valor da carteira</p><strong id="cart-valor">–</strong><span class="sm" id="cart-composicao"></span></div>
 <div class="cart-kpis" id="cart-resumo"></div>
@@ -167,7 +168,7 @@ Cotações e proventos do fechamento de {gs.data_br(B.ult_pregao)}.</p>
 <p><button class="btn" type="button" id="cart-importar">Usar esta lista</button> <button class="btn on" type="button" id="cart-copiar">Copiar a lista</button>
 <button class="btn on" type="button" id="cart-limpar">Apagar a carteira</button></p></details>
 <p><button class="btn on" type="button" id="cart-link">Guardar link da carteira</button></p></details></section>
-<section class="cd" id="cart-vazia"><p>Sua carteira está vazia. Adicione o primeiro papel acima ou cole a lista inteira.</p></section>
+<section class="cd" id="cart-vazia" hidden><p>Sua carteira está vazia. Adicione o primeiro papel acima ou cole a lista inteira.</p></section>
 <script src="/carteira.js?v={gs.CSS_V}" defer></script>"""
     return gs.pagina(B, "/carteira/", "Minha carteira: dividendos a receber, renda e fatos relevantes dos seus papéis",
                      "Monte sua carteira de ações, FIIs e BDRs e veja quanto ela vale, quanto rende, quanto você vai receber de dividendos e os fatos relevantes recentes. Sem cadastro.",
