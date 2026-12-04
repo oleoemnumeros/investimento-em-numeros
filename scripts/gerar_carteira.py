@@ -23,9 +23,30 @@ def _br_iso(d: str) -> str:
         return d[:10]
 
 
+def proventos(B, tk):
+    """Proventos da B3; nos FIIs, completados pelos avisos de rendimento do Fundos.NET (fundo sem a lista da B3, como Fiagro)."""
+    pv = list(B.proventos(tk))
+    c = B.fii_tk.get(tk)
+    if not c:
+        return pv
+    isin = (B.ativos.get(tk) or {}).get("isin")
+    f = B.fii_rend.get(c) or {}
+    vale = {}
+    for i in f.get("ativos") or []:
+        for it_isin, it_tk, tipo, com, pag, v in (f.get("docs") or {}).get(str(i)) or []:
+            if tipo != "RENDIMENTO" or not (it_isin == isin or (it_tk or "").strip() == tk) or not com:
+                continue
+            if com not in vale or i > vale[com][0]:
+                vale[com] = (i, pag, v)
+    ja = {x["com"] for x in pv}
+    pv += [{"tipo": "RENDIMENTO", "com": com, "pag": pag or "", "valor": v} for com, (_, pag, v) in vale.items() if com not in ja and v]
+    pv.sort(key=lambda x: x["com"], reverse=True)
+    return pv
+
+
 def _proventos(B, tk, desde):
     out = []
-    for x in B.proventos(tk):
+    for x in proventos(B, tk):
         if max(x["com"], x.get("pag") or "") < desde:
             continue
         out.append([x["com"], x.get("pag") or "", round(x["valor"], 8), gs.tipo_prov(x.get("tipo") or "")])
@@ -37,7 +58,7 @@ def _mensal(B, tk, hoje: str) -> dict:
     pagamentos já anunciados: {"AAAA-MM": [pago, a receber]}. Amortização e restituição de capital não entram."""
     ini = (dt.date.fromisoformat(hoje) - dt.timedelta(days=365)).isoformat()[:7] + "-01"
     out = {}
-    for x in B.proventos(tk):
+    for x in proventos(B, tk):
         if str(x.get("tipo", "")).upper().startswith(("AMORT", "REST")):
             continue
         d = x.get("pag") or x["com"]

@@ -67,12 +67,19 @@ def g(linha: dict, *nomes):
 
 # ---------------------------------------------------------------- liquidez e tickers
 def negociados() -> tuple[dict, dict]:
-    """{isin: [tickers]} e {ticker: volume mediano} dos FIIs (BDI 12) negociados nos últimos 60 pregões."""
+    """{isin: [tickers]} e {ticker: volume mediano} dos FIIs negociados nos últimos 60 pregões.
+    FII é BDI 12; no BDI 14 (fundos em geral: ETF, FIP, Fiagro...) entram só os que a B3 chama de "FII ..." (ex.: FII que virou
+    Fiagro, como o BTRA11) e os listados à mão em fii_correcoes.json."""
     ativos = le_json(DADOS / "precos" / "ativos.json", {}) or {}
+    manual = {k for k in (le_json(DADOS / "manuais" / "fii_correcoes.json", {}) or {}) if not k.startswith("_")}
+
+    def e_fii(tk):
+        a = ativos.get(tk) or {}
+        return a.get("bdi") == "12" or (a.get("bdi") == "14" and ((a.get("nome") or "").startswith("FII ") or tk in manual))
     series = {}
     for ano in (HOJE.year - 1, HOJE.year):
         for tk, ls in (le_json(DADOS / "precos" / f"{ano}.json.gz", {}) or {}).items():
-            if (ativos.get(tk) or {}).get("bdi") == "12":
+            if e_fii(tk):
                 series.setdefault(tk, []).extend(ls)
     datas = sorted({l[0] for v in series.values() for l in v[-80:]})[-60:]
     vol, por_isin = {}, {}
@@ -458,12 +465,18 @@ def main() -> int:
         return min(cands, key=nota)
     isin_cnpj = {i: cs[0] for i, cs in isin_cnpjs.items()}
     manual = {k: v for k, v in (le_json(DADOS / "manuais" / "fii_correcoes.json", {}) or {}).items() if not k.startswith("_")}
-    out, sem, estranhos = {}, [], []
+    out, sem, estranhos, sem_informe = {}, [], [], []
     for isin, tks in liq.items():
         c = (manual.get(tks[0]) or {}).get("cnpj") or escolhe(isin_cnpjs.get(isin, []), tks[0])
         if not c:   # ISIN do informe diferente do negociado (ex.: nova classe de cota): o mesmo código de 4 letras
             cand = sorted({v for k, cs in isin_cnpjs.items() if k[2:6] == isin[2:6] for v in cs})
             c = escolhe(cand, tks[0]) if cand else None
+        if c and c not in fundos:   # CNPJ certo (corrigido à mão), mas sem informe mensal na CVM: página só com cotação e proventos
+            mc = manual.get(tks[0]) or {}
+            out[c] = {"nome": mc.get("nome") or tks[0], "isin": isin, "tickers": tks, "liq": round(vol[tks[0]]), "colunas": MENSAL_COLS,
+                      "mensal": {}, "sem_informe": True, **{k: v for k, v in mc.items() if k not in ("cnpj", "nome")}}
+            sem_informe.append(tks[0])
+            continue
         if c and ultimo_preco.get(tks[0]) and vp(c) and not 0.2 <= ultimo_preco[tks[0]] / vp(c) <= 5:
             estranhos.append(f"{tks[0]} (P/VP {ultimo_preco[tks[0]] / vp(c):.2f}, {fundos[c]['cad'].get('nome', '')[:30]})")
         if not c:
@@ -476,6 +489,8 @@ def main() -> int:
                   "mensal": dict(sorted((k, v) for k, v in f["m"].items() if k >= f"{ANO_INI}-01"))}
     if estranhos:
         log(f"  ATENÇÃO: P/VP fora de 0,2 a 5 (fundo errado ou valor patrimonial informado errado?): {'; '.join(estranhos)}")
+    if sem_informe:
+        log(f"  Sem informe mensal na CVM (página só com cotação, proventos e documentos): {', '.join(sorted(sem_informe))}")
     if sem:
         log(f"  ATENÇÃO: FIIs negociados sem informe na CVM pelo ISIN: {', '.join(sorted(sem))} (corrigir em data/manuais/fii_correcoes.json)")
 
