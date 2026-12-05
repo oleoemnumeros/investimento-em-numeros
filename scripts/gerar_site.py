@@ -884,6 +884,49 @@ def _tickers_classe(B, cnpj):
     return {c: t for c, (t, _) in out.items()}
 
 
+def parcelas_futuras(B, tk, hoje):
+    """Proventos declarados de uma vez e pagos em parcelas mais de 400 dias depois da data-com (ex.: dividendos antecipados
+    em dez/2025, antes da nova tributação, a pagar até 2028). Devolve (lista, soma por ação com data-com nos últimos 12 meses)."""
+    ini = (dt.date.fromisoformat(hoje) - dt.timedelta(days=365)).isoformat()
+    ls = [x for x in B.proventos(tk) if x.get("pag") and x["pag"] >= hoje and not x["pag"].startswith("9999")
+          and (dt.date.fromisoformat(x["pag"]) - dt.date.fromisoformat(x["com"])).days > 400]
+    return ls, sum(x["valor"] for x in ls if ini < x["com"] <= hoje)
+
+
+def aviso_parcelas(B, tk, hoje) -> str:
+    ls, s12 = parcelas_futuras(B, tk, hoje)
+    if not ls:
+        return ""
+    tot = sum(x["valor"] for x in ls)
+    datas = sorted({x["com"] for x in ls})
+    ult = max(x["pag"] for x in ls)[:4]
+    tot12, dy = B.dy12(tk)
+    txt = (f'<strong>Proventos parcelados:</strong> R$ {nf(tot, 2)} por ação declarados em {", ".join(data_br(d) for d in datas)} ainda serão pagos em parcelas '
+           f'até {ult}, mais de um ano depois da data-com (muitas empresas anteciparam dividendos em dezembro de 2025, antes da nova tributação). '
+           f'Pela data-com, eles entram todos no ano em que foram declarados.')
+    if s12 and dy and tot12:
+        txt += f' Sem as parcelas pagas mais de um ano depois, o DY de 12 meses seria {pct(dy * (tot12 - s12) / tot12)} (com elas, {pct(dy)}).'
+    return f'<p class="sm aviso-parc">{txt}</p>'
+
+
+def payout_exercicio(B, cnpj, anos_l):
+    """Payout pelo ano do lucro: dividendos + JCP que a empresa destinou do lucro do exercício (DVA da DFP) ÷ lucro do ano
+    (controladores). É o critério do payout que as empresas divulgam. Só anos fechados."""
+    b = B.bal.get(cnpj) or {}
+    pe, q = b.get("prov_ex") or {}, b.get("q") or {}
+    if not pe:
+        return None
+    out = {}
+    for a in anos_l:
+        v = pe.get(str(a))
+        qs = [x for f, x in q.items() if f[:4] == str(a)]
+        if not v or len(qs) != 4:
+            continue
+        luc = sum(x.get("lucro_ctrl", x.get("lucro", 0)) for x in qs)
+        out[a] = (v["jcp"] + v["div"]) / luc * 100 if luc and luc > 0 else None
+    return out
+
+
 def payout_por_ano(B, cnpj, anos_l, hoje):
     """Payout aproximado = proventos com data-com no período × ações em circulação ÷ lucro do período.
     Anos fechados (4 trimestres do ano civil) e, no lugar do ano corrente, os últimos 12 meses."""
@@ -990,7 +1033,11 @@ def barras_proventos(B, tk, pv, hoje, anos=10):
     g_ano = svg_barras(it_ano, f"Proventos por ação de {tk} por ano", rot_y=r4, rot_barra=r4, titulo_y="R$ por ação", titulo_x="Ano")
     g_mes = svg_barras(it_mes, f"Proventos por ação de {tk} por mês", rot_y=r4, titulo_y="R$ por ação", titulo_x="Mês")
     ult3 = [por_ano.get(a, 0.0) for a in anos_l if a < ano_fim][-3:]
-    pay = payout_por_ano(B, B.tk_emp[tk], anos_l, hoje) if not B.eh_bdr(tk) else {}
+    pay_ex = payout_exercicio(B, B.tk_emp[tk], anos_l) if not B.eh_bdr(tk) else None
+    ex = bool(pay_ex) and sum(1 for v in pay_ex.values() if v is not None) >= 3
+    pay = pay_ex if ex else (payout_por_ano(B, B.tk_emp[tk], anos_l, hoje) if not B.eh_bdr(tk) else {})
+    if ex:
+        anos_l = [a for a in anos_l if a in pay]
     g_pay = ""
     if sum(1 for v in pay.values() if v is not None) >= 3:
         TETO = 300
@@ -1000,15 +1047,21 @@ def barras_proventos(B, tk, pv, hoje, anos=10):
                   for a in anos_l]
         g_pay = ('<h3 class="pay-tit">Payout: quanto do lucro virou provento</h3>'
                  + svg_barras(it_pay, f"Payout de {tk} por ano", rot_barra=lambda v: ">300%" if v >= TETO else nf(v, 0) + "%", titulo_y="% do lucro", titulo_x="Ano", cor="#1d4e89")
-                 + '<p class="sm">Proventos com data-com no ano × ações em circulação ÷ lucro do ano (controladores). Aproximado: '
+                 + ('<p class="sm">Dividendos + JCP que a empresa destinou do lucro de cada ano (demonstração do valor adicionado, entregue à CVM no '
+                    'balanço anual) ÷ lucro do ano (controladores). É o critério das próprias empresas: o provento entra no ano do lucro que o gerou, '
+                    'mesmo que a data-com seja no ano seguinte. Dividendos extraordinários pagos com lucros guardados de anos anteriores (como parte das antecipações de '
+                    'dezembro de 2025) não entram, porque não saem do lucro do ano; por isso este payout pode ficar abaixo do divulgado em outros lugares. '
+                    'Só anos fechados; ano com prejuízo fica sem barra.</p>' if ex else
+                    '<p class="sm">Proventos com data-com no ano × ações em circulação ÷ lucro do ano (controladores). Aproximado: '
                    'o dividendo pago no começo do ano costuma ser do lucro do ano anterior, por isso um ano pode passar de 100% e o seguinte ficar baixo. '
                    'Em dezembro de 2025 muitas empresas anteciparam dividendos, às vezes em parcelas a pagar até 2028, por causa da nova tributação: isso infla 2025. '
                    'Ano com prejuízo fica sem barra; acima de 300% a barra é cortada (o valor exato aparece ao tocar). '
-                   'Antes de 2020 a quantidade de ações é estimada a partir da primeira informada à CVM. A última barra, mais clara, compara os últimos 12 meses.</p>')
+                   'Antes de 2020 a quantidade de ações é estimada a partir da primeira informada à CVM. A última barra, mais clara, compara os últimos 12 meses.</p>'))
     return (f'<section class="cd"><div class="cab"><h2>Proventos ao longo do tempo</h2><div class="seg" role="group" aria-label="Agrupar por">'
             f'<button type="button" class="on" data-per="ano">Ano</button><button type="button" data-per="mes">Mês</button></div></div>'
             f'<p class="sm">Dividendos + JCP em R$ por ação, somados pela data-com e ajustados por desdobramentos e grupamentos. '
             f'{ano_fim} vai até hoje.{f" Média dos últimos {len(ult3)} anos completos: <strong>R$ {nf(sum(ult3) / len(ult3), 2)} por ação</strong>." if ult3 else ""}</p>'
+            f'{aviso_parcelas(B, tk, hoje)}'
             f'<div data-per-graf="ano">{g_ano}{g_pay}</div><div data-per-graf="mes" hidden>{g_mes}</div>'
             f'<p class="sm dica" data-dica>Toque numa barra para ver o valor.</p></section>')
 
@@ -1329,7 +1382,8 @@ def pg_acao(B: Base, tk: str) -> str:
         it.append(("Valor de mercado", brl_abrev(ind["vm"])))
         tiles = "".join(f'<div class="ind"><p>{n}</p><strong>{v}</strong></div>' for n, v in it)
         nota = (f'Preço de {data_br(B.ult_pregao)} com o balanço até o {trimestre_rot(ind["fim"])} (12 meses).'
-                + (" Empresa financeira: EBITDA e dívida líquida não se aplicam." if fin else ""))
+                + (" Empresa financeira: EBITDA e dívida líquida não se aplicam." if fin else "")
+                + (" O DY de 12 meses inclui proventos parcelados para anos futuros (veja em Proventos)." if parcelas_futuras(B, tk, B.ult_pregao)[1] else ""))
         # DY mês a mês desta ação (preço e proventos da época)
         hist_dy = [(h[0], B.dy12(tk, h[0])[1]) for h in hist]
         termos = (termometro(ind["pl_x"], hist, "P/L")
