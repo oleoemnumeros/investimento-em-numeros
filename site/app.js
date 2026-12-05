@@ -39,6 +39,21 @@
     }
     c.querySelectorAll('input').forEach(function(i){i.addEventListener('input',calc)});calc();
   });
+  // botão "Compartilhar" nas páginas de cada papel: menu do celular (WhatsApp, Telegram...) ou, no computador, WhatsApp e copiar link
+  document.querySelectorAll('.acoes-btn').forEach(function(cx){
+    var b=document.createElement('button');b.type='button';b.className='btn sec-c';b.textContent='Compartilhar';
+    var m=document.createElement('p');m.className='sm cart-rapida-m';m.setAttribute('aria-live','polite');
+    cx.appendChild(b);cx.appendChild(m);
+    var url=location.origin+location.pathname,tit=document.title.replace(/\s*\|\s*Investimento em Números\s*$/,'');
+    b.addEventListener('click',function(){
+      if(navigator.share){navigator.share({title:tit,text:tit,url:url}).catch(function(){});return}
+      var w='https://wa.me/?text='+encodeURIComponent(tit+' '+url);
+      m.innerHTML='<a href="'+w+'" target="_blank" rel="noopener">Enviar no WhatsApp</a> · <a href="#" data-copia>Copiar link</a>';
+      m.querySelector('[data-copia]').addEventListener('click',function(e){e.preventDefault();
+        var ok=function(){m.textContent='Link copiado.'};
+        if(navigator.clipboard)navigator.clipboard.writeText(url).then(ok,function(){prompt('Copie o link:',url)});else prompt('Copie o link:',url)});
+    });
+  });
   // histórico das ações: Anual | Trimestral
   document.querySelectorAll('[data-hist]').forEach(function(b){b.addEventListener('click',function(){
     var cd=b.closest('.cd'),m=b.getAttribute('data-hist');
