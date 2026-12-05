@@ -282,6 +282,39 @@ def extrai(doc: str, ano: int, anual: bool, alvo: set) -> dict | None:
                         nc = next((c for c in val if c.startswith(pl + ".") and "não controladores" in ds[c]), None)
                         reg["pl_ctrl"] = val[pl] - (val.get(nc, 0) if nc else 0)
                     reg["divida"] = val.get("2.01.04", 0) + val.get("2.02.01", 0)
+    # DVA (só DFP): dividendos e JCP que a empresa destinou do lucro do exercício ("remuneração de capitais próprios").
+    # É o critério do payout que as empresas divulgam: proventos referentes ao lucro do ano, não pela data-com.
+    dva = {}
+    if anual:
+        por = {}
+        for esc in ("con", "ind"):
+            for k, rows in ultimas_versoes(f"{pre}DVA_{esc}_{ano}.csv").items():
+                por.setdefault(k, rows)
+        for (cnpj, dref), rows in por.items():
+            mult = 1000.0 if rows[0]["ESCALA_MOEDA"].upper() == "MIL" else 1.0
+            grupos = defaultdict(list)
+            for r in rows:
+                grupos[(r["DT_INI_EXERC"], r["DT_FIM_EXERC"])].append(r)
+            for (ini, fim), rr in grupos.items():
+                d0, d1 = dt.date.fromisoformat(ini), dt.date.fromisoformat(fim)
+                if not 360 <= (d1 - d0).days <= 370:
+                    continue
+                pais = [r["CD_CONTA"] for r in rr if re.search(r"remunera[çc][ãa]o (de|do|dos) capita(l|is) pr[óo]pri", r["DS_CONTA"], re.I)]
+                if not pais:
+                    continue
+                jcp = div = 0.0
+                for r in rr:
+                    cd, ds = r["CD_CONTA"], r["DS_CONTA"]
+                    if not any(cd.startswith(pa + ".") and cd.count(".") == pa.count(".") + 1 for pa in pais):
+                        continue
+                    if re.search(r"n[ãa]o controlador|retid|reten", ds, re.I):
+                        continue
+                    v = abs(num(r["VL_CONTA"]) or 0) * mult
+                    if re.search(r"juros sobre (o )?capital", ds, re.I) and not re.search(r"dividend", ds, re.I):
+                        jcp += v
+                    elif re.search(r"dividend|juros sobre", ds, re.I):
+                        div += v
+                dva[f"{cnpj}|{fim[:4]}"] = {"jcp": round(jcp), "div": round(div)}
     nome_cc = f"{pre}composicao_capital_{ano}.csv"
     if nome_cc in nomes:
         for r in csv_do_zip(z, nome_cc):
@@ -289,18 +322,20 @@ def extrai(doc: str, ano: int, anual: bool, alvo: set) -> dict | None:
                 acoes[f"{r['CNPJ_CIA']}|{r['DT_REFER']}"] = {
                     "on": num(r["QT_ACAO_ORDIN_CAP_INTEGR"]) or 0, "pn": num(r["QT_ACAO_PREF_CAP_INTEGR"]) or 0,
                     "on_tes": num(r["QT_ACAO_ORDIN_TESOURO"]) or 0, "pn_tes": num(r["QT_ACAO_PREF_TESOURO"]) or 0}
-    return {"acum": dict(acum), "saldos": dict(saldos), "acoes": acoes, "fin": fin, "ind": sorted(ind_pref)}
+    return {"acum": dict(acum), "saldos": dict(saldos), "acoes": acoes, "fin": fin, "ind": sorted(ind_pref), "dva": dva}
 
 
 def balancos(emp: dict) -> dict:
     """Valores trimestrais (DRE e D&A, por diferença do acumulado no exercício) e saldos de balanço, de ITR e DFP.
     Anos fechados há mais de um ano ficam guardados em data/cache/ e não são baixados de novo."""
     alvo = set(emp)
-    acum, saldos, acoes, fin, ultimo_itr = {}, {}, {}, {}, {}
+    acum, saldos, acoes, fin, ultimo_itr, dva = {}, {}, {}, {}, {}, {}
     for ano in range(ANO_INI_BALANCO, HOJE.year + 1):
         for doc, anual in (("DFP", True), ("ITR", False)):
             cache = DADOS / "cache" / f"{doc.lower()}_{ano}.json.gz"
             parte = le_json(cache) if ano < HOJE.year - 1 else None
+            if parte is not None and anual and "dva" not in parte:   # cache de antes da DVA: extrai de novo
+                parte = None
             if parte is None:
                 parte = extrai(doc, ano, anual, alvo)
                 if parte is None:
@@ -315,6 +350,7 @@ def balancos(emp: dict) -> dict:
                 saldos.setdefault(k, {}).update(v)
             acoes.update(parte["acoes"])
             fin.update(parte["fin"])
+            dva.update(parte.get("dva") or {})
             if doc == "ITR":   # vale o modelo do ITR mais recente de cada financeira
                 marcadas = set(parte.get("ind", []))
                 for c, eh_fin in parte["fin"].items():
@@ -336,7 +372,11 @@ def balancos(emp: dict) -> dict:
     log(f"financeiras com lucro/PL do individual: {len(usa_ind)} ({', '.join(sorted(emp[c]['nome'][:20] for c in usa_ind if c in emp))})")
 
     # trimestres: valor do trimestre = acumulado até o fim menos acumulado até 3 meses antes (mesmo início de exercício)
-    out = {c: {"fin": fin.get(c, False), "q": {}, "bal": {}, "acoes": {}} for c in alvo}
+    out = {c: {"fin": fin.get(c, False), "q": {}, "bal": {}, "acoes": {}, "prov_ex": {}} for c in alvo}
+    for chave, v in dva.items():   # proventos do exercício (DVA), por ano do lucro
+        c, a = chave.split("|")
+        if c in out and (v["jcp"] or v["div"]):
+            out[c]["prov_ex"][a] = v
     por_ini = defaultdict(list)
     for chave, reg in acum.items():
         cnpj, ini, fim = chave.split("|")
@@ -369,7 +409,7 @@ def balancos(emp: dict) -> dict:
         if cnpj in out:
             out[cnpj]["acoes"][d] = reg
     for c in out:
-        for k in ("q", "bal", "acoes"):
+        for k in ("q", "bal", "acoes", "prov_ex"):
             out[c][k] = dict(sorted(out[c][k].items()))
     log(f"balanços: {sum(1 for c in out.values() if c['q'])} empresas com trimestres")
     return out
