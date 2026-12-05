@@ -57,10 +57,13 @@ def main() -> int:
                        num(r.get("PU Compra Manha")), num(r.get("PU Venda Manha"))])
     ult = max((t["h"] and max(x[0] for x in t["h"])) or "" for t in tit.values())
     # slug e código: tipo + ano do vencimento (+ mês se houver dois no mesmo ano)
+    # o ano no nome do Renda+ e do Educa+ é o do início das parcelas (o vencimento é a última: 20 e 5 anos depois)
+    recuo = {"Tesouro Renda+ Aposentadoria Extra": 19, "Tesouro Educa+": 4}
     por = {}
     for k, t in tit.items():
         t["h"].sort()
-        por.setdefault((t["tipo"], t["venc"][:4]), []).append(k)
+        t["ano"] = str(int(t["venc"][:4]) - recuo.get(t["tipo"], 0))
+        por.setdefault((t["tipo"], t["ano"]), []).append(k)
     for (tipo, ano), ks in por.items():
         slug, cod = TIPOS[tipo]
         for k in ks:

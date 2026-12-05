@@ -240,3 +240,6 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .cart-nota-ir{margin-top:8px}
 .barra-peso{display:block;height:8px;min-width:2px;background:#257de0;border-radius:4px}
 .tb.comp td:last-child{width:35%}
+.sim-campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px;margin-bottom:14px}
+.sim-campos label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+.sim-campos input{min-height:44px;padding:0 12px;border:1px solid var(--linha);border-radius:10px;font:inherit;font-size:16px}

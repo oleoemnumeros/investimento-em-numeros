@@ -593,7 +593,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
         ativo = "/filtro/" if caminho.endswith("/filtro/") else "/rankings/"
     ativo = "/" if ativo in ("/acoes/", "/ibovespa/") else ativo   # a página inicial é a de ações
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/sobre/", "Sobre")))
+                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/tesouro/", "Tesouro"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
@@ -2026,7 +2026,7 @@ def escrever(saida: Path, caminho: str, conteudo: str):
     if PREFIXO and destino.suffix == ".html":
         conteudo = re.sub(r'(href|src|data-indice)="/(?!/)', lambda m: f'{m.group(1)}="{PREFIXO}/', conteudo)
     if PREFIXO and destino.name == "busca.json":
-        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/').replace('"/fiis/', f'"{PREFIXO}/fiis/').replace('"/fiagros/', f'"{PREFIXO}/fiagros/').replace('"/fi-infra/', f'"{PREFIXO}/fi-infra/').replace('"/etfs/', f'"{PREFIXO}/etfs/')
+        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/').replace('"/fiis/', f'"{PREFIXO}/fiis/').replace('"/fiagros/', f'"{PREFIXO}/fiagros/').replace('"/fi-infra/', f'"{PREFIXO}/fi-infra/').replace('"/etfs/', f'"{PREFIXO}/etfs/').replace('"/tesouro/', f'"{PREFIXO}/tesouro/')
     destino.write_text(conteudo, encoding="utf-8")
 
 
@@ -2073,8 +2073,10 @@ def gerar(saida: Path) -> int:
     from gerar_carteira import gerar_carteira
     from gerar_etf import gerar_etfs
     etfs = gerar_etfs(B, saida, paginas, escrever)
+    import gerar_tesouro as gt
+    tds = gt.gerar_tesouro(B, saida, paginas, escrever)
     gerar_carteira(B, saida, paginas, escrever, acoes, bdrs, fiis, etfs)
-    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], gf_url(B, tk)] for tk in fiis] + [[tk, "ETF " + B.etf[tk]["nome"], f"/etfs/{tk.lower()}/"] for tk in etfs] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
+    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], gf_url(B, tk)] for tk in fiis] + [[tk, "ETF " + B.etf[tk]["nome"], f"/etfs/{tk.lower()}/"] for tk in etfs] + [[gt.nome_tit(t), "Tesouro Direto", gt.url(t)] for t in tds] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
     escrever(saida, "/busca.json", json.dumps(busca, ensure_ascii=False, separators=(",", ":")))
     hoje = dt.date.today().isoformat()
     escrever(saida, "/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'

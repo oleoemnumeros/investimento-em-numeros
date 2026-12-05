@@ -15,8 +15,8 @@
   var aberto = {};                   // listas expandidas ("ver todos"), mantidas entre redesenhos
   var filtro = { setor: "acao", docs: "todos", nt: "todos", cat: "" };
   // Cores por tipo e por fatia (ordem fixa; "Outros" sempre cinza). Paleta categórica validada (dataviz).
-  var COR_TIPO = { acao: "#257de0", fii: "#f47230", bdr: "#00b894", etf: "#f2a600" };
-  var NOME_TIPO = { acao: "Ações", fii: "FIIs", bdr: "BDRs", etf: "ETFs" };
+  var COR_TIPO = { acao: "#257de0", fii: "#f47230", bdr: "#00b894", etf: "#f2a600", td: "#ee7fac" };
+  var NOME_TIPO = { acao: "Ações", fii: "FIIs", bdr: "BDRs", etf: "ETFs", td: "Tesouro" };
   var CORES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"], OUTROS = "#b8c2cc";
   var CAT = { fr: "Fato relevante", cm: "Comunicado ao mercado", av: "Aviso aos acionistas", rl: "Relatório", as: "Assembleia", ot: "Outros documentos" };
   var TAG = { fr: "fr", av: "av" };
@@ -154,7 +154,7 @@
     if (!meses.length) return '<p class="sm">Seus papéis não pagaram proventos nos últimos 12 meses.</p>';
     var W = 960, H = 250, PL = 8, PB = 40, PT = 20, bw = (W - PL * 2) / meses.length;
     var max = Math.max.apply(null, meses.map(function (m) { return porMes[m].tot; })) || 1;
-    var tipos = ["acao", "fii", "bdr", "etf"], hoje7 = hoje.slice(0, 7), soma = 0, temRec = false;
+    var tipos = ["acao", "fii", "bdr", "etf", "td"], hoje7 = hoje.slice(0, 7), soma = 0, temRec = false;
     var g = meses.map(function (m, i) {
       var x = PL + i * bw + bw * 0.18, w = bw * 0.64, y = H - PB, partes = "", d = porMes[m];
       if (m < hoje7) soma += d.pago;   // média só dos 12 meses completos
@@ -203,8 +203,8 @@
     $("cart-saida").hidden = !tem; $("cart-vazia").hidden = !!tem;
     if (!textoEditado) $("cart-texto").value = cart.map(function (x) { return x.tk + " " + String(x.q).replace(".", ","); }).join("\n");
     if (!tem) { $("cart-montar-det").open = true; return; }
-    var A = DADOS.ativos, total = 0, renda = 0, linhas = [], prov = [], docs = [], nts = [], fora = [], porTipo = { acao: 0, fii: 0, bdr: 0, etf: 0 };
-    var setores = { acao: {}, fii: {}, bdr: {}, etf: {} }, porMes = {};
+    var A = DADOS.ativos, total = 0, renda = 0, linhas = [], prov = [], docs = [], nts = [], fora = [], porTipo = { acao: 0, fii: 0, bdr: 0, etf: 0, td: 0 };
+    var setores = { acao: {}, fii: {}, bdr: {}, etf: {}, td: {} }, porMes = {};
     cart.forEach(function (x) {
       var a = A[x.tk]; if (!a) { fora.push(x.tk); return; }
       var v = a.p * x.q; total += v; renda += (a.r12 || 0) * x.q; porTipo[a.t] += v;
@@ -237,8 +237,8 @@
     var prox = prov.filter(function (p) { return p.pag && p.pag >= hoje; })[0];
     $("cart-valor").textContent = fR(total);
     var nT = function (t) { return linhas.filter(function (l) { return l.a.t === t; }).length; };
-    var NOME1 = { acao: ["ação", "ações"], fii: comOutros ? ["fundo", "fundos"] : ["FII", "FIIs"], bdr: ["BDR", "BDRs"], etf: ["ETF", "ETFs"] };
-    $("cart-composicao").textContent = ["acao", "fii", "bdr", "etf"].filter(function (t) { return nT(t); })
+    var NOME1 = { acao: ["ação", "ações"], fii: comOutros ? ["fundo", "fundos"] : ["FII", "FIIs"], bdr: ["BDR", "BDRs"], etf: ["ETF", "ETFs"], td: ["título do Tesouro", "títulos do Tesouro"] };
+    $("cart-composicao").textContent = ["acao", "fii", "bdr", "etf", "td"].filter(function (t) { return nT(t); })
       .map(function (t) { return nT(t) + " " + NOME1[t][nT(t) === 1 ? 0 : 1]; }).join(" · ");
     var kpi = function (rot, val, sub, cheio) {
       return '<div class="cart-kpi"><p>' + rot + '</p><strong' + (cheio ? ' title="' + esc(cheio) + '"' : "") + '>' + val + '</strong>' + (sub ? '<span>' + sub + '</span>' : "") + '</div>';
@@ -251,9 +251,9 @@
         " · " + fC(noDia.reduce(function (s, p) { return s + p.liq; }, 0)) + " líq." : "nada anunciado");
 
     // gráficos de rosca
-    var gr = rosca("Carteira por tipo", ["acao", "fii", "bdr", "etf"].filter(function (t) { return porTipo[t] > 0; })
+    var gr = rosca("Carteira por tipo", ["acao", "fii", "bdr", "etf", "td"].filter(function (t) { return porTipo[t] > 0; })
       .map(function (t) { return { rot: NOME_TIPO[t], v: porTipo[t], cor: COR_TIPO[t] }; }), ["total", fC(total)]);
-    [["acao", "Ações por setor"], ["fii", comOutros ? "Fundos por segmento" : "FIIs por segmento"], ["bdr", "BDRs por setor"], ["etf", "ETFs por grupo"]].forEach(function (z) {
+    [["acao", "Ações por setor"], ["fii", comOutros ? "Fundos por segmento" : "FIIs por segmento"], ["bdr", "BDRs por setor"], ["etf", "ETFs por grupo"], ["td", "Tesouro por tipo"]].forEach(function (z) {
       if (porTipo[z[0]] > 0) gr += rosca(z[1], fatiasPor(setores[z[0]], 5), [NOME1[z[0]][1], fC(porTipo[z[0]])]);
     });
     $("cart-graficos").innerHTML = gr;
@@ -279,12 +279,12 @@
     }), "prov", 5, "Nenhum provento anunciado com pagamento à frente para os seus papéis.") + (prov.length ? NOTA_IR : "");
 
     // seus papéis, por tipo (5 primeiros de cada, por valor)
-    $("cart-pos").innerHTML = ["acao", "fii", "bdr", "etf"].map(function (t) {
+    $("cart-pos").innerHTML = ["acao", "fii", "bdr", "etf", "td"].map(function (t) {
       var ls = linhas.filter(function (l) { return l.a.t === t; });
       if (!ls.length) return "";
       var vt = ls.reduce(function (s, l) { return s + l.v; }, 0), rt = ls.reduce(function (s, l) { return s + (l.a.r12 || 0) * l.x.q; }, 0);
       return '<h3 class="cart-tipo"><span class="cart-bola" style="background:' + COR_TIPO[t] + '"></span>' + (t === "fii" ? (comOutros ? "FIIs, Fiagros e FI-Infra" : "FIIs (fundos imobiliários)") : NOME_TIPO[t]) +
-        ' <span class="sm">' + fR(vt) + ' · ' + fN(total ? vt / total * 100 : null, 1) + '% da carteira · DY ' + (vt ? fN(rt / vt * 100, 1) : "–") + '% · renda 12m ' + fR(rt) + '</span></h3>' +
+        ' <span class="sm">' + fR(vt) + ' · ' + fN(total ? vt / total * 100 : null, 1) + '% da carteira' + (t === "td" ? " · valor de venda de hoje" : ' · DY ' + (vt ? fN(rt / vt * 100, 1) : "–") + '% · renda 12m ' + fR(rt)) + '</span></h3>' +
         tabela(["Papel", "Quantidade", "Preço", "Valor", "% da carteira", "DY 12m", "Renda 12m", ""], ls.map(function (l) {
           return '<tr><td><a href="' + l.a.u + '"><strong>' + l.x.tk + '</strong></a><br><span class="sm">' + esc(l.a.n) + '</span></td>' +
             '<td><input class="cart-qtd" data-tk="' + l.x.tk + '" type="number" min="0" step="any" value="' + l.x.q + '" aria-label="Quantidade de ' + l.x.tk + '"></td>' +
@@ -296,7 +296,7 @@
 
     // por setor (filtro de tipo; 5 primeiros)
     var gs = {}, base = 0;
-    ["acao", "fii", "bdr", "etf"].forEach(function (t) {
+    ["acao", "fii", "bdr", "etf", "td"].forEach(function (t) {
       if (filtro.setor !== "todos" && filtro.setor !== t) return;
       Object.keys(setores[t]).forEach(function (s) {
         var k = filtro.setor === "todos" && t !== "acao" ? NOME1[t][0] + " · " + s : s;
@@ -366,7 +366,7 @@
   on("cart-importar", "click", function () {
     var erros = [], novo = [];
     $("cart-texto").value.split(/\n+/).forEach(function (l) {
-      var m = l.trim().match(/^([A-Za-z0-9]{4,8})[\s;,\t]+([\d.,]+)/); if (!m) { if (l.trim()) erros.push(l.trim()); return; }
+      var m = l.trim().match(/^([A-Za-z0-9]{4,12})[\s;,\t]+([\d.,]+)/); if (!m) { if (l.trim()) erros.push(l.trim()); return; }
       var tk = m[1].toUpperCase(), q = numero(m[2]);
       if (DADOS && !DADOS.ativos[tk]) { erros.push(tk); return; }
       if (q > 0) novo.push({ tk: tk, q: q });

@@ -81,6 +81,12 @@ jobs:
         timeout-minutes: 15
         run: python scripts/etfs.py
 
+      - name: Tesouro Direto (Tesouro Transparente e Banco Central)
+        id: tesouro
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python scripts/tesouro.py
+
       - name: Dados operacionais (Óleo, Voo e Comex em Números)
         id: operacional
         continue-on-error: true
