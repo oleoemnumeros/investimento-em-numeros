@@ -187,6 +187,7 @@ def extrai(doc: str, ano: int, anual: bool, alvo: set) -> dict | None:
     except FileNotFoundError:
         return None
     acum, saldos, acoes, fin = defaultdict(dict), defaultdict(dict), {}, {}
+    pagos = {}
     pre = f"{doc.lower()}_cia_aberta_"
     nomes = nomes_zip(z)
 
@@ -265,6 +266,17 @@ def extrai(doc: str, ano: int, anual: bool, alvo: set) -> dict | None:
                             reg["lucro"] = (val.get(lucro) or 0) * mult
                             reg["lucro_ctrl"] = ((val.get(atrib) if atrib else None) or val.get(lucro) or 0) * mult
                     else:
+                        # dividendos e JCP pagos aos acionistas da empresa no período (caixa; sem os pagos a não controladores)
+                        pago = 0.0
+                        for r in rr:
+                            if (r["CD_CONTA"].startswith("6.03.") and r["CD_CONTA"].count(".") == 2
+                                    and re.search(r"dividend|juros s(obre|/) ?(o )?(capital|cap)|\bjcp\b", r["DS_CONTA"], re.I)
+                                    and not re.search(r"n[ãa]o cont|recebid", r["DS_CONTA"], re.I)):
+                                v = num(r["VL_CONTA"]) or 0
+                                pago += -v if v < 0 else 0
+                        reg["pago"] = pago * mult
+                        if anual and 360 <= (dt.date.fromisoformat(fim) - dt.date.fromisoformat(ini)).days <= 370:
+                            pagos[f"{cnpj}|{fim[:4]}"] = round(pago * mult)
                         reg["da"] = mult * sum(abs(num(r["VL_CONTA"]) or 0) for r in rr if r["CD_CONTA"].startswith("6.01.01.")
                                                and re.search(r"deprecia|amortiza|exaust", r["DS_CONTA"], re.I)
                                                and not re.search(r"custo.{0,20}(capta|transa)|ágio|agio|juros|arrendamento financeiro", r["DS_CONTA"], re.I))
@@ -322,7 +334,7 @@ def extrai(doc: str, ano: int, anual: bool, alvo: set) -> dict | None:
                 acoes[f"{r['CNPJ_CIA']}|{r['DT_REFER']}"] = {
                     "on": num(r["QT_ACAO_ORDIN_CAP_INTEGR"]) or 0, "pn": num(r["QT_ACAO_PREF_CAP_INTEGR"]) or 0,
                     "on_tes": num(r["QT_ACAO_ORDIN_TESOURO"]) or 0, "pn_tes": num(r["QT_ACAO_PREF_TESOURO"]) or 0}
-    return {"acum": dict(acum), "saldos": dict(saldos), "acoes": acoes, "fin": fin, "ind": sorted(ind_pref), "dva": dva}
+    return {"acum": dict(acum), "saldos": dict(saldos), "acoes": acoes, "fin": fin, "ind": sorted(ind_pref), "dva": dva, "pagos": pagos}
 
 
 def balancos(emp: dict) -> dict:
@@ -334,7 +346,7 @@ def balancos(emp: dict) -> dict:
         for doc, anual in (("DFP", True), ("ITR", False)):
             cache = DADOS / "cache" / f"{doc.lower()}_{ano}.json.gz"
             parte = le_json(cache) if ano < HOJE.year - 1 else None
-            if parte is not None and anual and "dva" not in parte:   # cache de antes da DVA: extrai de novo
+            if parte is not None and anual and "pagos" not in parte:   # cache de antes da DVA/dividendos pagos: extrai de novo
                 parte = None
             if parte is None:
                 parte = extrai(doc, ano, anual, alvo)
@@ -351,6 +363,8 @@ def balancos(emp: dict) -> dict:
             acoes.update(parte["acoes"])
             fin.update(parte["fin"])
             dva.update(parte.get("dva") or {})
+            for k, v in (parte.get("pagos") or {}).items():
+                dva.setdefault(k, {"jcp": 0, "div": 0})["pago"] = v
             if doc == "ITR":   # vale o modelo do ITR mais recente de cada financeira
                 marcadas = set(parte.get("ind", []))
                 for c, eh_fin in parte["fin"].items():
@@ -375,7 +389,7 @@ def balancos(emp: dict) -> dict:
     out = {c: {"fin": fin.get(c, False), "q": {}, "bal": {}, "acoes": {}, "prov_ex": {}} for c in alvo}
     for chave, v in dva.items():   # proventos do exercício (DVA), por ano do lucro
         c, a = chave.split("|")
-        if c in out and (v["jcp"] or v["div"]):
+        if c in out and (v.get("jcp") or v.get("div") or v.get("pago")):
             out[c]["prov_ex"][a] = v
     por_ini = defaultdict(list)
     for chave, reg in acum.items():

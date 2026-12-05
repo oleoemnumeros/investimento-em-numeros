@@ -909,21 +909,30 @@ def aviso_parcelas(B, tk, hoje) -> str:
     return f'<p class="sm aviso-parc">{txt}</p>'
 
 
-def payout_exercicio(B, cnpj, anos_l):
-    """Payout pelo ano do lucro: dividendos + JCP que a empresa destinou do lucro do exercício (DVA da DFP) ÷ lucro do ano
-    (controladores). É o critério do payout que as empresas divulgam. Só anos fechados."""
+def payout_exercicio(B, cnpj, anos_l, hoje):
+    """Payout = dividendos + JCP pagos aos acionistas no ano (demonstração de fluxo de caixa entregue à CVM) ÷ lucro do ano
+    (controladores). É o critério de Investidor10 e de muitas empresas. Anos fechados e, no ano corrente, os últimos 12 meses."""
     b = B.bal.get(cnpj) or {}
     pe, q = b.get("prov_ex") or {}, b.get("q") or {}
-    if not pe:
+    if not any("pago" in v for v in pe.values()):
         return None
     out = {}
+    ano_fim = int(hoje[:4])
     for a in anos_l:
-        v = pe.get(str(a))
-        qs = [x for f, x in q.items() if f[:4] == str(a)]
-        if not v or len(qs) != 4:
-            continue
-        luc = sum(x.get("lucro_ctrl", x.get("lucro", 0)) for x in qs)
-        out[a] = (v["jcp"] + v["div"]) / luc * 100 if luc and luc > 0 else None
+        if a < ano_fim:
+            v = pe.get(str(a)) or {}
+            qs = [x for f, x in q.items() if f[:4] == str(a)]
+            if "pago" not in v or len(qs) != 4:
+                continue
+            luc = sum(x.get("lucro_ctrl", x.get("lucro", 0)) for x in qs)
+            pago = v["pago"]
+        else:
+            ult4 = sorted(q.items())[-4:]
+            _, l12 = ltm(q, max(q)) if q else (None, None)
+            if not l12 or len(ult4) < 4 or not all("pago" in x for _, x in ult4):
+                continue
+            luc, pago = l12.get("lucro_ctrl", l12.get("lucro")), l12["pago"]
+        out[a] = pago / luc * 100 if luc and luc > 0 else None
     return out
 
 
@@ -1033,11 +1042,9 @@ def barras_proventos(B, tk, pv, hoje, anos=10):
     g_ano = svg_barras(it_ano, f"Proventos por ação de {tk} por ano", rot_y=r4, rot_barra=r4, titulo_y="R$ por ação", titulo_x="Ano")
     g_mes = svg_barras(it_mes, f"Proventos por ação de {tk} por mês", rot_y=r4, titulo_y="R$ por ação", titulo_x="Mês")
     ult3 = [por_ano.get(a, 0.0) for a in anos_l if a < ano_fim][-3:]
-    pay_ex = payout_exercicio(B, B.tk_emp[tk], anos_l) if not B.eh_bdr(tk) else None
+    pay_ex = payout_exercicio(B, B.tk_emp[tk], anos_l, hoje) if not B.eh_bdr(tk) else None
     ex = bool(pay_ex) and sum(1 for v in pay_ex.values() if v is not None) >= 3
     pay = pay_ex if ex else (payout_por_ano(B, B.tk_emp[tk], anos_l, hoje) if not B.eh_bdr(tk) else {})
-    if ex:
-        anos_l = [a for a in anos_l if a in pay]
     g_pay = ""
     if sum(1 for v in pay.values() if v is not None) >= 3:
         TETO = 300
@@ -1047,11 +1054,10 @@ def barras_proventos(B, tk, pv, hoje, anos=10):
                   for a in anos_l]
         g_pay = ('<h3 class="pay-tit">Payout: quanto do lucro virou provento</h3>'
                  + svg_barras(it_pay, f"Payout de {tk} por ano", rot_barra=lambda v: ">300%" if v >= TETO else nf(v, 0) + "%", titulo_y="% do lucro", titulo_x="Ano", cor="#1d4e89")
-                 + ('<p class="sm">Dividendos + JCP que a empresa destinou do lucro de cada ano (demonstração do valor adicionado, entregue à CVM no '
-                    'balanço anual) ÷ lucro do ano (controladores). É o critério das próprias empresas: o provento entra no ano do lucro que o gerou, '
-                    'mesmo que a data-com seja no ano seguinte. Dividendos extraordinários pagos com lucros guardados de anos anteriores (como parte das antecipações de '
-                    'dezembro de 2025) não entram, porque não saem do lucro do ano; por isso este payout pode ficar abaixo do divulgado em outros lugares. '
-                    'Só anos fechados; ano com prejuízo fica sem barra.</p>' if ex else
+                 + ('<p class="sm">Dividendos + JCP pagos aos acionistas no ano (fluxo de caixa entregue à CVM) ÷ lucro do ano (controladores). '
+                    'Conta pela data em que o dinheiro saiu do caixa: o dividendo declarado em dezembro e pago no ano seguinte entra no ano do pagamento. '
+                    'O JCP aparece líquido do imposto retido, então o payout fica um pouco abaixo do calculado com valores brutos. '
+                    'Ano com prejuízo fica sem barra. A última barra, mais clara, é dos últimos 12 meses.</p>' if ex else
                     '<p class="sm">Proventos com data-com no ano × ações em circulação ÷ lucro do ano (controladores). Aproximado: '
                    'o dividendo pago no começo do ano costuma ser do lucro do ano anterior, por isso um ano pode passar de 100% e o seguinte ficar baixo. '
                    'Em dezembro de 2025 muitas empresas anteciparam dividendos, às vezes em parcelas a pagar até 2028, por causa da nova tributação: isso infla 2025. '
