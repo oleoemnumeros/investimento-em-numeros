@@ -39,6 +39,12 @@
     }
     c.querySelectorAll('input').forEach(function(i){i.addEventListener('input',calc)});calc();
   });
+  // histórico das ações: Anual | Trimestral
+  document.querySelectorAll('[data-hist]').forEach(function(b){b.addEventListener('click',function(){
+    var cd=b.closest('.cd'),m=b.getAttribute('data-hist');
+    cd.querySelectorAll('[data-hist]').forEach(function(x){x.classList.toggle('on',x===b)});
+    cd.querySelectorAll('[data-hist-g],[data-hist-txt]').forEach(function(x){x.hidden=(x.getAttribute('data-hist-g')||x.getAttribute('data-hist-txt'))!==m});
+    var d=cd.querySelector('[data-dica]');if(d)d.textContent=''})});
   // tabelas longas (composição do ETF): "Ver todos" mostra as linhas escondidas
   document.querySelectorAll('[data-mais-tab]').forEach(function(b){b.addEventListener('click',function(){
     var cd=b.closest('section');if(!cd)return;cd.querySelectorAll('tr[hidden]').forEach(function(r){r.hidden=false});b.hidden=true})});

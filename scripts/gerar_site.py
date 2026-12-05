@@ -558,7 +558,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "28"
+CSS_V = "29"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
@@ -751,65 +751,96 @@ def svg_barras(itens, aria, rot_y=lambda v: nf(v, 2), rot_barra=None, cor="#0f6b
     return f'<svg class="graf" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(aria)}">{g}</svg>'
 
 
-def historico_anual(B, cnpj, nome, anos=10, moeda="R$"):
-    """Receita, lucro, dívida líquida/EBITDA e ROE por ano (4 trimestres do ano civil), mais os últimos 12 meses."""
+def historico_anual(B, cnpj, nome, anos=10, moeda="R$", trimestres=12):
+    """Receita, lucro, EBITDA, margem EBITDA, ROE e dívida líquida/EBITDA por ano (4 trimestres do ano civil) e mais os últimos
+    12 meses; e, no botão "Trimestral", os mesmos gráficos trimestre a trimestre (ROE e dívida/EBITDA nos 12 meses até cada trimestre)."""
     b = B.bal.get(cnpj) or {}
     q, bal = b.get("q") or {}, b.get("bal") or {}
     fin = b.get("fin")
     if len(q) < 8:
         return ""
-    def ano_de(lista_q, saldo_ate):
+
+    def soma_de(lista_q):
         soma = {}
         for _, v in lista_q:
             for k, x in v.items():
                 soma[k] = soma.get(k, 0) + x
+        return soma
+
+    def valores(soma, soma12, saldo_ate):
+        """soma: o período mostrado (ano ou trimestre); soma12: 12 meses, para ROE e dívida/EBITDA."""
         dref, sb = ultimo_ate(bal, saldo_ate)
         sb = sb or {}
         luc = soma.get("lucro_ctrl", soma.get("lucro"))
+        ebitda = soma.get("ebit", 0) + soma.get("da", 0) if "ebit" in soma and not fin else None
+        rec = soma.get("receita")
+        luc12 = soma12.get("lucro_ctrl", soma12.get("lucro")) if soma12 else None
+        eb12 = soma12.get("ebit", 0) + soma12.get("da", 0) if soma12 and "ebit" in soma12 else None
         pl = sb.get("pl_ctrl", sb.get("pl"))
-        ebitda = soma.get("ebit", 0) + soma.get("da", 0) if "ebit" in soma else None
         dl = sb.get("divida", 0) - sb.get("caixa", 0) if sb and not fin else None
-        return {"receita": soma.get("receita"), "lucro": luc,
-                "roe": luc / pl * 100 if luc is not None and pl and pl > 0 else None,
-                "dle": dl / ebitda if dl is not None and ebitda and ebitda > 0 else None}
+        return {"receita": rec, "lucro": luc, "ebitda": ebitda,
+                "mebitda": ebitda / rec * 100 if ebitda is not None and rec and rec > 0 else None,
+                "roe": luc12 / pl * 100 if luc12 is not None and pl and pl > 0 else None,
+                "dle": dl / eb12 if dl is not None and eb12 and eb12 > 0 else None}
+
     por_ano = {}
-    for fim, v in sorted(q.items()):
-        por_ano.setdefault(int(fim[:4]), []).append((fim, v))
+    for f, v in sorted(q.items()):
+        por_ano.setdefault(int(f[:4]), []).append((f, v))
     ult_fim = max(q)
     linhas = []
     for a in sorted(por_ano):
         qs = por_ano[a]
         if len(qs) == 4 and a < int(ult_fim[:4]) + (1 if ult_fim[5:7] == "12" else 0):
-            linhas.append((str(a), ano_de(qs, f"{a}-12-31"), False))
+            sm = soma_de(qs)
+            linhas.append((str(a), valores(sm, sm, f"{a}-12-31"), False))
     linhas = linhas[-anos:]
     l12_fim, _ = ltm(q, ult_fim)
     if l12_fim and ult_fim[5:7] != "12":
-        ult4 = sorted(q.items())[-4:]
-        linhas.append((f"12m", ano_de(ult4, ult_fim), True))
+        sm = soma_de(sorted(q.items())[-4:])
+        linhas.append((f"12m", valores(sm, sm, ult_fim), True))
     if len(linhas) < 3:
         return ""
+    # trimestre a trimestre
+    tri = []
+    for f, v in sorted(q.items())[-trimestres:]:
+        _, s12 = ltm(q, f)
+        tri.append((f"{(int(f[5:7]) - 1) // 3 + 1}T{f[2:4]}", valores(v, s12, f), False))
     rot12 = f"últimos 12 meses até o {trimestre_rot(ult_fim)}"
     cor12 = "#7fb89a"
-    def escala_rs(chave):
-        m = max((abs(x[chave]) for _, x, _ in linhas if x[chave] is not None), default=0)
+
+    def escala_rs(chave, ls):
+        m = max((abs(x[chave]) for _, x, _ in ls if x[chave] is not None), default=0)
         return (1e9, f"{moeda} bilhões") if m >= 1e9 else (1e6, f"{moeda} milhões")
-    def grafico(chave, titulo, unidade, fmt_barra, div=1.0, cor_neg="#b42318"):
-        itens = []
-        for rot, x, e12 in linhas:
-            v = x[chave] / div if x[chave] is not None else None
-            dica = f"{rot12 if e12 else rot}: {fmt_barra(v) if v is not None else 'não se aplica'}"
-            itens.append((rot[-2:] if not e12 else "12m", v, dica) + ((cor12,) if e12 and v is not None and v >= 0 else ()))
-        return (f'<div class="oper"><h3>{titulo}</h3>'
-                + svg_barras(itens, f"{titulo} por ano, {nome}", rot_barra=fmt_barra, titulo_y=unidade, titulo_x="Ano", cor_neg=cor_neg) + "</div>")
-    dr, ur = escala_rs("receita")
-    dlc, ul = escala_rs("lucro")
+
     def r1(v):
         t = nf(v, 1 if abs(v) < 100 else 0)
         return t.lstrip("-") if t.lstrip("-").strip("0,.") == "" else t
-    gr = grafico("receita", "Receita líquida", ur, r1, dr)
-    gl = grafico("lucro", "Lucro líquido", ul, r1, dlc)
-    gro = grafico("roe", "ROE", "%", lambda v: nf(round(v) or 0.0, 0) + "%")
-    gd = "" if fin else grafico("dle", "Dívida líquida ÷ EBITDA", "vezes", lambda v: nf(v, 1), cor_neg="#1d4e89")
+
+    def grafico(ls, chave, titulo, unidade, fmt_barra, div=1.0, cor_neg="#b42318", eixo="Ano"):
+        if not any(x[chave] is not None for _, x, _ in ls):
+            return ""
+        itens = []
+        for rot, x, e12 in ls:
+            v = x[chave] / div if x[chave] is not None else None
+            dica = f"{rot12 if e12 else rot}: {fmt_barra(v) if v is not None else 'não se aplica'}"
+            # no trimestral, o ano só aparece no 1º trimestre ("1T24", "2T", "3T", "4T"), para os rótulos caberem no celular
+            curto = "12m" if e12 else (rot[-2:] if eixo == "Ano" else (rot if rot.startswith("1T") else rot[:2]))
+            itens.append((curto, v, dica) + ((cor12,) if e12 and v is not None and v >= 0 else ()))
+        return (f'<div class="oper"><h3>{titulo}</h3>'
+                + svg_barras(itens, f"{titulo} por {eixo.lower()}, {nome}", rot_barra=fmt_barra, titulo_y=unidade, titulo_x=eixo, cor_neg=cor_neg) + "</div>")
+
+    def conjunto(ls, eixo):
+        dr, ur = escala_rs("receita", ls)
+        dlc, ul = escala_rs("lucro", ls)
+        de, ue = escala_rs("ebitda", ls)
+        roe_t = "ROE" if eixo == "Ano" else "ROE (12 meses)"
+        dle_t = "Dívida líquida ÷ EBITDA" if eixo == "Ano" else "Dívida líquida ÷ EBITDA (12 meses)"
+        return (grafico(ls, "receita", "Receita líquida", ur, r1, dr, eixo=eixo) + grafico(ls, "lucro", "Lucro líquido", ul, r1, dlc, eixo=eixo)
+                + ("" if fin else grafico(ls, "ebitda", "EBITDA", ue, r1, de, eixo=eixo)
+                   + grafico(ls, "mebitda", "Margem EBITDA", "%", lambda v: nf(round(v) or 0.0, 0) + "%", eixo=eixo))
+                + grafico(ls, "roe", roe_t, "%", lambda v: nf(round(v) or 0.0, 0) + "%", eixo=eixo)
+                + ("" if fin else grafico(ls, "dle", dle_t, "vezes", lambda v: nf(v, 1), cor_neg="#1d4e89", eixo=eixo)))
+
     # frases factuais sobre consistência
     fechados = [x for _, x, e12 in linhas if not e12]
     pos = sum(1 for x in fechados if (x["lucro"] or 0) > 0)
@@ -818,12 +849,21 @@ def historico_anual(B, cnpj, nome, anos=10, moeda="R$"):
     if r0 and r1v and r0 > 0 and r1v > 0 and len(fechados) >= 3:
         cagr = ((r1v / r0) ** (1 / (len(fechados) - 1)) - 1) * 100
         frase += f" Receita {'cresceu' if cagr >= 0 else 'caiu'} em média {nf(abs(cagr), 1)}% ao ano de {linhas[0][0]} a {[r for r, _, e in linhas if not e][-1]} (sem descontar a inflação)."
-    return (f'<section class="cd"><h2>Histórico anual</h2>'
-            f'<p class="sm">{frase} Anos fechados somam os 4 trimestres do ano; saldos no fim de dezembro. '
+    nota_eb = ("" if fin else "EBITDA calculado com os dados entregues à CVM (lucro operacional + depreciação e amortização); pode diferir do "
+               "EBITDA ajustado que a empresa divulga. ")
+    seg = ('<div class="seg" role="group" aria-label="Anual ou trimestral"><button type="button" class="on" data-hist="ano">Anual</button>'
+           '<button type="button" data-hist="tri">Trimestral</button></div>') if len(tri) >= 4 else ""
+    return (f'<section class="cd"><div class="cab"><h2>Histórico {"anual e trimestral" if seg else "anual"}</h2>{seg}</div>'
+            f'<p class="sm" data-hist-txt="ano">{frase} Anos fechados somam os 4 trimestres do ano; saldos no fim de dezembro. '
             f'{"A última barra, mais clara, é dos " + rot12 + ". " if linhas[-1][2] else ""}'
             f'Barras vermelhas: prejuízo ou ROE negativo. {"Dívida líquida ÷ EBITDA abaixo de zero (azul) quer dizer caixa maior que a dívida. " if not fin else ""}'
-            f'Toque numa barra para ver o valor.</p>'
-            f'<div class="g2 oper-g anual">{gr}{gl}{gro}{gd}</div><p class="sm dica" data-dica></p></section>')
+            f'{nota_eb}Toque numa barra para ver o valor.</p>'
+            + (f'<p class="sm" data-hist-txt="tri" hidden>Últimos {len(tri)} trimestres, cada um sozinho. ROE e dívida ÷ EBITDA usam os 12 meses até o trimestre. '
+               f'Muitos setores têm sazonalidade (varejo vende mais no 4º trimestre, por exemplo): compare com o mesmo trimestre do ano anterior. '
+               f'{nota_eb}Toque numa barra para ver o valor.</p>' if seg else "")
+            + f'<div class="g2 oper-g anual" data-hist-g="ano">{conjunto(linhas, "Ano")}</div>'
+            + (f'<div class="g2 oper-g anual" data-hist-g="tri" hidden>{conjunto(tri, "Trimestre")}</div>' if seg else "")
+            + '<p class="sm dica" data-dica></p></section>')
 
 
 def _tickers_classe(B, cnpj):
