@@ -238,3 +238,5 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 @media (max-width:640px){.acoes-btn{align-items:stretch}.cart-rapida{min-width:0}}
 .cart-ir{white-space:nowrap;color:var(--muted)}
 .cart-nota-ir{margin-top:8px}
+.barra-peso{display:block;height:8px;min-width:2px;background:#257de0;border-radius:4px}
+.tb.comp td:last-child{width:35%}

@@ -180,6 +180,7 @@ class Base:
         self.ajustes = {tk: self._fatores_ajuste(tk) for tk in self.tk_emp}
         self._carrega_bdrs()
         self._carrega_fiis()
+        self._carrega_etfs()
 
     def _carrega_bdrs(self):
         """Cada BDR com página vira uma "empresa" BDR:<código>. Os indicadores usam um papel sintético $<código>:
@@ -253,6 +254,20 @@ class Base:
         _ix = le_json(DADOS / "fii" / "ifix.json", {}) or {}
         self.ifix, self.ifix_data = _ix.get("ativos", {}), _ix.get("data", "")
         self.fii_corr = {k: v for k, v in (le_json(DADOS / "manuais" / "fii_correcoes.json", {}) or {}).items() if not k.startswith("_")}
+
+    def _carrega_etfs(self):
+        """ETFs: grupo, índice e proventos da B3; carteiras dos índices para a composição."""
+        ez = le_json(DADOS / "etf" / "etfs.json", {}) or {}
+        self.etf = {t: e for t, e in (ez.get("etfs") or {}).items() if self.precos.get(t)}
+        for t in self.etf:
+            self.ajustes[t] = self._fatores_ajuste(t)
+        for cod, p in (le_json(DADOS / "etf" / "proventos.json", {}) or {}).items():
+            self.prov.setdefault(cod, p)
+        self.etf_ix = le_json(DADOS / "etf" / "indices.json", {}) or {}
+        if "IBOV" not in self.etf_ix and self.ibov:
+            self.etf_ix["IBOV"] = {"data": getattr(self, "ibov_data", ""), "ativos": self.ibov}
+        if "IFIX" not in self.etf_ix and getattr(self, "ifix", None):
+            self.etf_ix["IFIX"] = {"data": self.ifix_data, "ativos": self.ifix}
 
     def dolar(self, d):
         """PTAX de venda do dia (ou do último dia útil antes)."""
@@ -543,13 +558,13 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "27"
+CSS_V = "28"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
-ABAS_TIPO = {"rankings": (("Ações", "/rankings/"), ("FIIs", "/fiis/rankings/"), ("BDRs", "/bdrs/rankings/")),
-             "filtro": (("Ações", "/filtro/"), ("FIIs", "/fiis/filtro/"), ("Fiagros", "/fiagros/filtro/"), ("FI-Infra", "/fi-infra/filtro/"), ("BDRs", "/bdrs/filtro/"))}
-FUNDOS_BASES = ("/fiis/", "/fiagros/", "/fi-infra/", "/bdrs/")
+ABAS_TIPO = {"rankings": (("Ações", "/rankings/"), ("FIIs", "/fiis/rankings/"), ("BDRs", "/bdrs/rankings/"), ("ETFs", "/etfs/rankings/")),
+             "filtro": (("Ações", "/filtro/"), ("FIIs", "/fiis/filtro/"), ("Fiagros", "/fiagros/filtro/"), ("FI-Infra", "/fi-infra/filtro/"), ("BDRs", "/bdrs/filtro/"), ("ETFs", "/etfs/filtro/"))}
+FUNDOS_BASES = ("/fiis/", "/fiagros/", "/fi-infra/", "/bdrs/", "/etfs/")
 ABAS_FUNDOS = (("FIIs", "/fiis/"), ("Fiagros", "/fiagros/"), ("FI-Infra", "/fi-infra/"))
 
 
@@ -578,7 +593,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
         ativo = "/filtro/" if caminho.endswith("/filtro/") else "/rankings/"
     ativo = "/" if ativo in ("/acoes/", "/ibovespa/") else ativo   # a página inicial é a de ações
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/sobre/", "Sobre")))
+                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
@@ -1258,7 +1273,7 @@ def pg_acao(B: Base, tk: str) -> str:
 <h1>{esc(tk)} <span>{esc(e['nome'])}</span></h1>
 <div class="preco"><strong>{brl(ult[4]) if ult else '–'}</strong>{f'<span class="{"up" if hoje_var > 0 else "dn"}">{"▲" if hoje_var > 0 else "▼"} {pct(abs(hoje_var), 1)} no dia</span>' if hoje_var else ''}</div>
 <div class="chips">{chip(var_pct(s, 30), 'mês')}{chip(var_pct(s, 365), '12 meses')}<span class="chip">fechamento de {data_br(ult[0]) if ult else '–'}</span></div>
-{chip_ibov(B, tk, cnpj)}
+{chip_ibov(B, tk, cnpj)}{__import__("gerar_etf").linha_acao(B, tk)}
 </div><div class="acoes-btn"><button type="button" class="btn" data-carteira="{esc(tk)}">+ Minha carteira</button></div></section>"""
 
     graf = (f'<section class="cd"><div class="cab"><h2>Cotação</h2>{seletor_periodo()}</div>'
@@ -2011,7 +2026,7 @@ def escrever(saida: Path, caminho: str, conteudo: str):
     if PREFIXO and destino.suffix == ".html":
         conteudo = re.sub(r'(href|src|data-indice)="/(?!/)', lambda m: f'{m.group(1)}="{PREFIXO}/', conteudo)
     if PREFIXO and destino.name == "busca.json":
-        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/').replace('"/fiis/', f'"{PREFIXO}/fiis/').replace('"/fiagros/', f'"{PREFIXO}/fiagros/').replace('"/fi-infra/', f'"{PREFIXO}/fi-infra/')
+        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/').replace('"/fiis/', f'"{PREFIXO}/fiis/').replace('"/fiagros/', f'"{PREFIXO}/fiagros/').replace('"/fi-infra/', f'"{PREFIXO}/fi-infra/').replace('"/etfs/', f'"{PREFIXO}/etfs/')
     destino.write_text(conteudo, encoding="utf-8")
 
 
@@ -2056,8 +2071,10 @@ def gerar(saida: Path) -> int:
     from gerar_fii import gerar_fiis, url_tk as gf_url
     fiis = gerar_fiis(B, saida, paginas, escrever)
     from gerar_carteira import gerar_carteira
-    gerar_carteira(B, saida, paginas, escrever, acoes, bdrs, fiis)
-    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], gf_url(B, tk)] for tk in fiis] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
+    from gerar_etf import gerar_etfs
+    etfs = gerar_etfs(B, saida, paginas, escrever)
+    gerar_carteira(B, saida, paginas, escrever, acoes, bdrs, fiis, etfs)
+    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], gf_url(B, tk)] for tk in fiis] + [[tk, "ETF " + B.etf[tk]["nome"], f"/etfs/{tk.lower()}/"] for tk in etfs] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
     escrever(saida, "/busca.json", json.dumps(busca, ensure_ascii=False, separators=(",", ":")))
     hoje = dt.date.today().isoformat()
     escrever(saida, "/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
@@ -2066,7 +2083,7 @@ def gerar(saida: Path) -> int:
     if not PREFIXO:
         escrever(saida, "/CNAME", BASE.split("//")[1] + "\n")
     escrever(saida, "/.nojekyll", "")
-    print(f"{len(paginas)} páginas geradas em {saida} (último pregão {B.ult_pregao}, {len(acoes)} ações, {len(bdrs)} BDRs, {len(fiis)} FIIs, {len(grupos)} acionistas)")
+    print(f"{len(paginas)} páginas geradas em {saida} (último pregão {B.ult_pregao}, {len(acoes)} ações, {len(bdrs)} BDRs, {len(fiis)} fundos, {len(etfs)} ETFs, {len(grupos)} acionistas)")
     return 0
 
 

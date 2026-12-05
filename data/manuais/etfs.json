@@ -1,0 +1,218 @@
+{
+ "_sobre": "Correções dos ETFs, por ticker. cat: acoes, exterior, rf, cripto ou ouro (quando a regra pelo nome da B3 erra). indice: o que o ETF replica (agrupa os parecidos na comparação). ix: código do índice na B3 para mostrar a composição ação por ação. nome: nome para exibir. ignorar: true tira o código.",
+ "BOVA11": {
+  "cat": "acoes",
+  "indice": "Ibovespa",
+  "ix": "IBOV"
+ },
+ "BOVV11": {
+  "indice": "Ibovespa",
+  "ix": "IBOV"
+ },
+ "BOVB11": {
+  "indice": "Ibovespa",
+  "ix": "IBOV"
+ },
+ "BBOV11": {
+  "indice": "Ibovespa",
+  "ix": "IBOV"
+ },
+ "IBOB11": {
+  "indice": "Ibovespa",
+  "ix": "IBOV"
+ },
+ "BOVX11": {
+  "indice": "Ibovespa",
+  "ix": "IBOV"
+ },
+ "SMAL11": {
+  "indice": "Small Caps (SMLL)",
+  "ix": "SMLL"
+ },
+ "SMAC11": {
+  "indice": "Small Caps (SMLL)",
+  "ix": "SMLL"
+ },
+ "SMAB11": {
+  "indice": "Small Caps (SMLL)",
+  "ix": "SMLL"
+ },
+ "XCAP11": {
+  "indice": "Small Caps (SMLL)",
+  "ix": "SMLL"
+ },
+ "DIVO11": {
+  "indice": "Dividendos (IDIV)",
+  "ix": "IDIV"
+ },
+ "FIND11": {
+  "indice": "Financeiro (IFNC)",
+  "ix": "IFNC"
+ },
+ "MATB11": {
+  "indice": "Materiais básicos (IMAT)",
+  "ix": "IMAT"
+ },
+ "UTLI11": {
+  "cat": "acoes",
+  "indice": "Utilidade pública (UTIL)",
+  "ix": "UTIL"
+ },
+ "BRAX11": {
+  "indice": "IBrX 100",
+  "ix": "IBXX"
+ },
+ "PIBB11": {
+  "indice": "IBrX 50",
+  "ix": "IBXL"
+ },
+ "HIGH11": {
+  "indice": "Ibovespa High Beta (IBHB)",
+  "ix": "IBHB"
+ },
+ "LVOL11": {
+  "indice": "Ibovespa Low Volatility (IBLV)",
+  "ix": "IBLV"
+ },
+ "XFIX11": {
+  "cat": "acoes",
+  "indice": "IFIX (fundos imobiliários)",
+  "ix": "IFIX"
+ },
+ "IVVB11": {
+  "indice": "S&P 500"
+ },
+ "SPXI11": {
+  "indice": "S&P 500"
+ },
+ "SPXB11": {
+  "indice": "S&P 500"
+ },
+ "SPXU11": {
+  "indice": "S&P 500"
+ },
+ "SPXH11": {
+  "cat": "exterior",
+  "indice": "S&P 500 com proteção cambial"
+ },
+ "SPXR11": {
+  "cat": "exterior",
+  "indice": "S&P 500 com proteção cambial"
+ },
+ "NASD11": {
+  "indice": "Nasdaq-100"
+ },
+ "QQQQ11": {
+  "indice": "Nasdaq-100"
+ },
+ "ACWI11": {
+  "indice": "MSCI ACWI (ações do mundo todo)"
+ },
+ "HASH11": {
+  "indice": "Nasdaq Crypto Index (cesta de criptos)"
+ },
+ "BITH11": {
+  "indice": "Bitcoin"
+ },
+ "QBTC11": {
+  "indice": "Bitcoin"
+ },
+ "XBIT11": {
+  "indice": "Bitcoin"
+ },
+ "BITI11": {
+  "cat": "cripto",
+  "indice": "Bitcoin"
+ },
+ "NBIT11": {
+  "indice": "Bitcoin (futuro)"
+ },
+ "ETHE11": {
+  "indice": "Ether"
+ },
+ "QETH11": {
+  "indice": "Ether"
+ },
+ "XETH11": {
+  "indice": "Ether"
+ },
+ "SOLH11": {
+  "indice": "Solana"
+ },
+ "QSOL11": {
+  "indice": "Solana"
+ },
+ "XRPH11": {
+  "indice": "XRP"
+ },
+ "GOLD11": {
+  "indice": "Ouro"
+ },
+ "GLDI11": {
+  "indice": "Ouro"
+ },
+ "OURO11": {
+  "indice": "Ouro"
+ },
+ "GOLB11": {
+  "indice": "Ouro"
+ },
+ "SLVR11": {
+  "indice": "Prata"
+ },
+ "CORN11": {
+  "indice": "Milho"
+ },
+ "BBOI11": {
+  "indice": "Boi gordo"
+ },
+ "ISNT11": {
+  "indice": "Debêntures incentivadas (Itaú Isento)"
+ },
+ "ISEN11": {
+  "indice": "Debêntures incentivadas (Itaú Isento)"
+ },
+ "ISET11": {
+  "indice": "Debêntures incentivadas (Itaú Isento)"
+ },
+ "ISNN11": {
+  "indice": "Debêntures incentivadas (Itaú Isento)"
+ },
+ "ISTT11": {
+  "indice": "Debêntures incentivadas (Itaú Isento)"
+ },
+ "DOLA11": {
+  "indice": "Dólar"
+ },
+ "DOLB11": {
+  "indice": "Dólar"
+ },
+ "DOLX11": {
+  "indice": "Dólar"
+ },
+ "BNKS11": {
+  "cat": "exterior"
+ },
+ "QLBR11": {
+  "cat": "acoes"
+ },
+ "XSPI11": {
+  "cat": "exterior"
+ },
+ "SVAL11": {
+  "cat": "exterior"
+ },
+ "BRXC11": {
+  "cat": "acoes"
+ },
+ "BZEQ11": {
+  "cat": "acoes"
+ },
+ "EWBZ11": {
+  "cat": "acoes"
+ },
+ "FNAM11": {
+  "ignorar": true,
+  "_motivo": "FINAM (fundo de investimento da Amazônia), não é ETF"
+ }
+}

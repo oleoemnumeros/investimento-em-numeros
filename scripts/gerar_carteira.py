@@ -104,7 +104,8 @@ def _docs_fii(B, cnpj, desde):
     return out
 
 
-def dados(B, acoes, bdrs, fiis) -> dict:
+def dados(B, acoes, bdrs, fiis, etfs=()) -> dict:
+    import gerar_etf as ge
     import gerar_fii as gf
     hoje = dt.date.fromisoformat(B.ult_pregao)
     desde_p = (hoje - dt.timedelta(days=DIAS_PROVENTOS)).isoformat()
@@ -112,7 +113,7 @@ def dados(B, acoes, bdrs, fiis) -> dict:
     ativos = {}
     arq_nt = gs.RAIZ / "data" / "noticias.json"
     nt = (json.loads(arq_nt.read_text(encoding="utf-8")).get("tk") or {}) if arq_nt.exists() else {}
-    for tipo, lista in (("acao", acoes), ("bdr", bdrs), ("fii", fiis)):
+    for tipo, lista in (("acao", acoes), ("bdr", bdrs), ("fii", fiis), ("etf", etfs)):
         for tk in lista:
             s = B.serie(tk)
             if not s:
@@ -127,6 +128,10 @@ def dados(B, acoes, bdrs, fiis) -> dict:
                 if cl != "fii":   # Fiagro e FI-Infra entram no grupo dos fundos, com a sigla no segmento
                     setor = f'{gf.CLASSES[cl]["sigla"]} · {setor}'
 
+            elif tipo == "etf":
+                r = ge.resumo(B, tk)
+                nome, setor, dy, r12 = r["nome"], ge.GRUPOS[r["cat"]][0], r.get("dy"), r.get("tot12")
+                docs, url = [], ge.url(tk)
             else:
                 e = B.emp[B.tk_emp[tk]]
                 nome, setor = e["nome"], e.get("setor") or ""
@@ -146,9 +151,9 @@ def dados(B, acoes, bdrs, fiis) -> dict:
 def pg_carteira(B) -> str:
     sel_tipo = lambda g, padrao: ('<div class="seg cart-seg" role="group" aria-label="Tipo de investimento" data-grupo="' + g + '">'
                                   + "".join(f'<button type="button" data-v="{v}"{" class=on" if v == padrao else ""}>{n}</button>'
-                                            for v, n in (("acao", "Ações"), ("fii", "FIIs"), ("bdr", "BDRs"), ("todos", "Todos")))
+                                            for v, n in (("acao", "Ações"), ("fii", "FIIs"), ("bdr", "BDRs"), ("etf", "ETFs"), ("todos", "Todos")))
                                   + "</div>")
-    corpo = f"""<section class="cd hero cart-hero"><div><p class="eyebrow">Minha carteira</p><h1>Sua carteira de ações, FIIs e BDRs</h1>
+    corpo = f"""<section class="cd hero cart-hero"><div><p class="eyebrow">Minha carteira</p><h1>Sua carteira de ações, fundos, ETFs e BDRs</h1>
 <p class="lede">Quanto vale, quanto rende, quanto você vai receber de proventos e o que saiu de novo sobre os seus papéis.</p>
 <p class="sm"><strong>Sem cadastro:</strong> a carteira fica guardada neste navegador e nada é enviado para nós. Ela continua aqui quando você volta
 ou quando o site é atualizado. Para levar para outro aparelho ou guardar uma cópia, use <strong>"Guardar link da carteira"</strong>.
@@ -202,7 +207,7 @@ Cotações e proventos do fechamento de {gs.data_br(B.ult_pregao)}.</p>
                      corpo, "/carteira/")
 
 
-def gerar_carteira(B, saida, paginas, escrever, acoes, bdrs, fiis):
-    escrever(saida, "/dados/carteira.json", json.dumps(dados(B, acoes, bdrs, fiis), ensure_ascii=False, separators=(",", ":")))
+def gerar_carteira(B, saida, paginas, escrever, acoes, bdrs, fiis, etfs=()):
+    escrever(saida, "/dados/carteira.json", json.dumps(dados(B, acoes, bdrs, fiis, etfs), ensure_ascii=False, separators=(",", ":")))
     escrever(saida, "/carteira/", pg_carteira(B))
     paginas.append("/carteira/")

@@ -39,6 +39,9 @@
     }
     c.querySelectorAll('input').forEach(function(i){i.addEventListener('input',calc)});calc();
   });
+  // tabelas longas (composição do ETF): "Ver todos" mostra as linhas escondidas
+  document.querySelectorAll('[data-mais-tab]').forEach(function(b){b.addEventListener('click',function(){
+    var cd=b.closest('section');if(!cd)return;cd.querySelectorAll('tr[hidden]').forEach(function(r){r.hidden=false});b.hidden=true})});
   // botão "+ Minha carteira" das páginas de cada papel: pede a quantidade e grava na mesma carteira da página /carteira/
   // (chave "carteira-v1" + cópia de segurança; nunca mudar a chave, senão a pessoa perde a carteira)
   var CK='carteira-v1';

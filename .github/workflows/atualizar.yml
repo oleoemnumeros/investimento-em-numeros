@@ -75,6 +75,12 @@ jobs:
           FII_REND_MAX: ${{ github.event.inputs.rend_max || '4000' }}
         run: python scripts/fiis.py
 
+      - name: ETFs (B3)
+        id: etfs
+        continue-on-error: true
+        timeout-minutes: 15
+        run: python scripts/etfs.py
+
       - name: Dados operacionais (Óleo, Voo e Comex em Números)
         id: operacional
         continue-on-error: true
