@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="iso-8859-1"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="pt" lang="pt">
+	<head>
+		<meta http-equiv="content-type" content="text/html;charset=iso-8859-1" />
+		<meta http-equiv="author" content="ANBIMA" />
+		<meta name="save" content="history" />
+		<title>ANBIMA - Associação Brasileira das Entidades dos Mercados Financeiro e de Capitais</title>
+		<link rel="shortcut icon" href="anbima.ico" />
+		<link rel="icon" type="image/ico" href="../favicon.ico" />		
+		<link rel="stylesheet" href="../css/estilo.css" />
+		<link rel="stylesheet" href="../css/tabela.css" />
+		<script type="text/javascript" src="../js/banner.js"></script>
+		<script type="text/javascript"  src="../comum/javascript/data/utils.js"></script>
+		<script type="text/javascript"  src="../comum/javascript/data/validate.js"></script>
+		<script type="text/javascript"  src="../comum/javascript/data/calendar.js"></script>
+		        <!-- Para o Gráfico -->
+				<script type="text/javascript" src="../js/popup.js"></script>
+				<script type="text/javascript"  src="../js/FusionCharts.js"></script>
+				<script type="text/javascript">
+				function MudaGraf(Quem) {
+                    var chart1 = new FusionCharts("/informacoes/graficos/charts/FCF_MSLine.swf", "IDkA", "900", "600");
+				   chart1.setDataURL(Quem);	   
+				   chart1.render("chart1div");
+				}
+				</script>
+		        <!-- fim Grafico -->
+
+<script type="text/javascript">
+
+/*
+function mensagem(){
+
+    alert('Todos os Direitos Reservados para Anbima');
+
+    return false;
+
+}
+
+function bloquearCopia(Event){
+
+    var Event = Event ? Event : window.event;
+
+    var tecla = (Event.keyCode) ? Event.keyCode : Event.which;
+
+    if(tecla == 17){
+
+        mensagem();
+
+                }
+
+}
+
+document.onkeypress = bloquearCopia;
+
+document.onkeydown = bloquearCopia;
+
+document.oncontextmenu = mensagem;
+*/
+
+</script>
+
+<script>
+
+function downloadConsulta(pArquivo, pURL) {
+    var pIframe = document.getElementById('invisible');
+    pIframe.src = 'download_dados.asp?arquivo=' + pArquivo;
+    //alert(pIframe);
+    //alert(pURL);
+    return true;
+}
+
+</script>
+
+	</head>
+
+	<body marginheight="0" marginwidth="0" topmargin="0" leftmargin="0">
+		<!-- Google Tag Manager -->
+		<noscript><iframe src="//www.googletagmanager.com/ns.html?id=GTM-MZDVZ6"
+		height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+		<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+		new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+		j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+		'//www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+		})(window,document,'script','dataLayer','GTM-MZDVZ6');</script>
+		<!-- End Google Tag Manager -->
+
+		<table width="800" border="0" align="center" cellpadding="0" cellspacing="0" bgcolor="#FFFFFF">
+			<tr><td>
+				<div align="center">
+					<!-- ### INICIO TOPO ### -->              
+<!--					<table width="780" border="0" cellspacing="0" cellpadding="0">
+						<tr><td align="left">
+							<a href="h ttp://www.anbima.com.br" onmouseover="document.images['myimage'].src='http://www.anbima.com.br/img/logo-over.gif';" onmouseout="document.images['myimage'].src='http://www.anbima.com.br/img/logo.gif';"><img src="http://www.anbima.com.br/img/logo.gif" border="0" id="myimage"/></a>
+						</td></tr>
+					</table>-->
+					<!-- ### FIM TOPO ### -->
+					<!-- ### INICIO CONTEÚDO ### -->
+					<table width="780" border="0" cellspacing="0" cellpadding="0">
+						<tr><td colspan="3" height="16">&nbsp;</td>
+						</tr>
+						<tr valign="top" align="left"><td>
+							<div id="cinza50">
+
+
+	<script type="text/javascript">
+	function SubmitAction() 
+	{
+		vForm = document.Mercado;
+		mMes = new Array ("", "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez");
+		var Dt=vForm.Dt_Ref.value;
+		var DtVer=vForm.Dt_Ref_Ver.value;
+
+		nT = String(Dt).length;
+		nTVer = String(DtVer).length;
+		DtReal =String(Dt).substring(nT, nT - 4)+String(Dt).substring(5,3)+String(Dt).substring(0,2);
+		DtVerif= String(DtVer).substring(nTVer, nTVer - 2)+"/"+String(DtVer).substring(6,4)+"/"+String(DtVer).substring(0,4);
+		DtArq=String(Dt).substring(0,2)+mMes[parseInt(String(Dt).substring(5,3),10)]+String(Dt).substring(nT, nT - 4);
+		//alert("nTipo: " + DtArq);
+		//alert("nTipo: " + DtReal);
+		//alert("nTipo: " + DtVer);
+		if (DtReal<DtVer) {
+			alert("Histórico disponível de 5 dias úteis. Digite uma data a partir de "+DtVerif+"!");
+			return false;
+		}
+		//vForm.action="http://www.anbima.com.br/merc_sec_debentures/resultados/mdeb_"+DtArq+"_di_percentual.asp"
+        vForm.action="resultados/mdeb_"+DtArq+"_di_percentual.asp"
+		vForm.submit();
+	}
+	
+	</script> 	
+
+    
+	
+
+                		<h2>Mercado Secundário de Debêntures - Taxas Médias</h2><br />
+	<!-- aviso -->
+
+       <!--Atualiza a página: http://www.anbima.com.br/pt_br/informar/taxas-de-debentures.htm -->    
+<p>
+	<div class="aviso">
+
+	   <p><strong>Retificação - 29/10/2026</strong></p>
+	   <p>As informações relativas ao preço dos ativos HAPV15 e HAPV17, divulgadas na publicação Mercado Secundário de Debêntures - Taxas Médias de 29 de outubro de 2026, foram retificadas e não serão disponibilizados novos arquivos.</p>
+	   <p align="center">
+	   <table align="center" style="border:1px solid #939598; font-family: Verdana, Geneva, sans-serif; font-size:11px; color:#4D4D4F; margin-top:20px;">
+		   <tr style="height:15px; font-weight:bold; align-content:center;">
+			  <td bgcolor="#d0d0d0" align="center">HAPV15</td>
+			  <td bgcolor="#d0d0d0" align="center">PU (mtm) </td>
+			  <td bgcolor="#d0d0d0" align="center">% do PU Par</td>
+
+		   </tr>                                                 
+
+		   <tr >
+			  <td bgcolor="#d0d0d0" align="center">Divulgado</td>
+			  <td bgcolor="#d0d0d0" align="center">721,280414</td>
+			  <td bgcolor="#d0d0d0" align="center">68,58</td>
+		   </tr>
+
+		   <tr >
+			  <td bgcolor="#d0d0d0" align="center">Correto</td>
+			  <td bgcolor="#d0d0d0" align="center">680,635181</td>
+			  <td bgcolor="#d0d0d0" align="center">64,72</td>
+		   </tr>
+	   </table>
+
+	   <table align="center" style="border:1px solid #939598; font-family: Verdana, Geneva, sans-serif; font-size:11px; color:#4D4D4F; margin-top:20px;">
+		   <tr style="height:15px; font-weight:bold; align-content:center;">
+			  <td bgcolor="#d0d0d0" align="center">HAPV17</td>
+			  <td bgcolor="#d0d0d0" align="center">PU (mtm) </td>
+			  <td bgcolor="#d0d0d0" align="center">% do PU Par</td>
+
+		   </tr>                                                 
+
+		   <tr >
+			  <td bgcolor="#d0d0d0" align="center">Divulgado</td>
+			  <td bgcolor="#d0d0d0" align="center">735,717622</td>
+			  <td bgcolor="#d0d0d0" align="center">68,59</td>
+		   </tr>
+
+		   <tr >
+			  <td bgcolor="#d0d0d0" align="center">Correto</td>
+			  <td bgcolor="#d0d0d0" align="center">777,538257</td>
+			  <td bgcolor="#d0d0d0" align="center">72,49</td>
+		   </tr>
+	   </table>
+
+
+	<br>
+
+
+	   <p><strong>Retificação - 21/08/2026</strong></p>
+	   <p>As informações relativas ao Preço do ativo FISI15, divulgadas na publicação Mercado Secundário de Debêntures – Taxas Médias de 21 de agosto de 2026, foram retificadas e não serão disponibilizados novos arquivos.</p>
+	   <p align="center">
+	   <table align="center" style="border:1px solid #939598; font-family: Verdana, Geneva, sans-serif; font-size:11px; color:#4D4D4F; margin-top:20px;">
+		   <tr style="height:15px; font-weight:bold; align-content:center;">
+			  <td bgcolor="#d0d0d0" align="center">FISI15</td>
+			  <td bgcolor="#d0d0d0" align="center">PU (mtm) </td>
+			  <td bgcolor="#d0d0d0" align="center">% do PU Par</td>
+			  <td bgcolor="#d0d0d0" align="center">Duration</td>
+		   </tr>                                                 
+
+		   <tr >
+			  <td bgcolor="#d0d0d0" align="center">Divulgado</td>
+			  <td bgcolor="#d0d0d0" align="center">1006,092975</td>
+			  <td bgcolor="#d0d0d0" align="center">99,07</td>
+			  <td bgcolor="#d0d0d0" align="center">599,08</td>
+		   </tr>
+
+		   <tr >
+			  <td bgcolor="#d0d0d0" align="center">Correto</td>
+			  <td bgcolor="#d0d0d0" align="center">1005,579038</td>
+			  <td bgcolor="#d0d0d0" align="center">99,06</td>
+			  <td bgcolor="#d0d0d0" align="center">599,32</td>
+		   </tr>
+	   </table>
+	<br>
+
+
+
+
+		<p><strong>AVISO</strong></p>
+			<p>	Informamos que, de acordo com deliberação do grupo consultivo de precificação, iniciaremos no dia 13 de janeiro de 2025, a divulgação de PU indicativo da série de debêntures da Vale, CVRDA6. Serão divulgados nas publicações diárias, o PU indicativo e, caso sejam realizados negócios nos volumes determinados pela metodologia, o % do reúne utilizado no cálculo.<br>
+				Em adição, os arquivos em excel, terão a inclusão de uma nova aba, com a segregação deste ativo (IGPM).<br>
+		</p><br>
+		<p><a href="/merc_sec_debentures/arqs/dYYmmmDD.xls" class="linkinterno" target="_Blank">dYYmmmDD.xls</a><br>
+		<a href="/merc_sec_debentures/arqs/dbYYMMDD.txt" download="dbYYMMDD.txt" class="linkinterno" target="_Blank">dbYYMMDD.txt</a></p>			
+
+		</div><br>
+
+
+<br>
+
+     
+
+           <br />
+
+			<!-- form name="Mercado"  action="http://www.anbima.com.br/merc_sec/merc-sec.asp" method="post" -->
+<form name="Mercado"  action="default.asp" method="post" >
+<p>A publicação divulga as taxas médias indicativas e os preços unitários (PU) correspondentes do mercado secundário de debêntures. <br /> 
+Estão disponíveis informações para os papéis atrelados ao DI, ao IGP-M e ao IPCA.<br />
+  Podem ser consultados os valores referentes aos últimos 5 dias úteis.<br /><br />
+  <!--
+Acesse o novo layout da publicação Mercado Secundário de Debêntures que passa a vigorar a partir de 25/04, no <a href="http://www.anbima.com.br/merc_sec_debentures/arqs/dbAAMMDD.txt" style="color:#fcaf17; font-weight:bold;">modelo .txt</a> e no <a href="http://www.anbima.com.br/merc_sec_debentures/arqs/dAAmesDD.xls" style="color:#fcaf17; font-weight:bold;">modelo .xls</a>. </p><br /> -->
+
+ 
+           <br />
+<div align="right">													
+<fieldset style="width: 400px;">
+							<legend align='left'><font color='Gray' size='1' face='Verdana'><b> &nbsp;Entre com a data da consulta (ddmmaaaa) &nbsp; </b></font></legend> 
+								<table border="0">
+									<tr>
+										<td class="conteudo" valign='middle'>&nbsp;&nbsp;&nbsp;</b>
+											<input type="hidden" name="Dt_Ref_Ver" value="20261127">
+											<input type="text" name="Dt_Ref" value="04/12/2026" maxlength="10" size="10" class="form_data"  value="" onBlur="formatCamp(this, 'date')" onKeyPress="return(validaConteudo(event, this, 'date'))" onKeyUp="saltaCampo(event, this, 'date',8)" onFocus="removeCaracs(this, 'date')">  <a style="cursor:pointer;" onclick="openCalendar(document.Mercado.elements['Dt_Ref']);return false;">
+								            		<img border="0" height="15" width="16" alt="Calend&aacute;rio" src="http://www.anbima.com.br/comum/javascript/data/calendario.gif">&nbsp;</a>
+										</td>
+									</tr>
+								</table>
+	</fieldset><br /><br />
+						<legend align='left'><font color='Gray' size='1' face='Verdana'><b></b></font></legend> 
+							<table border="0">
+								<tr>
+									<td class="conteudo" valign='bottom'>&nbsp;&nbsp;&nbsp;</b>
+										<img src="/informacoes/img/bt_consultar.gif" name="Consultar" onclick='SubmitAction()' style="cursor: pointer;">&nbsp;&nbsp;&nbsp;&nbsp												
+									</td>
+								</tr>
+							</table>
+			  </div>
+    <br />
+<br />
+</form>
+<br />
+ <p style="font-family:Calibri,Arial,Helvetica,Sans-serif; font-size:15px; font-weight:bold;">Central de avisos e retifica&ccedil;&otilde;es</p>
+ <p>Confira o <a href="/informacoes/avisos/avisos.asp" class="linkinterno" target="_Blank">hist&oacute;rico de todos os avisos e retifica&ccedil;&otilde;es</a> relativos &agrave;s informa&ccedil;&otilde;es t&eacute;cnicas divulgadas pela ANBIMA.</p>
+
+<br />
+    <br />
+           </div>
+                </td>
+                </tr>
+        	  </table>
+        	  <!-- ### FIM CONTEÚDO ### -->            
+   	        </div>
+            </td>
+    </tr>
+    <!-- ### INICIO BOTTOM ### -->
+     <tr>
+        	      <td height="16">&nbsp;</td>
+                  </tr>
+<tr>
+    	<td><img src="https://www.anbima.com.br//img/bottom.gif" border="0" /></td>
+    </tr>
+
+</table>
+
+</body>
+</html>
+
+

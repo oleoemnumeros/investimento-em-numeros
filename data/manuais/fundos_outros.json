@@ -1,7 +1,0 @@
-{
-  "_sobre": "Correções dos Fiagros e FI-Infra (fundos do BDI 14 que a B3 não chama de 'FII ...'), por ticker. Campos: classe ('fiagro' ou 'infra', para incluir um fundo que o nome não denuncia), cnpj (quando o robô não acha o fundo certo: Fiagro pelo ISIN, FI-Infra pela quantidade de cotas), segmento e nome. ignorar: true tira o código (ex.: fundo achado errado e sem o CNPJ certo).",
-  "CPDI11": {
-    "ignorar": true,
-    "_motivo": "a quantidade de cotas bate a 1% com um fundo de outra gestora (Manager Absolute Hidra); falta o CNPJ certo da Capitânia"
-  }
-}
