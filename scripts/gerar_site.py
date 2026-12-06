@@ -1831,8 +1831,6 @@ for _k, _r, *_ in [("pl", "P/L"), ("pvp", "P/VP"), ("ev", "EV/EBITDA"), ("dle", 
     FILTRO_COLS += [
         (_k + "_p", f"{_r}: percentil histórico", "0 a 100", 0,
          f"Onde o {_r} de hoje fica entre os valores mensais dos últimos 10 anos da própria ação: 0 = o menor, 100 = o maior. Precisa de 3 anos de histórico."),
-        (_k + "_m", f"{_r}: vs mediana histórica", "%", 0,
-         f"Diferença do {_r} de hoje para a mediana dos últimos 10 anos da própria ação. −20 = 20% abaixo da mediana."),
     ]
 
 
@@ -1900,8 +1898,8 @@ def dados_filtro(B: Base, acoes: list, indice=None) -> str:
                 vals = [B.dy12(tk, h[0])[1] for h in hist if h[0] >= ini]
             else:
                 vals = [h[pos] for h in hist]
-            perc, dmed = posicao_historica(hoje[k], vals, lo, hi)
-            extra += [r(perc, 1), r(dmed, 1)]
+            perc, _ = posicao_historica(hoje[k], vals, lo, hi)
+            extra.append(r(perc, 1))
         vm = i.get("vm")
         if vm and (e.get("info") or {}).get("moeda") == "BRL":   # BDR de empresa com balanço em reais: valor de mercado em dólar, como as outras
             vm = vm / (B.dolar(B.ult_pregao) or 1)
@@ -1910,8 +1908,8 @@ def dados_filtro(B: Base, acoes: list, indice=None) -> str:
                        r(i.get("ev_ebitda")), r(i.get("dl_ebitda")), r(var_pct(sa, 365)),
                        r(vm / 1e9 if vm else None), r(liq / 1e6 if liq else None), trimestres_com_lucro(B, cnpj)] + extra
                       + [1 if i.get("lucro") is not None and i["lucro"] <= 0 else 0])
-    cols = (["tk", "nome", "setor", "ibov", "preco"] + [c[0] for c in FILTRO_COLS if not c[0].endswith(("_p", "_m"))]
-            + [x for k, *_ in HIST_COLS for x in (k + "_p", k + "_m")] + ["prej"])
+    cols = (["tk", "nome", "setor", "ibov", "preco"] + [c[0] for c in FILTRO_COLS if not c[0].endswith("_p")]
+            + [k + "_p" for k, *_ in HIST_COLS] + ["prej"])
     return json.dumps({"data": B.ult_pregao, "cols": cols, "linhas": linhas}, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -1923,19 +1921,19 @@ FILTRO_COLS_BDR = [((k, r, "US$ bi", c, "Da empresa lá fora, em bilhões de dó
 def pg_filtro(B: Base, acoes: list, bdr: bool = False) -> str:
     cols = FILTRO_COLS_BDR if bdr else FILTRO_COLS
     setores = sorted({B.emp[B.tk_emp[tk]].get("setor") or "Outros" for tk in acoes})
-    opcoes = ('<optgroup label="Indicadores de hoje">' + "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in cols if not k.endswith(("_p", "_m")))
+    opcoes = ('<optgroup label="Indicadores de hoje">' + "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in cols if not k.endswith("_p"))
               + '</optgroup><optgroup label="Comparado com a história da própria ' + ("BDR" if bdr else "ação") + '">'
-              + "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in cols if k.endswith(("_p", "_m"))) + "</optgroup>")
+              + "".join(f'<option value="{k}">{r}</option>' for k, r, *_ in cols if k.endswith("_p")) + "</optgroup>")
     meta = json.dumps([{"k": k, "r": r, "u": u, "c": c, "a": a} for k, r, u, c, a in cols], ensure_ascii=False)
     atalhos = [("P/L até 10", "pl=0~10"), ("P/VP até 1", "pvp=0~1"), ("DY acima de 6%", "dy=6~"),
                ("ROE acima de 15%", "roe=15~"), ("Dív. líq./EBITDA até 2", "dle=~2"), ("Caixa maior que a dívida", "dle=~0"), ("Liquidez acima de R$ 1 mi/dia", "liq=1~"),
                ("Liquidez entre R$ 1 mi e R$ 50 mi/dia", "liq=1~50"), ("Sem prejuízo nos últimos 8 trimestres", "tq=8~"),
-               ("P/L entre os 20% mais baixos da própria história", "pl_p=~20"), ("P/VP 30% abaixo da mediana histórica", "pvp_m=~-30"),
-               ("DY acima da própria mediana", "dy_m=0~")]
+               ("P/L entre os 20% mais baixos da própria história", "pl_p=~20"), ("P/VP entre os 20% mais baixos da própria história", "pvp_p=~20"),
+               ("DY entre os 20% mais altos da própria história", "dy_p=80~")]
     if bdr:
         atalhos = [("P/L até 20", "pl=0~20"), ("ROE acima de 20%", "roe=20~"), ("Caixa maior que a dívida", "dle=~0"), ("DY acima de 2%", "dy=2~"),
                    ("Margem líquida acima de 20%", "ml=20~"), ("Liquidez acima de R$ 1 mi/dia", "liq=1~"),
-                   ("P/L entre os 20% mais baixos da própria história", "pl_p=~20"), ("P/VP 30% abaixo da mediana histórica", "pvp_m=~-30")]
+                   ("P/L entre os 20% mais baixos da própria história", "pl_p=~20"), ("P/VP entre os 20% mais baixos da própria história", "pvp_p=~20")]
         nomes = json.dumps({"ibov": " BDRs do índice BDRX", "todas": " BDRs com página", "item": "BDR", "vazio": "Nenhuma BDR", "csv": "filtro-bdrs"}, ensure_ascii=False)
         corpo = (f'<p class="sm migalha"><a href="/bdrs/">BDRs</a> › Filtro</p><section class="cd hero"><div><p class="eyebrow">Filtro de BDRs</p><h1>Filtre as BDRs por indicador</h1>'
                  f'<p class="lede">Os mesmos filtros das ações, para as empresas de fora negociadas na B3 como BDR. '
@@ -1963,7 +1961,7 @@ def pg_filtro(B: Base, acoes: list, bdr: bool = False) -> str:
              f'como explicado em <a href="/sobre/">Sobre</a>; podem diferir dos números divulgados pelas empresas. '
              f'Os atalhos são só exemplos de filtro, <strong>não são recomendação de investimento</strong>.</p>'
              f'<p class="sm"><strong>Comparado com a história da própria ação:</strong> usa o valor de cada fim de mês dos últimos 10 anos (mínimo de 3 anos). '
-             f'Percentil 0 = o menor valor do período, 100 = o maior; "vs mediana" = quanto o valor de hoje está acima ou abaixo da mediana. '
+             f'Percentil 0 = o menor valor do período, 100 = o maior; 50 = no meio da história da própria ação. '
              f'Uma ação pode estar abaixo da própria história porque a empresa mudou (fusão, margens menores, mais dívida, juros mais altos): '
              f'compare sempre com o que aconteceu com o negócio.</p>'
              f'<noscript><p>O filtro precisa de JavaScript. A lista completa está em <a href="{"/bdrs/" if bdr else "/acoes/"}">{"BDRs" if bdr else "Ações"}</a>.</p></noscript></section>'

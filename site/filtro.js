@@ -19,7 +19,7 @@
     return v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
   }
   function curto(k) {
-    return POR[k].r.replace(': percentil histórico', ' percentil').replace(': vs mediana histórica', ' vs mediana');
+    return POR[k].r.replace(': percentil histórico', ' percentil');
   }
   function colunas() {   // base + as colunas dos filtros ativos que não estão na base (ex.: percentil histórico)
     var extra = regras.map(function (r) { return r.k; }).filter(function (k) { return COLS_TAB.indexOf(k) < 0; });
@@ -27,9 +27,8 @@
     return extra.concat(COLS_TAB);
   }
   function fmt(k, v, prej) {
-    if (v === null || v === undefined) return (k === 'pl' || k === 'pl_p' || k === 'pl_m') && prej ? 'prejuízo' : '–';
+    if (v === null || v === undefined) return (k === 'pl' || k === 'pl_p') && prej ? 'prejuízo' : '–';
     var m = POR[k];
-    if (/_m$/.test(k)) return (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), 0) + '%';
     if (/_p$/.test(k)) return nf(v, 0);
     if (m.u === '%') return nf(v, m.c) + '%';
     if (m.u === 'R$ bi') return v >= 1 ? 'R$ ' + nf(v, 1) + ' bi' : 'R$ ' + nf(v * 1000, 0) + ' mi';
@@ -137,7 +136,7 @@
       b.addEventListener('click', function () {
         var k = b.getAttribute('data-k');
         if (ordem.k === k) ordem.desc = !ordem.desc;
-        else { ordem.k = k; ordem.desc = k !== 'tk' && !/^(pl|pvp|ev|dle)(_p|_m)?$/.test(k); }
+        else { ordem.k = k; ordem.desc = k !== 'tk' && !/^(pl|pvp|ev|dle)(_p)?$/.test(k); }
         atualiza();
       });
     });
