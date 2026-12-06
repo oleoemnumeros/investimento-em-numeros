@@ -1823,7 +1823,9 @@ FILTRO_COLS = [
     ("dle", "Dív. líq./EBITDA", "x", 1, "Dívida líquida ÷ EBITDA. Negativo = caixa maior que a dívida."),
     ("v12", "Variação 12m", "%", 1, "Variação do preço em 12 meses, ajustada por desdobramentos."),
     ("vm", "Valor de mercado", "R$ bi", 1, "Em bilhões de reais."),
-    ("liq", "Liquidez diária", "R$ mi", 1, "Volume médio negociado por dia no último mês, em milhões de reais."),
+    ("liq", "Liquidez diária", "R$ mi", 1, "Volume médio negociado por dia no último mês, em milhões de reais. Use mínimo e máximo para uma faixa."),
+    ("tq", "Trimestres seguidos com lucro", "trimestres", 0,
+     "Quantos trimestres seguidos, do mais recente para trás, a empresa teve lucro líquido (sem prejuízo). Mínimo 8 = nenhum prejuízo nos últimos 8 trimestres (2 anos). A conta vai até o primeiro balanço que temos (2015)."),
 ]
 for _k, _r, *_ in [("pl", "P/L"), ("pvp", "P/VP"), ("ev", "EV/EBITDA"), ("dle", "Dív. líq./EBITDA"), ("dy", "DY 12m")]:
     FILTRO_COLS += [
@@ -1862,6 +1864,23 @@ def ind_por_papel(B, cnpj, ind):
     return dict(ind, lucro=ind["lucro"] * c if ind.get("lucro") is not None else None, pl=ind["pl"] * c if ind.get("pl") else None)
 
 
+def trimestres_com_lucro(B, cnpj):
+    """Trimestres consecutivos com lucro líquido positivo, do mais recente para trás (lucro dos controladores quando houver).
+    None se não há trimestres ou se o último balanço tem mais de 9 meses."""
+    q = quartos((B.bal.get(cnpj) or {}).get("q") or {})
+    if not q or (dt.date.fromisoformat(B.ult_pregao) - dt.date.fromisoformat(q[-1][0])).days > 275:
+        return None
+    n, prox = 0, None
+    for f, v in reversed(q):
+        if prox and not 80 <= (dt.date.fromisoformat(prox) - dt.date.fromisoformat(f)).days <= 115:
+            break
+        luc = v.get("lucro_ctrl", v.get("lucro"))
+        if luc is None or luc <= 0:
+            break
+        n, prox = n + 1, f
+    return n
+
+
 def dados_filtro(B: Base, acoes: list, indice=None) -> str:
     indice = B.ibov if indice is None else indice
     linhas = []
@@ -1889,7 +1908,7 @@ def dados_filtro(B: Base, acoes: list, indice=None) -> str:
         linhas.append([tk, e["nome"][:40], e.get("setor") or "Outros", 1 if tk in indice else 0, r(s[-1][4], 2),
                        r(i.get("pl_x")), r(i.get("pvp")), r(hoje["dy"]), r(i.get("roe")), r(i.get("ml")),
                        r(i.get("ev_ebitda")), r(i.get("dl_ebitda")), r(var_pct(sa, 365)),
-                       r(vm / 1e9 if vm else None), r(liq / 1e6 if liq else None)] + extra
+                       r(vm / 1e9 if vm else None), r(liq / 1e6 if liq else None), trimestres_com_lucro(B, cnpj)] + extra
                       + [1 if i.get("lucro") is not None and i["lucro"] <= 0 else 0])
     cols = (["tk", "nome", "setor", "ibov", "preco"] + [c[0] for c in FILTRO_COLS if not c[0].endswith(("_p", "_m"))]
             + [x for k, *_ in HIST_COLS for x in (k + "_p", k + "_m")] + ["prej"])
@@ -1910,6 +1929,7 @@ def pg_filtro(B: Base, acoes: list, bdr: bool = False) -> str:
     meta = json.dumps([{"k": k, "r": r, "u": u, "c": c, "a": a} for k, r, u, c, a in cols], ensure_ascii=False)
     atalhos = [("P/L até 10", "pl=0~10"), ("P/VP até 1", "pvp=0~1"), ("DY acima de 6%", "dy=6~"),
                ("ROE acima de 15%", "roe=15~"), ("Dív. líq./EBITDA até 2", "dle=~2"), ("Caixa maior que a dívida", "dle=~0"), ("Liquidez acima de R$ 1 mi/dia", "liq=1~"),
+               ("Liquidez entre R$ 1 mi e R$ 50 mi/dia", "liq=1~50"), ("Sem prejuízo nos últimos 8 trimestres", "tq=8~"),
                ("P/L entre os 20% mais baixos da própria história", "pl_p=~20"), ("P/VP 30% abaixo da mediana histórica", "pvp_m=~-30"),
                ("DY acima da própria mediana", "dy_m=0~")]
     if bdr:
@@ -1928,7 +1948,7 @@ def pg_filtro(B: Base, acoes: list, bdr: bool = False) -> str:
     corpo = corpo or (f'<section class="cd hero"><div><p class="eyebrow">Filtro de ações</p><h1>Filtre as ações por indicador</h1>'
              f'<p class="lede">Escolha os indicadores, coloque o mínimo e/ou o máximo e veja na hora as ações que passam. '
              f'Dados do fechamento de {data_br(B.ult_pregao)}.</p></div></section>'
-             f'<section class="cd filtro" id="filtro" data-meta=\'{esc(meta)}\'>'
+             f'<section class="cd filtro" id="filtro" data-meta=\'{esc(meta)}\' data-padrao="pl,pvp,liq,tq">'
              f'<div class="f-lin"><label>Ações<select id="f-univ"><option value="ibov">Só do Ibovespa</option><option value="todas">Todas da B3</option></select></label>'
              f'<label>Setor<select id="f-setor"><option value="">Todos</option>{"".join(f"<option>{esc(x)}</option>" for x in setores)}</select></label></div>')
     corpo += (f'<div id="f-regras"></div>'
