@@ -560,7 +560,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "32"
+CSS_V = "33"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
@@ -594,8 +594,13 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
         corpo = abas + corpo
         ativo = "/filtro/" if caminho.endswith("/filtro/") else "/rankings/"
     ativo = "/" if ativo in ("/acoes/", "/ibovespa/") else ativo   # a página inicial é a de ações
+    try:   # links para os guias da área educativa no fim das páginas de dados
+        import gerar_aprenda
+        corpo += gerar_aprenda.rodape(caminho)
+    except Exception:  # noqa: BLE001
+        pass
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/tesouro/", "Tesouro"), ("/debentures/", "Debêntures"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/sobre/", "Sobre")))
+                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/tesouro/", "Tesouro"), ("/debentures/", "Debêntures"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/aprenda/", "Aprenda"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
@@ -2278,6 +2283,8 @@ def gerar(saida: Path) -> int:
     tds = gt.gerar_tesouro(B, saida, paginas, escrever)
     import gerar_debentures as gd
     debs = gd.gerar_debentures(B, saida, paginas, escrever)
+    import gerar_aprenda
+    gerar_aprenda.gerar_aprenda(B, saida, paginas, escrever, acoes, bdrs, fiis, etfs)
     gerar_carteira(B, saida, paginas, escrever, acoes, bdrs, fiis, etfs)
     escrever(saida, "/", pg_inicio(B, acoes, bdrs, fiis, etfs, tds))   # a home por último: mostra todos os mercados
     # /dolar/: o câmbio fica no Economia em Números; este endereço só leva para lá
