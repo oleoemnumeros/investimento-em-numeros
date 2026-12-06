@@ -560,13 +560,13 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "31"
+CSS_V = "32"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
 ABAS_TIPO = {"rankings": (("Ações", "/rankings/"), ("FIIs", "/fiis/rankings/"), ("BDRs", "/bdrs/rankings/"), ("ETFs", "/etfs/rankings/")),
-             "filtro": (("Ações", "/filtro/"), ("FIIs", "/fiis/filtro/"), ("Fiagros", "/fiagros/filtro/"), ("FI-Infra", "/fi-infra/filtro/"), ("BDRs", "/bdrs/filtro/"), ("ETFs", "/etfs/filtro/"))}
-FUNDOS_BASES = ("/fiis/", "/fiagros/", "/fi-infra/", "/bdrs/", "/etfs/")
+             "filtro": (("Ações", "/filtro/"), ("FIIs", "/fiis/filtro/"), ("Fiagros", "/fiagros/filtro/"), ("FI-Infra", "/fi-infra/filtro/"), ("BDRs", "/bdrs/filtro/"), ("ETFs", "/etfs/filtro/"), ("Debêntures", "/debentures/filtro/"))}
+FUNDOS_BASES = ("/fiis/", "/fiagros/", "/fi-infra/", "/bdrs/", "/etfs/", "/debentures/")
 ABAS_FUNDOS = (("FIIs", "/fiis/"), ("Fiagros", "/fiagros/"), ("FI-Infra", "/fi-infra/"))
 
 
@@ -595,7 +595,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
         ativo = "/filtro/" if caminho.endswith("/filtro/") else "/rankings/"
     ativo = "/" if ativo in ("/acoes/", "/ibovespa/") else ativo   # a página inicial é a de ações
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/tesouro/", "Tesouro"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/sobre/", "Sobre")))
+                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/tesouro/", "Tesouro"), ("/debentures/", "Debêntures"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
@@ -1733,7 +1733,17 @@ def blocos_mercados(B: Base, bdrs, fiis, etfs, tds) -> str:
             pv += (f'<p class="sm">Pagamentos nos próximos 7 dias ({len(pag)}), dos papéis mais negociados. Valor bruto por ação ou cota.</p>'
                    f'<ul class="mini">{lista_prov(pag, "paga")}</ul>')
         pv += '<p class="sm"><a href="/proventos/">Proventos das ações</a> · <a href="/fiis/agenda/">Agenda dos FIIs →</a></p></section>'
-    cards += [td, pv]
+    # debêntures: as mais negociadas no mês, com a taxa indicativa da ANBIMA
+    deb = ""
+    import gerar_debentures as gd
+    dcods = gd.codigos(B) if gd.carregar(B)["hoje"] else []
+    if dcods:
+        top = sorted(dcods, key=lambda c: -gd.resumo(B, c)["vol"])[:5]
+        li = "".join(f'<li><a href="{gd.url(c)}"><strong>{c}</strong></a><span class="sm">{esc(gd.resumo(B, c)["emp"][:20])}{" · isenta" if gd.resumo(B, c)["isenta"] else ""}</span>'
+                     f'<span><strong>{gd.fmt_tx(gd.resumo(B, c)["idx"], gd.resumo(B, c)["txi"])}</strong></span></li>' for c in top)
+        deb = (f'<section class="cd"><h2>Debêntures</h2><p class="sm">As mais negociadas no último mês, com a taxa indicativa da ANBIMA de {data_br(gd.carregar(B)["data"])}.</p>'
+               f'<ul class="mini">{li}</ul><p class="sm"><a href="/debentures/isentas/">Isentas de IR</a> · <a href="/debentures/">Todas as debêntures →</a></p></section>')
+    cards += [td, deb, pv]
     cards = [c for c in cards if c]
     if not cards:
         return ""
@@ -2202,6 +2212,9 @@ def pg_sobre(B: Base) -> str:
              '<li><strong>FIIs:</strong> cotação e rendimentos da B3; patrimônio, cotas, cotistas, composição do ativo e taxa de administração do informe mensal à CVM; '
              'imóveis, vacância, inquilinos e resultado do informe trimestral; documentos e histórico de rendimentos do Fundos.NET (avisos estruturados de "Rendimentos e Amortizações" que cada fundo entrega). '
              'O mapa mostra a cidade de cada imóvel, tirada do endereço informado, com o ponto no centro da cidade (coordenadas do IBGE). Tipo do fundo (tijolo, papel, fundo de fundos, híbrido) pela composição do ativo.</li>'
+             '<li><strong>Debêntures:</strong> taxa indicativa, PU, duration e NTN-B de referência do arquivo diário de Mercado Secundário de Debêntures da ANBIMA '
+             '(guardamos um por dia, desde dezembro de 2026); características, negócios do mercado secundário e agenda de eventos do SND (debentures.com.br); '
+             'público-alvo e agência de rating das ofertas da Resolução CVM 160. Isenção de IR = debênture incentivada (Lei 12.431) no cadastro do SND.</li>'
              '<li>Não fazemos recomendação de investimento. Os dados são públicos e organizados automaticamente; confira sempre a fonte antes de decidir.</li></ul></section>')
     return pagina(B, "/sobre/", "Como o site funciona", "Fontes e métodos do Investimento em Números.", corpo, "/sobre/")
 
@@ -2215,7 +2228,7 @@ def escrever(saida: Path, caminho: str, conteudo: str):
     if PREFIXO and destino.suffix == ".html":
         conteudo = re.sub(r'(href|src|data-indice)="/(?!/)', lambda m: f'{m.group(1)}="{PREFIXO}/', conteudo)
     if PREFIXO and destino.name == "busca.json":
-        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/').replace('"/fiis/', f'"{PREFIXO}/fiis/').replace('"/fiagros/', f'"{PREFIXO}/fiagros/').replace('"/fi-infra/', f'"{PREFIXO}/fi-infra/').replace('"/etfs/', f'"{PREFIXO}/etfs/').replace('"/tesouro/', f'"{PREFIXO}/tesouro/')
+        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/').replace('"/fiis/', f'"{PREFIXO}/fiis/').replace('"/fiagros/', f'"{PREFIXO}/fiagros/').replace('"/fi-infra/', f'"{PREFIXO}/fi-infra/').replace('"/etfs/', f'"{PREFIXO}/etfs/').replace('"/tesouro/', f'"{PREFIXO}/tesouro/').replace('"/debentures/', f'"{PREFIXO}/debentures/')
     destino.write_text(conteudo, encoding="utf-8")
 
 
@@ -2263,6 +2276,8 @@ def gerar(saida: Path) -> int:
     etfs = gerar_etfs(B, saida, paginas, escrever)
     import gerar_tesouro as gt
     tds = gt.gerar_tesouro(B, saida, paginas, escrever)
+    import gerar_debentures as gd
+    debs = gd.gerar_debentures(B, saida, paginas, escrever)
     gerar_carteira(B, saida, paginas, escrever, acoes, bdrs, fiis, etfs)
     escrever(saida, "/", pg_inicio(B, acoes, bdrs, fiis, etfs, tds))   # a home por último: mostra todos os mercados
     # /dolar/: o câmbio fica no Economia em Números; este endereço só leva para lá
@@ -2270,7 +2285,7 @@ def gerar(saida: Path) -> int:
              '<meta name="robots" content="noindex"><link rel="canonical" href="https://economiaemnumeros.com.br/cambio/">'
              '<meta http-equiv="refresh" content="0; url=https://economiaemnumeros.com.br/cambio/"></head><body>'
              '<p>A cotação do dólar e do câmbio fica no <a href="https://economiaemnumeros.com.br/cambio/">Economia em Números</a>.</p></body></html>')
-    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], gf_url(B, tk)] for tk in fiis] + [[tk, "ETF " + B.etf[tk]["nome"], f"/etfs/{tk.lower()}/"] for tk in etfs] + [[gt.nome_tit(t), "Tesouro Direto", gt.url(t)] for t in tds] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
+    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], gf_url(B, tk)] for tk in fiis] + [[tk, "ETF " + B.etf[tk]["nome"], f"/etfs/{tk.lower()}/"] for tk in etfs] + [[gt.nome_tit(t), "Tesouro Direto", gt.url(t)] for t in tds] + [[c, "Debênture " + gd.resumo(B, c)["emp"], gd.url(c)] for c in debs] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
     escrever(saida, "/busca.json", json.dumps(busca, ensure_ascii=False, separators=(",", ":")))
     hoje = dt.date.today().isoformat()
     escrever(saida, "/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'

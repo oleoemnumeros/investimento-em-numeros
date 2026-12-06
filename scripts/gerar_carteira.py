@@ -147,15 +147,17 @@ def dados(B, acoes, bdrs, fiis, etfs=()) -> dict:
                 ativos[tk]["nt"] = nt[tk]
     import gerar_tesouro as gt
     ativos.update(gt.dados_carteira(B))   # títulos do Tesouro Direto (código TD...; preço de venda de hoje)
+    import gerar_debentures as gd
+    ativos.update(gd.dados_carteira(B))   # debêntures (PU indicativo da ANBIMA)
     return {"pregao": B.ult_pregao, "ativos": ativos}
 
 
 def pg_carteira(B) -> str:
     sel_tipo = lambda g, padrao: ('<div class="seg cart-seg" role="group" aria-label="Tipo de investimento" data-grupo="' + g + '">'
                                   + "".join(f'<button type="button" data-v="{v}"{" class=on" if v == padrao else ""}>{n}</button>'
-                                            for v, n in (("acao", "Ações"), ("fii", "FIIs"), ("bdr", "BDRs"), ("etf", "ETFs"), ("td", "Tesouro"), ("todos", "Todos")))
+                                            for v, n in (("acao", "Ações"), ("fii", "FIIs"), ("bdr", "BDRs"), ("etf", "ETFs"), ("td", "Tesouro"), ("deb", "Debêntures"), ("todos", "Todos")))
                                   + "</div>")
-    corpo = f"""<section class="cd hero cart-hero"><div><p class="eyebrow">Minha carteira</p><h1>Sua carteira de ações, fundos, ETFs, BDRs e Tesouro</h1>
+    corpo = f"""<section class="cd hero cart-hero"><div><p class="eyebrow">Minha carteira</p><h1>Sua carteira de ações, fundos, ETFs, BDRs, Tesouro e debêntures</h1>
 <p class="lede">Quanto vale, quanto rende, quanto você vai receber de proventos e o que saiu de novo sobre os seus papéis.</p>
 <p class="sm"><strong>Sem cadastro:</strong> a carteira fica guardada neste navegador e nada é enviado para nós. Ela continua aqui quando você volta
 ou quando o site é atualizado. Para levar para outro aparelho ou guardar uma cópia, use <strong>"Guardar link da carteira"</strong>.

@@ -252,3 +252,4 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .tw .tb tr.hl td.nm{background:inherit}
 }
 .secao-home{margin:22px 4px 10px;font-size:20px}
+.carac{display:grid;grid-template-columns:minmax(110px,38%) 1fr;gap:0;margin:0}.carac dt,.carac dd{margin:0;padding:9px 0;border-bottom:1px solid var(--linha)}.carac dt{color:#566879;padding-right:12px}.carac dd{font-weight:600;overflow-wrap:anywhere}
