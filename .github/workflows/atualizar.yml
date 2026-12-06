@@ -93,6 +93,12 @@ jobs:
         timeout-minutes: 20
         run: python scripts/debentures.py
 
+      - name: Opções (COTAHIST da B3)
+        id: opcoes
+        continue-on-error: true
+        timeout-minutes: 30
+        run: python scripts/opcoes.py
+
       - name: Dados operacionais (Óleo, Voo e Comex em Números)
         id: operacional
         continue-on-error: true
