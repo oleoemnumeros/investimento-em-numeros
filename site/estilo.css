@@ -265,3 +265,10 @@ details.venc h4{margin:14px 0 6px;font-size:15px;color:var(--navy)}
 .tb-opc tr.itm td{background:#f3f7fb}.tb-opc tr.atm td{background:#e6f2ec;font-weight:600}
 .aula-nav{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.aula-nav a{flex:1 1 45%}
 .tb-opc th.nm,.tb-opc td.nm{min-width:64px;width:64px}
+.tb tr[hidden]{display:none}.tab-mais{margin-top:10px}
+.sim-lin{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.sim-lin label,.so-perna label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#3d4a57}
+.sim-opc select,.sim-opc input{min-height:44px;border:1px solid var(--linha);border-radius:10px;padding:0 10px;font:inherit;background:#fff;color:inherit}
+.so-perna{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:1px solid var(--linha);border-radius:12px;padding:40px 12px 12px;margin:10px 0;position:relative}.so-perna select,.so-perna input,.sim-lin select{width:100%;min-width:0;box-sizing:border-box}
+.so-perna .so-serie{grid-column:1/-1}.so-tira{position:absolute;top:6px;right:8px;border:0;background:none;font-size:18px;cursor:pointer;color:#7a8794;min-width:44px;min-height:44px}
+@media(min-width:760px){.so-perna{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2.4fr) minmax(0,1fr) minmax(0,1fr);padding:12px 52px 12px 12px}.so-perna .so-serie{grid-column:auto}}
+.so-svg{touch-action:pan-y}

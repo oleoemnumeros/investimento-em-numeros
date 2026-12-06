@@ -60,9 +60,24 @@
     cd.querySelectorAll('[data-hist]').forEach(function(x){x.classList.toggle('on',x===b)});
     cd.querySelectorAll('[data-hist-g],[data-hist-txt]').forEach(function(x){x.hidden=(x.getAttribute('data-hist-g')||x.getAttribute('data-hist-txt'))!==m});
     var d=cd.querySelector('[data-dica]');if(d)d.textContent=''})});
-  // tabelas longas (composição do ETF): "Ver todos" mostra as linhas escondidas
-  document.querySelectorAll('[data-mais-tab]').forEach(function(b){b.addEventListener('click',function(){
-    var cd=b.closest('section');if(!cd)return;cd.querySelectorAll('tr[hidden]').forEach(function(r){r.hidden=false});b.hidden=true})});
+  // tabelas longas, no site inteiro: mostra as 6 primeiras linhas e um botão para ver o resto (até 8 linhas mostra tudo).
+  // Linhas destacadas (.hl, .tot) ficam sempre visíveis; com uma linha .atm (grade de opções), mostra a janela em volta dela.
+  // Sem JavaScript, a tabela aparece inteira. Tabelas com data-sem-limite ficam como estão.
+  function encolhe(t){
+    if(!t||t.hasAttribute('data-sem-limite')||!t.tBodies[0])return;
+    var rs=[].slice.call(t.tBodies[0].rows),cx=t.closest('.tw')||t,ant=cx.nextElementSibling;
+    if(ant&&ant.classList&&ant.classList.contains('tab-mais'))ant.parentNode.removeChild(ant);
+    if(rs.length<=8){rs.forEach(function(r){r.hidden=false});return}
+    var ini=0;for(var i=0;i<rs.length;i++)if(rs[i].classList.contains('atm')){ini=Math.max(0,Math.min(i-3,rs.length-6));break}
+    rs.forEach(function(r,i){r.hidden=(i<ini||i>=ini+6)&&!r.classList.contains('hl')&&!r.classList.contains('tot')});
+    var b=document.createElement('button');b.type='button';b.className='btn on mais tab-mais';
+    b.textContent='Ver todas as '+rs.length+' linhas';
+    b.addEventListener('click',function(){rs.forEach(function(r){r.hidden=false});b.parentNode.removeChild(b)});
+    cx.parentNode.insertBefore(b,cx.nextSibling);
+  }
+  window.encolheTabela=encolhe;
+  document.querySelectorAll('table.tb').forEach(encolhe);
+  document.querySelectorAll('[data-mais-tab]').forEach(function(b){b.hidden=true});
   // botão "+ Minha carteira" das páginas de cada papel: pede a quantidade e grava na mesma carteira da página /carteira/
   // (chave "carteira-v1" + cópia de segurança; nunca mudar a chave, senão a pessoa perde a carteira)
   var CK='carteira-v1';

@@ -165,6 +165,7 @@
         }).join('') + '</tr>';
     });
     tab.tBodies[0].innerHTML = html || '<tr><td colspan="' + (colunas().length + 1) + '">' + NOMES.vazio + ' passa em todos os filtros. Afrouxe algum limite.</td></tr>';
+    if (window.encolheTabela) window.encolheTabela(tab);
     var base = dados.linhas.filter(function (l) { return elUniv.value !== 'ibov' || l[idx.ibov]; }).length;
     elTot.innerHTML = '<strong>' + resultado.length + '</strong> de ' + base + (elUniv.value === 'ibov' ? NOMES.ibov : NOMES.todas) +
       ' passam no filtro.';

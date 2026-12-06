@@ -144,6 +144,8 @@ def url_ativo(B, und):
 def cadeia(B, und) -> dict:
     """{vencimento: {"C": [...], "P": [...]}} com a última negociação de cada série nos últimos pregões guardados."""
     O = carregar(B)
+    if ("cad", und) in O["cache"]:
+        return O["cache"][("cad", und)]
     hoje = O["data"]
     S = spot(B, und)
     r = r_hoje(B)
@@ -164,11 +166,12 @@ def cadeia(B, und) -> dict:
         itm = (S > k) if t == "C" else (S < k)
         out.setdefault(v, {"C": [], "P": [], "du": du, "semanal": "W" in cod[5:]})
         out[v][t].append({"cod": cod, "k": k, "e": e, "ult": u, "bid": bid, "ask": ask, "neg": neg, "vol": vol, "fm": fm, "dia": d,
-                          "hoje": d == hoje, "p": p, "iv": iv * 100 if iv else None, "delta": g.get("delta"), "g": g, "itm": itm, "du": du, "t": t, "v": v})
+                          "hoje": d == hoje, "p": p, "iv": iv * 100 if iv else None, "delta": g.get("delta"), "g": g, "itm": itm, "du": du, "t": t, "v": v, "und": und})
     for v in out.values():
         for t in ("C", "P"):
             v[t].sort(key=lambda x: x["k"])
-    return dict(sorted(out.items()))
+    O["cache"][("cad", und)] = dict(sorted(out.items()))
+    return O["cache"][("cad", und)]
 
 
 def mensal(venc: str) -> bool:
@@ -249,6 +252,248 @@ def mais_negociadas(B, und, n=10):
     return sorted(xs, key=lambda x: -x["vol"])[:n]
 
 
+# ---------------------------------------------------------------- venda coberta, venda de put e rankings
+def abas(ativo):
+    itens = [("/opcoes/", "Ativos"), ("/opcoes/venda-coberta/", "Venda coberta"), ("/opcoes/venda-de-put/", "Venda de put"),
+             ("/opcoes/rankings/", "Rankings"), ("/opcoes/simulador/", "Simulador"), ("/aprenda/opcoes/", "Curso")]
+    return '<nav class="abas-tipo" aria-label="Opções">' + "".join(
+        f'<a href="{u}"{" aria-current=page" if u == ativo else ""}>{n}</a>' for u, n in itens) + '</nav>'
+
+
+def cdi_periodo(B, du):
+    return ((1 + (gt.ind(B, "cdi") or 0) / 100) ** (du / 252) - 1) * 100
+
+
+def premio_venda(x):
+    """O que um vendedor receberia: a melhor oferta de compra do fechamento, ou o último negócio."""
+    return x["bid"] if x["bid"] and x["bid"] > 0 and (not x["ult"] or x["bid"] >= 0.6 * x["ult"]) else x["ult"]
+
+
+def vencimentos_mensais(B, und, n=2, du_min=8):
+    return [(v, c) for v, c in cadeia(B, und).items() if mensal(v) and c["du"] >= du_min][:n]
+
+
+def candidatas(B, und, tipo="C", n_venc=2, neg_min=5):
+    """Séries para venda coberta (calls de 2% a 15% acima do preço) ou venda de put (puts de 2% a 15% abaixo), negociadas hoje."""
+    S = spot(B, und)
+    out = []
+    if not S:
+        return out
+    for v, c in vencimentos_mensais(B, und, n_venc):
+        cdi_p = cdi_periodo(B, c["du"])
+        for x in c[tipo]:
+            if not x["hoje"] or x["neg"] < neg_min:
+                continue
+            p = premio_venda(x)
+            if not p or p <= 0.01:
+                continue
+            if tipo == "C":
+                if not (S * 1.02 <= x["k"] <= S * 1.15):
+                    continue
+                taxa = p / S * 100
+                extra = {"ate": (x["k"] / S - 1) * 100, "exerc": ((x["k"] + p) / S - 1) * 100, "prot": p / S * 100}
+            else:
+                if not (S * 0.85 <= x["k"] <= S * 0.98):
+                    continue
+                taxa = p / x["k"] * 100
+                ef = x["k"] - p
+                extra = {"ate": (x["k"] / S - 1) * 100, "efetivo": ef, "desc": (ef / S - 1) * 100}
+            out.append({"und": und, "x": x, "v": v, "du": c["du"], "p": p, "taxa": taxa, "aa": ((1 + taxa / 100) ** (252 / c["du"]) - 1) * 100,
+                        "xcdi": taxa / cdi_p if cdi_p else None, "prob": abs(x["delta"]) * 100 if x["delta"] is not None else None, **extra})
+    return out
+
+
+def _tab_vc(linhas, tipo, com_ativo=True):
+    if not linhas:
+        return '<p class="sm">Nenhuma série com negócios suficientes hoje.</p>'
+    if tipo == "C":
+        cab = ("<th>Strike</th><th>Prêmio</th><th>Taxa no período</th><th>Ao ano</th><th>x CDI</th><th>Se exercida</th>"
+               "<th>Chance de exercício*</th><th>VI</th>")
+    else:
+        cab = ("<th>Strike</th><th>Prêmio</th><th>Taxa sobre o caixa</th><th>Ao ano</th><th>x CDI</th><th>Preço efetivo se exercida</th>"
+               "<th>Chance de exercício*</th><th>VI</th>")
+    lin = []
+    for r in linhas:
+        x = r["x"]
+        nm = (f'<a href="{url(r["und"])}"><strong>{esc(x["cod"])}</strong></a><br><span class="sm">{r["und"]} · vence {data_br(r["v"])[:5]}</span>' if com_ativo
+              else f'<strong>{esc(x["cod"])}</strong><br><span class="sm">vence {data_br(r["v"])[:5]} · {r["du"]} d.u.</span>')
+        col = (f'<td>{brl(r["x"]["k"])}<br><span class="sm">{pct(r["ate"], 1, True)}</span></td><td>{brl(r["p"])}</td><td><strong>{pct(r["taxa"], 2)}</strong></td>'
+               f'<td>{pct(r["aa"], 0) if r["aa"] <= 300 else "> 300%"}</td><td>{nf(r["xcdi"], 1)}x</td>')
+        col += (f'<td>{pct(r["exerc"], 1, True)}</td>' if tipo == "C" else f'<td>{brl(r["efetivo"])}<br><span class="sm">{pct(r["desc"], 1, True)}</span></td>')
+        col += f'<td>{nf(r["prob"], 0) + "%" if r["prob"] is not None else "–"}</td><td>{nf(x["iv"], 0) + "%" if x["iv"] is not None else "–"}</td>'
+        lin.append(f'<tr><td class="nm">{nm}</td>{col}</tr>')
+    return f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Série</th>{cab}</tr></thead><tbody>{"".join(lin)}</tbody></table></div>'
+
+
+def _ranking_estrategia(B, unds, tipo):
+    """Até 2 séries por ativo, nas mais negociadas de cada um, ordenadas pela taxa ao ano; separadas por vencimento."""
+    por_venc = {}
+    for u in unds:
+        cs = candidatas(B, u, tipo)
+        for v in sorted({c["v"] for c in cs}):
+            xs = sorted([c for c in cs if c["v"] == v], key=lambda c: -c["x"]["vol"])[:6]
+            xs = sorted(xs, key=lambda c: -c["taxa"])[:2]
+            por_venc.setdefault(v, []).extend(xs)
+    return {v: sorted(xs, key=lambda c: -c["taxa"]) for v, xs in sorted(por_venc.items())[:2]}
+
+
+NOTA_CHANCE = ('* Chance de exercício: o delta da opção, uma aproximação da probabilidade de ela terminar dentro do dinheiro. Prêmio = melhor oferta de '
+               'compra no fechamento (o que quem vende receberia) ou o último negócio. "x CDI": a taxa do período dividida pelo CDI do mesmo período. '
+               'Taxas altas vêm de volatilidade alta: o prêmio paga o risco. Sem custos, sem IR. Não é recomendação.')
+
+
+def pg_venda_coberta(B, unds) -> str:
+    O = carregar(B)
+    rk = _ranking_estrategia(B, unds, "C")
+    secoes = "".join(f'<section class="cd"><h2>Vencimento {data_br(v)}</h2><p class="sm">{len(xs)} séries, até 2 por ativo, entre as mais negociadas de cada um. '
+                     f'Ordenadas pela taxa no período.</p>{_tab_vc(xs, "C")}</section>' for v, xs in rk.items())
+    corpo = (f'<p class="sm migalha"><a href="/opcoes/">Opções</a> › Venda coberta</p><section class="cd hero"><div><p class="eyebrow">Opções</p>'
+             f'<h1>Venda coberta: as taxas de hoje em cada ação</h1><p class="lede">Quanto rende vender calls de 2% a 15% acima do preço de quem tem a ação, '
+             f'com os prêmios do fechamento de {data_br(O["data"])}: a taxa do período, o equivalente ao ano, quantas vezes o CDI e o resultado se a opção '
+             f'for exercida.</p>{abas("/opcoes/venda-coberta/")}</div></section>{secoes}'
+             f'<p class="sm aprenda-aviso">{NOTA_CHANCE} <a href="/aprenda/opcoes/venda-coberta/">Como funciona a venda coberta</a>.</p>')
+    return gs.pagina(B, "/opcoes/venda-coberta/", "Venda coberta hoje: taxas das calls de cada ação, ao ano e em relação ao CDI",
+                     "Ranking de venda coberta com os prêmios de hoje: taxa no período, taxa ao ano, comparação com o CDI, resultado se exercida e chance de exercício.",
+                     corpo, "/opcoes/")
+
+
+def pg_venda_put(B, unds) -> str:
+    O = carregar(B)
+    rk = _ranking_estrategia(B, unds, "P")
+    secoes = "".join(f'<section class="cd"><h2>Vencimento {data_br(v)}</h2><p class="sm">{len(xs)} séries, até 2 por ativo. Ordenadas pela taxa sobre o '
+                     f'dinheiro reservado para o exercício.</p>{_tab_vc(xs, "P")}</section>' for v, xs in rk.items())
+    corpo = (f'<p class="sm migalha"><a href="/opcoes/">Opções</a> › Venda de put</p><section class="cd hero"><div><p class="eyebrow">Opções</p>'
+             f'<h1>Venda de put: comprar a ação com desconto, com as taxas de hoje</h1><p class="lede">Vender puts de 2% a 15% abaixo do preço, com o dinheiro '
+             f'do exercício reservado: quanto o prêmio rende sobre esse dinheiro e o preço efetivo se a put for exercida. Prêmios do fechamento de '
+             f'{data_br(O["data"])}.</p>{abas("/opcoes/venda-de-put/")}</div></section>{secoes}'
+             f'<p class="sm aprenda-aviso">{NOTA_CHANCE} Vender put sem o dinheiro reservado é alavancagem. '
+             f'<a href="/aprenda/opcoes/put-protecao-e-venda-de-put/">Como funciona a venda de put</a>.</p>')
+    return gs.pagina(B, "/opcoes/venda-de-put/", "Venda de put hoje: taxas sobre o caixa e preço efetivo de compra de cada ação",
+                     "Ranking de venda de put com os prêmios de hoje: taxa sobre o dinheiro reservado, ao ano, x CDI, preço efetivo se exercida e chance de exercício.",
+                     corpo, "/opcoes/")
+
+
+def pg_rankings(B, unds) -> str:
+    O = carregar(B)
+    hoje = O["data"]
+    dias = sorted(O["dias"])
+    ontem = dias[-2] if len(dias) >= 2 else None
+    todas = [x for u in unds for v in cadeia(B, u).values() for t in ("C", "P") for x in v[t] if x["hoje"]]
+    secs = []
+
+    def tab_series(xs, extra_cab="", extra=lambda x: ""):
+        lin = "".join(f'<tr><td class="nm"><a href="{url(x["und"])}"><strong>{esc(x["cod"])}</strong></a><br><span class="sm">{x["und"]} · '
+                      f'{"call" if x["t"] == "C" else "put"} · {data_br(x["v"])[:5]}</span></td><td>{brl(x["k"])}</td><td>{brl(x["ult"])}</td>{extra(x)}'
+                      f'<td>{ab(x["vol"])}</td><td>{x["neg"]}</td></tr>' for x in xs)
+        return (f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Série</th><th>Strike</th><th>Último</th>{extra_cab}<th>Volume</th><th>Negócios</th>'
+                f'</tr></thead><tbody>{lin}</tbody></table></div>')
+    secs.append(("Séries mais negociadas do dia", "Pelo volume financeiro do último pregão, em todos os ativos.", tab_series(sorted(todas, key=lambda x: -x["vol"])[:30])))
+    if ontem:
+        ant = {}
+        for u in unds:
+            for s_ in (O["dias"][ontem].get(u) or {}).get("s", []):
+                ant[s_[0]] = s_[5]
+        var = [(x, (x["ult"] / ant[x["cod"]] - 1) * 100) for x in todas
+               if x["neg"] >= 20 and x["ult"] >= 0.10 and ant.get(x["cod"], 0) >= 0.10]
+        cab = "<th>Variação</th>"
+        for nome, xs in (("Maiores altas de prêmio", sorted(var, key=lambda z: -z[1])[:20]), ("Maiores quedas de prêmio", sorted(var, key=lambda z: z[1])[:20])):
+            vmap = {id(x): v for x, v in xs}
+            secs.append((nome, f"Último negócio do dia contra o do pregão anterior ({data_br(ontem)}), séries com pelo menos 20 negócios e prêmio a partir de R$ 0,10.",
+                         tab_series([x for x, _ in xs], cab, lambda x: f'<td class="{"up" if vmap[id(x)] > 0 else "dn"}"><strong>{pct(vmap[id(x)], 0, True)}</strong></td>')))
+    anom = []
+    for u in unds:
+        h = hist_und(B, u)
+        if len(h) < 21 or h[-1][0] != hoje:
+            continue
+        med = sum((v[1] or 0) + (v[2] or 0) for _, v in h[-21:-1]) / 20
+        hj = (h[-1][1][1] or 0) + (h[-1][1][2] or 0)
+        if med >= 5e5:
+            anom.append((u, hj / med if med else 0, hj, med))
+    if anom:
+        lin = "".join(f'<tr><td class="nm"><a href="{url(u)}"><strong>{u}</strong></a></td><td><strong>{nf(r, 1)}x</strong></td><td>{ab(hj)}</td><td>{ab(med)}</td>'
+                      f'<td>{nf(resumo(B, u)["pc"], 2) if resumo(B, u)["pc"] is not None else "–"}</td></tr>' for u, r, hj, med in sorted(anom, key=lambda z: -z[1])[:20])
+        secs.append(("Volume de opções acima do normal", "Volume do dia dividido pela média dos 20 pregões anteriores. Volume fora do padrão costuma vir antes de notícia, "
+                     "balanço ou vencimento.", f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Ativo</th><th>Hoje / média</th><th>Hoje</th>'
+                     f'<th>Média 20 pregões</th><th>Puts/calls</th></tr></thead><tbody>{lin}</tbody></table></div>'))
+    vis = [u for u in unds if resumo(B, u)["vi"] is not None]
+    for nome, xs, txt in (("Maior volatilidade implícita", sorted(vis, key=lambda u: -resumo(B, u)["vi"])[:20], "Os ativos que o mercado espera que mais oscilem no próximo mês."),
+                          ("Menor volatilidade implícita", sorted(vis, key=lambda u: resumo(B, u)["vi"])[:20], "Os que o mercado espera que menos oscilem.")):
+        lin = "".join(f'<tr><td class="nm"><a href="{url(u)}"><strong>{u}</strong></a></td><td><strong>{pct(resumo(B, u)["vi"], 1)}</strong></td>'
+                      f'<td>{pct(resumo(B, u)["vh"], 1)}</td><td>{nf(resumo(B, u)["rank"], 0) + "%" if resumo(B, u)["rank"] is not None else "–"}</td></tr>' for u in xs)
+        secs.append((nome, txt, f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Ativo</th><th>VI 1 mês</th><th>VH 21d</th><th>Percentil da VI</th>'
+                     f'</tr></thead><tbody>{lin}</tbody></table></div>'))
+    pcs = [u for u in unds if resumo(B, u)["pc"] is not None and resumo(B, u)["vc"] + resumo(B, u)["vp"] >= 1e6]
+    lin = "".join(f'<tr><td class="nm"><a href="{url(u)}"><strong>{u}</strong></a></td><td><strong>{nf(resumo(B, u)["pc"], 2)}</strong></td>'
+                  f'<td>{ab(resumo(B, u)["vp"])}</td><td>{ab(resumo(B, u)["vc"])}</td></tr>' for u in sorted(pcs, key=lambda u: -resumo(B, u)["pc"])[:20])
+    secs.append(("Mais puts que calls", "Volume de puts dividido pelo de calls no dia (ativos com pelo menos R$ 1 milhão em opções). Muito acima de 1: procura por "
+                 "proteção ou aposta na queda.", f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Ativo</th><th>Puts/calls</th><th>Puts</th><th>Calls</th>'
+                 f'</tr></thead><tbody>{lin}</tbody></table></div>'))
+    corpo = (f'<p class="sm migalha"><a href="/opcoes/">Opções</a> › Rankings</p><section class="cd hero"><div><p class="eyebrow">Opções</p>'
+             f'<h1>Rankings de opções: mais negociadas, maiores altas e volume fora do normal</h1><p class="lede">Fechamento de {data_br(hoje)}.</p>'
+             f'{abas("/opcoes/rankings/")}</div></section>'
+             + "".join(f'<section class="cd"><h2>{t}</h2><p class="sm">{d}</p>{h}</section>' for t, d, h in secs)
+             + '<p class="sm aprenda-aviso">Dados do fechamento (arquivo de cotações da B3). Não é recomendação de investimento.</p>')
+    return gs.pagina(B, "/opcoes/rankings/", "Rankings de opções: séries mais negociadas, maiores altas de prêmio e volume fora do normal",
+                     "Séries de opções mais negociadas do dia, maiores altas e quedas de prêmio, volume acima da média, maior e menor volatilidade implícita e puts/calls.",
+                     corpo, "/opcoes/")
+
+
+# ---------------------------------------------------------------- simulador
+def dados_simulador(B, und) -> str:
+    S = spot(B, und)
+    cad = cadeia(B, und)
+    vs, ss = {}, []
+    for v, c in list(cad.items())[:8]:
+        vs[v] = [c["du"], 1 if mensal(v) else 0]
+        for t in ("C", "P"):
+            for x in c[t]:
+                if S and abs(x["k"] / S - 1) <= 0.25:
+                    ss.append([x["cod"], t, round(x["k"], 2), v, round(x["p"] or x["ult"] or 0, 2), round(x["bid"] or 0, 2), round(x["ask"] or 0, 2),
+                               round(x["iv"], 1) if x["iv"] is not None else None, x["neg"], 1 if x["hoje"] else 0])
+    y = resumo(B, und)
+    return json.dumps({"u": und, "S": S, "d": carregar(B)["data"], "r": r_hoje(B), "vi": y["vi"], "v": vs, "s": ss}, ensure_ascii=False, separators=(",", ":"))
+
+
+def pg_simulador(B, unds) -> str:
+    O = carregar(B)
+    lista = json.dumps(unds)
+    corpo = (f'<p class="sm migalha"><a href="/opcoes/">Opções</a> › Simulador</p><section class="cd hero"><div><p class="eyebrow">Opções</p>'
+             f'<h1>Simulador de estratégias com opções</h1><p class="lede">Monte a estratégia com as séries e os prêmios do fechamento de {data_br(O["data"])} '
+             f'e veja o resultado no vencimento, o ponto de empate, o ganho e a perda máximos e o delta da posição.</p>{abas("/opcoes/simulador/")}</div></section>'
+             f'<section class="cd sim-opc" id="sim" data-dados="/dados/opcoes/" data-ativos="{esc(lista)}">'
+             '<div class="sim-lin"><label>Ativo<select id="so-und"></select></label><label>Vencimento<select id="so-venc"></select></label>'
+             '<label>Estratégia<select id="so-est">'
+             '<option value="compra_call">Compra de call</option><option value="compra_put">Compra de put</option>'
+             '<option value="venda_coberta">Venda coberta</option><option value="put_protetora">Ação + put de proteção</option>'
+             '<option value="venda_put">Venda de put</option><option value="trava_alta">Trava de alta (calls)</option>'
+             '<option value="trava_baixa">Trava de baixa (puts)</option><option value="straddle">Straddle comprado</option>'
+             '<option value="strangle">Strangle comprado</option><option value="borboleta">Borboleta (calls)</option>'
+             '<option value="collar">Ação + put comprada + call vendida (collar)</option><option value="vazia">Montar do zero</option></select></label></div>'
+             '<p class="sm" id="so-info" aria-live="polite"></p><div id="so-pernas"></div>'
+             '<p><button type="button" class="btn on" id="so-add">+ Adicionar perna</button></p>'
+             '<div id="so-res" class="inds" aria-live="polite"></div><div id="so-graf"></div><p class="sm" id="so-dica"></p>'
+             '<noscript><p>O simulador precisa de JavaScript.</p></noscript></section>'
+             '<section class="cd texto"><h2>Como ler</h2><p>A linha cheia é o resultado no vencimento; a tracejada, quanto a posição valeria hoje se o ativo '
+             'estivesse em cada preço (pelo modelo de Black-Scholes, com a volatilidade implícita de cada série). Prêmios: na compra, a melhor oferta de venda '
+             'do fechamento; na venda, a melhor oferta de compra; sem oferta, o último negócio. Você pode editar o prêmio e a quantidade de cada perna. '
+             'Sem custos e impostos. As aulas do <a href="/aprenda/opcoes/">curso de opções</a> explicam cada estratégia.</p></section>'
+             f'<script src="/simulador-opcoes.js?v={gs.CSS_V}" defer></script>')
+    return gs.pagina(B, "/opcoes/simulador/", "Simulador de opções: monte estratégias com os prêmios de hoje e veja o resultado",
+                     "Simulador grátis de estratégias com opções da B3: compra de call e put, venda coberta, travas, straddle, borboleta e collar, com os prêmios do fechamento.",
+                     corpo, "/opcoes/")
+
+
+def bloco_estrategias_ativo(B, und) -> str:
+    vc = sorted(sorted(candidatas(B, und, "C", 1), key=lambda c: -c["x"]["vol"])[:8], key=lambda c: c["x"]["k"])
+    vp = sorted(sorted(candidatas(B, und, "P", 1), key=lambda c: -c["x"]["vol"])[:8], key=lambda c: -c["x"]["k"])
+    if not vc and not vp:
+        return ""
+    return (f'<section class="cd"><h2>Venda coberta e venda de put com os prêmios de hoje</h2><p class="sm">As séries mais negociadas do próximo vencimento '
+            f'mensal. {NOTA_CHANCE}</p>' + (f'<h3>Venda coberta (calls)</h3>{_tab_vc(vc, "C", False)}' if vc else "")
+            + (f'<h3>Venda de put</h3>{_tab_vc(vp, "P", False)}' if vp else "")
+            + f'<p><a class="btn" href="/opcoes/simulador/#{und}">Simular estratégias com {und}</a></p></section>')
+
+
 # ---------------------------------------------------------------- páginas
 def pg_ativo(B, und) -> str:
     O = carregar(B)
@@ -292,7 +537,7 @@ def pg_ativo(B, und) -> str:
              f'Preço do último negócio: confira a oferta na sua corretora antes de operar.</p>{venc}</section>') if venc else ""
     aviso = ('<p class="sm aprenda-aviso">Dados do fechamento (arquivo de cotações da B3), não em tempo real. Opções são instrumentos de risco elevado: '
              'quem compra pode perder todo o prêmio e quem vende sem cobertura pode perder mais do que recebeu. Não é recomendação de investimento.</p>')
-    corpo = (f'<p class="sm migalha"><a href="/opcoes/">Opções</a> › {und}</p>{hero}{bgraf}{btop}{bvenc}{aviso}')
+    corpo = (f'<p class="sm migalha"><a href="/opcoes/">Opções</a> › {und}</p>{hero}{bgraf}{bloco_estrategias_ativo(B, und)}{btop}{bvenc}{aviso}')
     return gs.pagina(B, url(und), f"Opções de {und}: grade de calls e puts, volatilidade implícita e vencimentos",
                      f"Grade de opções de {und} ({nome}) com preço, negócios, volatilidade implícita e delta de cada série, volatilidade implícita x histórica "
                      f"e os próximos vencimentos. Fechamento de {data_br(O['data'])}.", corpo, "/opcoes/")
@@ -339,7 +584,7 @@ def pg_lista(B, unds) -> str:
     corpo = (f'<section class="cd hero"><div><p class="eyebrow">Opções</p><h1>Opções de ações e ETFs: grade, volatilidade implícita e vencimentos</h1>'
              f'<p class="lede">{len(unds)} ativos com opções negociadas com frequência, {ab(total)} negociados em {data_br(O["data"])}. Para cada um: a grade de '
              f'calls e puts com a volatilidade implícita e o delta de cada série, e a volatilidade implícita comparada com a histórica.</p>'
-             f'<p><a class="btn on" href="/aprenda/opcoes/">Curso de opções, do zero</a></p></div></section>'
+             f'{abas("/opcoes/")}</div></section>'
              f'<section class="cd"><h2>Ativos com opções</h2><p class="sm">Pelo volume em opções nos últimos 20 pregões. VI = volatilidade implícita de '
              f'~1 mês no dinheiro; VH = volatilidade histórica de 21 pregões; percentil da VI = em quantos % dos pregões do último ano a VI foi menor que hoje. '
              f'Puts/calls = volume de puts ÷ volume de calls no dia.</p>{tab}</section>'
@@ -441,8 +686,13 @@ def gerar_opcoes(B, saida, paginas: list, escrever) -> list:
     if not O["data"]:
         return []
     unds = ativos(B)
-    escrever(saida, "/opcoes/", pg_lista(B, unds))
-    paginas.append("/opcoes/")
+    for caminho, html in (("/opcoes/", pg_lista(B, unds)), ("/opcoes/venda-coberta/", pg_venda_coberta(B, unds)),
+                          ("/opcoes/venda-de-put/", pg_venda_put(B, unds)), ("/opcoes/rankings/", pg_rankings(B, unds)),
+                          ("/opcoes/simulador/", pg_simulador(B, unds))):
+        escrever(saida, caminho, html)
+        paginas.append(caminho)
+    for u in unds:
+        escrever(saida, f"/dados/opcoes/{u.lower()}.json", dados_simulador(B, u))
     for u in unds:
         escrever(saida, url(u), pg_ativo(B, u))
         paginas.append(url(u))

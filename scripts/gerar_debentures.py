@@ -216,10 +216,9 @@ def linha(B, cod, extra_cls="") -> str:
 
 
 def tabela(B, cods, n_vis=15, titulo="", txt="", id_="") -> str:
-    lin = "".join(linha(B, c, " hidden data-mais-item" if i >= n_vis else "") for i, c in enumerate(cods))
+    lin = "".join(linha(B, c) for c in cods)   # o app.js mostra as 6 primeiras e o botão para ver o resto
     return (f'<section class="cd"{f" id={id_}" if id_ else ""}>{f"<h2>{titulo}</h2>" if titulo else ""}{f"<p class=sm>{txt}</p>" if txt else ""}'
-            f'<div class="tw"><table class="tb"><thead><tr>{CAB}</tr></thead><tbody>{lin}</tbody></table></div>'
-            + (f'<button type="button" class="btn on mais" data-mais-tab>Ver todas as {len(cods)}</button>' if len(cods) > n_vis else "") + '</section>')
+            f'<div class="tw"><table class="tb"><thead><tr>{CAB}</tr></thead><tbody>{lin}</tbody></table></div></section>')
 
 
 # ---------------------------------------------------------------- página da debênture

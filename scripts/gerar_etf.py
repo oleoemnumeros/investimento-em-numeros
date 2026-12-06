@@ -164,13 +164,13 @@ def bloco_dentro(B, x) -> str:
             u = f"/acoes/{t.lower()}/" if t in B.tk_emp and not B.eh_bdr(t) else (f"/fiis/{t.lower()}/" if t in getattr(B, "fii_tk", {}) else "")
             nome_t = (B.emp[B.tk_emp[t]]["nome"] if t in B.tk_emp else (B.fii[B.fii_tk[t]]["nome"] if t in getattr(B, "fii_tk", {}) else ""))
             cel = f'<a href="{u}"><strong>{t}</strong></a>' if u else f"<strong>{t}</strong>"
-            linhas += (f'<tr{" hidden" if i > 10 else ""} data-mais-item><td>{i}</td><td class="nm">{cel}<br><span class="sm">{esc(nome_t[:34])}</span></td>'
+            linhas += (f'<tr><td>{i}</td><td class="nm">{cel}<br><span class="sm">{esc(nome_t[:34])}</span></td>'
                        f'<td>{pct(p, 2)}</td><td><i class="barra-peso" style="width:{max(p / comp[0][1] * 100, 2):.0f}%"></i></td></tr>')
         top10 = sum(p for _, p in comp[:10])
         return (f'<section class="cd" id="dentro"><h2>O que tem dentro</h2><p class="sm">{x["indice"]}: carteira do índice na B3 em {esc(data or "–")}, '
                 f'com {len(comp)} papéis; os 10 maiores somam {pct(top10, 0)}. O ETF replica o índice, com pequenas diferenças de caixa e de ajuste.</p>'
                 f'<div class="tw"><table class="tb comp"><thead><tr><th>#</th><th class="nm">Papel</th><th>Peso</th><th></th></tr></thead><tbody>{linhas}</tbody></table></div>'
-                + (f'<button type="button" class="btn on mais" data-mais-tab>Ver todos os {len(comp)}</button>' if len(comp) > 10 else "") + '</section>')
+                '</section>')
     txt = {"exterior": (f"Replica {x['indice']}. " if x["indice"] else "") + "ETFs de índices de fora em geral compram cotas de um ETF no exterior "
                        "(ou contratos futuros) e não divulgam aqui a lista de ações. A variação em reais junta o índice e o dólar, salvo nos com proteção cambial.",
            "cripto": (f"Investe em {x['indice']}. " if x["indice"] else "Investe em criptomoedas. ") + "A cota sobe e desce com o preço da cripto em dólar "
