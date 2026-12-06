@@ -1656,7 +1656,91 @@ def caixa_busca(rotulo="Buscar uma ação") -> str:
             '<ul id="busca2-res" class="busca-res fixo"></ul></section>')
 
 
-def pg_inicio(B: Base, acoes: list) -> str:
+def blocos_mercados(B: Base, bdrs, fiis, etfs, tds) -> str:
+    """Home: os outros mercados do site em cartões curtos (FIIs, Fiagros e FI-Infra, BDRs, ETFs, Tesouro e proventos da semana)."""
+    import gerar_etf as ge
+    import gerar_fii as gf
+    import gerar_tesouro as gt
+
+    def dia(tk):
+        sr = B.serie(tk)
+        return (sr[-1][4] / sr[-2][4] - 1) * 100 if len(sr) >= 2 and sr[-2][4] and sr[-1][0] == B.ult_pregao else None
+
+    def giro(tk):
+        return sum(l[5] for l in B.serie(tk)[-21:])
+
+    def cartao(titulo, tks, nome, url, link, rotulo, n=5):
+        top = sorted(tks, key=lambda t: -giro(t))[:n]
+        if not top:
+            return ""
+        li = "".join(f'<li><a href="{url(t)}"><strong>{t}</strong></a><span class="sm">{esc(nome(t)[:22])}</span>'
+                     + (f'<span class="{"up" if v > 0 else "dn" if v < 0 else ""}">{pct(v, 1, True)}</span>' if (v := dia(t)) is not None else "<span>–</span>")
+                     + "</li>" for t in top)
+        return (f'<section class="cd"><h2>{titulo}</h2><p class="sm">Os mais negociados no último mês, com a variação do dia.</p>'
+                f'<ul class="mini">{li}</ul><p class="sm"><a href="{link}">{rotulo} →</a>'
+                + (' · <a href="/fi-infra/">Todos os FI-Infra →</a>' if link == "/fiagros/" else "") + '</p></section>')
+
+    fii_nome = lambda t: gf.resumo(B, t)["nome"]   # noqa: E731
+    classe = lambda t: gf.classe_de(B, B.fii_tk[t])   # noqa: E731
+    so_fii = [t for t in fiis if classe(t) == "fii"]
+    outros = [t for k in ("fiagro", "infra") for t in sorted((t for t in fiis if classe(t) == k), key=lambda t: -giro(t))[:3]]   # 3 de cada
+    cards = [cartao("FIIs", so_fii, fii_nome, lambda t: gf.url_tk(B, t), "/fiis/", "Todos os FIIs"),
+             cartao("Fiagros e FI-Infra", outros, fii_nome, lambda t: gf.url_tk(B, t), "/fiagros/", "Todos os Fiagros", n=6),
+             cartao("BDRs", list(bdrs), lambda t: B.emp[B.tk_emp[t]]["nome"], lambda t: f"/bdrs/{t.lower()}/", "/bdrs/", "Todos os BDRs"),
+             cartao("ETFs", list(etfs), lambda t: ge.resumo(B, t)["nome"], ge.url, "/etfs/", "Todos os ETFs")]
+    # Tesouro: um título de referência de cada tipo
+    td = ""
+    if tds:
+        base = dt.date.fromisoformat(gt.carregar(B).get("data_base") or B.ult_pregao)
+        ref = []
+        for tipo, anos in (("Tesouro Selic", 2), ("Tesouro Prefixado", 4), ("Tesouro IPCA+", 9), ("Tesouro IPCA+", 20)):
+            cs = [t for t in tds if t["tipo"] == tipo and t not in ref]
+            if cs:
+                ref.append(min(cs, key=lambda t: abs((dt.date.fromisoformat(t["venc"]) - base).days / 365 - anos)))
+        li = "".join(f'<li><a href="{gt.url(t)}"><strong>{esc(gt.nome_tit(t))}</strong></a><span><strong>{gt.fmt_taxa(t, t["h"][-1][1])}</strong></span></li>' for t in ref)
+        td = (f'<section class="cd"><h2>Tesouro Direto</h2><p class="sm">Taxa de compra de {data_br(base.isoformat())}, ao ano.</p>'
+              f'<ul class="mini">{li}</ul><p class="sm"><a href="/tesouro/">Todos os títulos</a> · <a href="/tesouro/simulador/">Simulador de renda fixa →</a></p></section>')
+    # proventos da semana: data-com que ainda vem (quem comprar até lá recebe) e pagamentos dos próximos 7 dias
+    hoje = B.ult_pregao
+    fim = (dt.date.fromisoformat(hoje) + dt.timedelta(days=7)).isoformat()
+    urls = {t: gf.url_tk(B, t) for t in fiis} | {t: ge.url(t) for t in etfs} | {t: f"/bdrs/{t.lower()}/" for t in bdrs}
+    com, pag = [], []
+    for t in list(B.tk_emp) + list(fiis) + list(etfs):
+        u = urls.get(t) or (f"/acoes/{t.lower()}/" if not B.tk_emp.get(t, "").startswith("BDR:") and B.serie(t) else None)
+        if not u:
+            continue
+        vistos = set()
+        for x in B.proventos(t):
+            if str(x.get("tipo", "")).upper().startswith(("AMORT", "REST")):
+                continue
+            if hoje < x["com"] <= fim:
+                com.append((x["com"], -giro(t), t, x, u))
+            elif hoje < (x.get("pag") or "") <= fim and (x["pag"], x["valor"]) not in vistos:
+                vistos.add((x["pag"], x["valor"]))
+                pag.append((x["pag"], -giro(t), t, x, u))
+
+    def lista_prov(itens, rot):
+        itens = sorted(sorted(itens, key=lambda i: i[1])[:8])   # os 8 mais negociados, em ordem de data
+        return "".join(f'<li><a href="{u}"><strong>{t}</strong></a><span class="sm">{rot} {data_br(d)[:5]}</span><span>R$ {nf(x["valor"], 4 if x["valor"] < 0.1 else 2)}</span></li>'
+                       for d, _, t, x, u in itens)
+    pv = ""
+    if com or pag:
+        pv = '<section class="cd"><h2>Proventos desta semana</h2>'
+        if com:
+            pv += (f'<p class="sm">Data-com nos próximos 7 dias ({len(com)}): quem tiver o papel no fim do pregão da data-com recebe.</p>'
+                   f'<ul class="mini">{lista_prov(com, "data-com")}</ul>')
+        if pag:
+            pv += (f'<p class="sm">Pagamentos nos próximos 7 dias ({len(pag)}), dos papéis mais negociados. Valor bruto por ação ou cota.</p>'
+                   f'<ul class="mini">{lista_prov(pag, "paga")}</ul>')
+        pv += '<p class="sm"><a href="/proventos/">Proventos das ações</a> · <a href="/fiis/agenda/">Agenda dos FIIs →</a></p></section>'
+    cards += [td, pv]
+    cards = [c for c in cards if c]
+    if not cards:
+        return ""
+    return f'<h2 class="secao-home">Outros mercados</h2><div class="g2">{"".join(cards)}</div>'
+
+
+def pg_inicio(B: Base, acoes: list, bdrs=(), fiis=(), etfs=(), tds=()) -> str:
     # Ibovespa: a B3 não publica a série diária do índice em dados abertos; o BOVA11 (ETF que replica o índice) serve de régua
     ref = "BOVA11"
     s = B.serie(ref)
@@ -1693,13 +1777,15 @@ def pg_inicio(B: Base, acoes: list) -> str:
     corpo = (f'{graf}{caixa_busca()}'
              f'<div class="g2"><section class="cd"><h2>Maiores altas do dia</h2><ul class="mini">{lista(altas)}</ul></section>'
              f'<section class="cd"><h2>Maiores baixas do dia</h2><ul class="mini">{lista(baixas)}</ul></section></div>'
+             f'{blocos_mercados(B, bdrs, fiis, etfs, tds)}'
              f'<section class="cd"><h2>As 20 maiores do Ibovespa</h2><p class="sm">Por valor de mercado, no fechamento de {data_br(B.ult_pregao)}. '
              f'"Peso no Ibovespa" é a participação da empresa na carteira do índice divulgada pela B3, somando todas as suas ações (ex.: PETR3 + PETR4); '
              f'juntas, estas 20 somam {pct(sum(sum(B.ibov.get(t["ticker"], 0) for t in B.emp[c]["tickers"]) for c, _ in top), 0)} do índice. '
              f'<a href="/ibovespa/">Ver todas as ações do Ibovespa e seus pesos</a>. Só ações com giro acima de R$ 5 milhões entram nas altas e baixas.</p>'
              f'<div class="tw"><table class="tb"><thead><tr><th>#</th>{CAB_TABELA.replace("<th>Ação</th>", "<th class=nm>Ação</th><th>Peso no Ibovespa</th>", 1)}</tr></thead><tbody>{tab}</tbody></table></div>'
              f'<p><a class="btn on" href="/acoes/">Ver todas as {len(acoes)} ações</a></p></section>')
-    return pagina(B, "/", "Bolsa brasileira: Ibovespa, maiores altas e baixas e as maiores empresas", "Ibovespa, maiores altas e baixas do dia e as 20 maiores empresas da B3, com P/L, P/VP e dividendos.", corpo, "/")
+    return pagina(B, "/", "Bolsa brasileira hoje: Ibovespa, ações, FIIs, ETFs e Tesouro Direto",
+                  "Ibovespa, maiores altas e baixas do dia, as maiores empresas da B3, FIIs, Fiagros, BDRs, ETFs, taxas do Tesouro Direto e os proventos da semana.", corpo, "/")
 
 
 def pg_todas(B: Base, acoes: list) -> str:
@@ -2144,7 +2230,6 @@ def gerar(saida: Path) -> int:
     acoes = sorted(tk for tk in B.tk_emp if not B.tk_emp[tk].startswith("BDR:") and B.serie(tk) and B.serie(tk)[-1][0] >= lim)
     grupos = monta_acionistas(B)
     paginas = ["/", "/acionistas/", "/proventos/", "/sobre/"]
-    escrever(saida, "/", pg_inicio(B, acoes))
     escrever(saida, "/acoes/", pg_todas(B, acoes))
     paginas.append("/acoes/")
     escrever(saida, "/filtro/", pg_filtro(B, acoes))
@@ -2179,6 +2264,12 @@ def gerar(saida: Path) -> int:
     import gerar_tesouro as gt
     tds = gt.gerar_tesouro(B, saida, paginas, escrever)
     gerar_carteira(B, saida, paginas, escrever, acoes, bdrs, fiis, etfs)
+    escrever(saida, "/", pg_inicio(B, acoes, bdrs, fiis, etfs, tds))   # a home por último: mostra todos os mercados
+    # /dolar/: o câmbio fica no Economia em Números; este endereço só leva para lá
+    escrever(saida, "/dolar/", '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Dólar hoje · Economia em Números</title>'
+             '<meta name="robots" content="noindex"><link rel="canonical" href="https://economiaemnumeros.com.br/cambio/">'
+             '<meta http-equiv="refresh" content="0; url=https://economiaemnumeros.com.br/cambio/"></head><body>'
+             '<p>A cotação do dólar e do câmbio fica no <a href="https://economiaemnumeros.com.br/cambio/">Economia em Números</a>.</p></body></html>')
     busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], gf_url(B, tk)] for tk in fiis] + [[tk, "ETF " + B.etf[tk]["nome"], f"/etfs/{tk.lower()}/"] for tk in etfs] + [[gt.nome_tit(t), "Tesouro Direto", gt.url(t)] for t in tds] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
     escrever(saida, "/busca.json", json.dumps(busca, ensure_ascii=False, separators=(",", ":")))
     hoje = dt.date.today().isoformat()
