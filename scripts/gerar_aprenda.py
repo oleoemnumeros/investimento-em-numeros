@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import statistics
 
+import aprenda_opcoes as aop
 import gerar_site as gs
 import gerar_tesouro as gt
 from gerar_site import brl as _brl, brl_abrev as _abrev, data_br, esc, nf as _nf, pct
@@ -32,6 +33,7 @@ TEMAS = [("comecar", "Primeiros passos", "Reserva de emergência, renda fixa e v
          ("etfs", "ETFs", "Fundos de índice: o que são, os tipos e como escolher entre eles.", "/etfs/"),
          ("tesouro", "Tesouro Direto", "Como funciona, qual título escolher e por que o preço oscila antes do vencimento.", "/tesouro/"),
          ("debentures", "Debêntures", "Dívida de empresas: incentivadas isentas de IR, como comparar com o Tesouro e como analisar.", "/debentures/"),
+         ("opcoes", "Opções", "Curso completo, do zero às estratégias: o que é opção, grade, gregas, volatilidade, venda coberta, travas, riscos e IR.", "/opcoes/"),
          ("imposto", "Imposto de renda", "Quanto se paga em cada investimento, isenções e as regras novas de dividendos e JCP.", None)]
 NOME_TEMA = {k: n for k, n, *_ in TEMAS}
 
@@ -813,6 +815,7 @@ GUIAS = [
      "Debênture incentivada", "A Lei 12.431, a conta para comparar uma isenta com um investimento com IR e as incentivadas mais negociadas.", g_incentivada),
     ("debentures", "como-analisar-uma-debenture", "Como analisar uma debênture: prêmio sobre o Tesouro, emissor, garantia e liquidez",
      "Como analisar uma debênture", "Seis pontos para avaliar uma debênture, com um exemplo real e os sinais de alerta.", g_analisar_deb),
+] + [("opcoes", a[0], a[1], a[2], a[3], a[4]) for a in aop.AULAS] + [
     ("imposto", "renda-variavel", "Imposto de renda em ações, FIIs, ETFs e BDRs: alíquotas, isenção de R$ 20 mil e DARF",
      "IR em ações, FIIs, ETFs e BDRs", "Quanto se paga em cada produto, a isenção de R$ 20 mil, prejuízos e DARF.", g_ir_rv),
     ("imposto", "renda-fixa", "Imposto de renda na renda fixa: tabela regressiva, IOF, isentos e come-cotas",
@@ -832,9 +835,14 @@ def menu(ativo) -> str:
         f'<a href="{u}"{" aria-current=page" if u == ativo else ""}>{n}</a>' for u, n in itens) + '</nav>'
 
 
+def n_aula(slug):
+    return next((i + 1 for i, a in enumerate(aop.AULAS) if a[0] == slug), None)
+
+
 def cartoes(guias) -> str:
     return '<div class="aprenda-grade">' + "".join(
-        f'<a class="cd aprenda-card" href="{url_guia(t, s)}"><p class="eyebrow">{esc(NOME_TEMA[t])}</p><h3>{esc(curto)}</h3><p class="sm">{esc(res)}</p></a>'
+        f'<a class="cd aprenda-card" href="{url_guia(t, s)}"><p class="eyebrow">{"Aula " + str(n_aula(s)) if t == "opcoes" else esc(NOME_TEMA[t])}</p>'
+        f'<h3>{esc(curto)}</h3><p class="sm">{esc(res)}</p></a>'
         for t, s, _, curto, res, _ in guias) + '</div>'
 
 
@@ -860,31 +868,42 @@ def pg_tema(B, k) -> str:
     rot_hub = {"/": "Ver todas as ações", "/fiis/": "Ver os FIIs", "/bdrs/": "Ver os BDRs", "/etfs/": "Ver os ETFs", "/tesouro/": "Ver as taxas do Tesouro",
                "/debentures/": "Ver as debêntures"}.get(hub)
     corpo = (f'<p class="sm migalha"><a href="/aprenda/">Aprenda</a> › {esc(n)}</p><section class="cd hero"><div><p class="eyebrow">Aprenda</p>'
-             f'<h1>{esc(n)}: guias para entender e investir</h1><p class="lede">{esc(desc)}</p>{menu(f"/aprenda/{k}/")}'
+             f'<h1>{"Curso de opções: do zero às estratégias" if k == "opcoes" else esc(n) + ": guias para entender e investir"}</h1><p class="lede">{esc(desc)}</p>{menu(f"/aprenda/{k}/")}'
              + (f'<p><a class="btn on" href="{hub}">{rot_hub}</a></p>' if hub else "") + f'</div></section>{cartoes(gs_)}{AVISO}')
-    return gs.pagina(B, f"/aprenda/{k}/", f"{n}: guias para aprender a investir", f"{desc} Guias com os números de hoje.", corpo, "/aprenda/")
+    return gs.pagina(B, f"/aprenda/{k}/", "Curso de opções grátis: do zero às estratégias, com preços de hoje" if k == "opcoes" else f"{n}: guias para aprender a investir", f"{desc} Guias com os números de hoje.", corpo, "/aprenda/")
 
 
 def pg_guia(B, ctx, g) -> str:
     tema, slug, titulo, curto, resumo, fn = g
     blocos = "".join(b for b in fn(B, ctx) if b)
     irmaos = [x for x in GUIAS if x[0] == tema and x[1] != slug]
+    nav_aula, eyebrow = "", f"Aprenda · {esc(NOME_TEMA[tema])}"
+    if tema == "opcoes":
+        n = n_aula(slug)
+        eyebrow = f"Curso de opções · Aula {n} de {len(aop.AULAS)}"
+        ant = aop.AULAS[n - 2] if n > 1 else None
+        prox_a = aop.AULAS[n] if n < len(aop.AULAS) else None
+        nav_aula = ('<section class="cd aula-nav">'
+                    + (f'<a class="btn on" href="{url_guia("opcoes", ant[0])}">← Aula {n - 1}: {esc(ant[2])}</a>' if ant else "")
+                    + (f'<a class="btn" href="{url_guia("opcoes", prox_a[0])}">Aula {n + 1}: {esc(prox_a[2])} →</a>' if prox_a else
+                       '<a class="btn" href="/opcoes/">Fim do curso: ver as opções de hoje →</a>') + '</section>')
+        irmaos = []
     i = next(n for n, x in enumerate(TEMAS) if x[0] == tema)
     prox = TEMAS[(i + 1) % len(TEMAS)]
     hub = TEMAS[i][3]
-    mais = (f'<section class="cd"><h2>Continue aprendendo</h2><ul class="mini">'
+    mais = "" if tema == "opcoes" else (f'<section class="cd"><h2>Continue aprendendo</h2><ul class="mini">'
             + "".join(f'<li><a href="{url_guia(x[0], x[1])}"><strong>{esc(x[3])}</strong></a><span class="sm">{esc(x[4][:70])}</span></li>' for x in irmaos)
             + f'<li><a href="/aprenda/{prox[0]}/"><strong>Próximo tema: {esc(prox[1])}</strong></a></li></ul>'
             + (f'<p><a class="btn on" href="{hub}">Ver os dados de {esc(NOME_TEMA[tema]).lower()}</a></p>' if hub else "") + '</section>')
     corpo = (f'<p class="sm migalha"><a href="/aprenda/">Aprenda</a> › <a href="/aprenda/{tema}/">{esc(NOME_TEMA[tema])}</a> › {esc(curto)}</p>'
-             f'<section class="cd hero"><div><p class="eyebrow">Aprenda · {esc(NOME_TEMA[tema])}</p><h1>{esc(titulo)}</h1><p class="lede">{esc(resumo)}</p>'
+             f'<section class="cd hero"><div><p class="eyebrow">{eyebrow}</p><h1>{esc(titulo)}</h1><p class="lede">{esc(resumo)}</p>'
              f'<p class="sm">Números atualizados em {data_br(B.ult_pregao)}.</p>{menu(f"/aprenda/{tema}/")}</div></section>'
-             f'{blocos}{mais}{AVISO}')
+             f'{blocos}{nav_aula}{mais}{AVISO}')
     return gs.pagina(B, url_guia(tema, slug), titulo, resumo, corpo, "/aprenda/")
 
 
 # links "Aprenda" no fim das páginas de dados
-LINKS = [("/debentures/", "debentures"), ("/tesouro/", "tesouro"), ("/etfs/", "etfs"), ("/bdrs/", "bdrs"), ("/fiis/", "fiis"), ("/fiagros/", "fiis"),
+LINKS = [("/opcoes/", "opcoes"), ("/debentures/", "debentures"), ("/tesouro/", "tesouro"), ("/etfs/", "etfs"), ("/bdrs/", "bdrs"), ("/fiis/", "fiis"), ("/fiagros/", "fiis"),
          ("/fi-infra/", "fiis"), ("/acoes/", "acoes"), ("/proventos/", "acoes"), ("/filtro/", "acoes"), ("/rankings/", "acoes"), ("/carteira/", "imposto")]
 
 

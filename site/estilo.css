@@ -259,3 +259,9 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .aprenda-tema{margin:26px 0 6px}.aprenda-tema>h2{margin:0 4px 4px;font-size:22px}.aprenda-tema>h2 a{color:var(--navy);text-decoration:none}.aprenda-tema>.sm{margin:0 4px 12px}
 .aprenda-dados{border-left:4px solid var(--verde)}.aprenda-dados h3{margin:16px 0 8px}
 .aprenda-lnk p{margin:0}.aprenda-aviso{margin:18px 4px}
+.leg-graf{display:flex;flex-wrap:wrap;gap:6px 16px;margin:4px 0 6px;font-size:14px;color:#3d4a57}.leg-graf i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+details.venc{border:1px solid var(--linha);border-radius:12px;margin:10px 0;padding:0 12px}details.venc>summary{cursor:pointer;padding:12px 0;list-style-position:outside}
+details.venc h4{margin:14px 0 6px;font-size:15px;color:var(--navy)}
+.tb-opc tr.itm td{background:#f3f7fb}.tb-opc tr.atm td{background:#e6f2ec;font-weight:600}
+.aula-nav{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.aula-nav a{flex:1 1 45%}
+.tb-opc th.nm,.tb-opc td.nm{min-width:64px;width:64px}

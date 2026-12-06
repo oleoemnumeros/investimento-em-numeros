@@ -560,7 +560,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "33"
+CSS_V = "34"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
@@ -600,7 +600,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     except Exception:  # noqa: BLE001
         pass
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/tesouro/", "Tesouro"), ("/debentures/", "Debêntures"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/aprenda/", "Aprenda"), ("/sobre/", "Sobre")))
+                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/tesouro/", "Tesouro"), ("/debentures/", "Debêntures"), ("/opcoes/", "Opções"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/aprenda/", "Aprenda"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
@@ -1379,7 +1379,7 @@ def pg_acao(B: Base, tk: str) -> str:
 <h1>{esc(tk)} <span>{esc(e['nome'])}</span></h1>
 <div class="preco"><strong>{brl(ult[4]) if ult else '–'}</strong>{f'<span class="{"up" if hoje_var > 0 else "dn"}">{"▲" if hoje_var > 0 else "▼"} {pct(abs(hoje_var), 1)} no dia</span>' if hoje_var else ''}</div>
 <div class="chips">{chip(var_pct(s, 30), 'mês')}{chip(var_pct(s, 365), '12 meses')}<span class="chip">fechamento de {data_br(ult[0]) if ult else '–'}</span></div>
-{chip_ibov(B, tk, cnpj)}{__import__("gerar_etf").linha_acao(B, tk)}
+{chip_ibov(B, tk, cnpj)}{__import__("gerar_etf").linha_acao(B, tk)}{__import__("gerar_opcoes").linha_acao(B, tk)}
 </div><div class="acoes-btn"><button type="button" class="btn" data-carteira="{esc(tk)}">+ Minha carteira</button></div></section>"""
 
     graf = (f'<section class="cd"><div class="cab"><h2>Cotação</h2>{seletor_periodo()}</div>'
@@ -2233,7 +2233,7 @@ def escrever(saida: Path, caminho: str, conteudo: str):
     if PREFIXO and destino.suffix == ".html":
         conteudo = re.sub(r'(href|src|data-indice)="/(?!/)', lambda m: f'{m.group(1)}="{PREFIXO}/', conteudo)
     if PREFIXO and destino.name == "busca.json":
-        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/').replace('"/fiis/', f'"{PREFIXO}/fiis/').replace('"/fiagros/', f'"{PREFIXO}/fiagros/').replace('"/fi-infra/', f'"{PREFIXO}/fi-infra/').replace('"/etfs/', f'"{PREFIXO}/etfs/').replace('"/tesouro/', f'"{PREFIXO}/tesouro/').replace('"/debentures/', f'"{PREFIXO}/debentures/')
+        conteudo = conteudo.replace('"/acoes/', f'"{PREFIXO}/acoes/').replace('"/acionistas/', f'"{PREFIXO}/acionistas/').replace('"/bdrs/', f'"{PREFIXO}/bdrs/').replace('"/fiis/', f'"{PREFIXO}/fiis/').replace('"/fiagros/', f'"{PREFIXO}/fiagros/').replace('"/fi-infra/', f'"{PREFIXO}/fi-infra/').replace('"/etfs/', f'"{PREFIXO}/etfs/').replace('"/tesouro/', f'"{PREFIXO}/tesouro/').replace('"/debentures/', f'"{PREFIXO}/debentures/').replace('"/opcoes/', f'"{PREFIXO}/opcoes/')
     destino.write_text(conteudo, encoding="utf-8")
 
 
@@ -2283,6 +2283,8 @@ def gerar(saida: Path) -> int:
     tds = gt.gerar_tesouro(B, saida, paginas, escrever)
     import gerar_debentures as gd
     debs = gd.gerar_debentures(B, saida, paginas, escrever)
+    import gerar_opcoes
+    opcs = gerar_opcoes.gerar_opcoes(B, saida, paginas, escrever)
     import gerar_aprenda
     gerar_aprenda.gerar_aprenda(B, saida, paginas, escrever, acoes, bdrs, fiis, etfs)
     gerar_carteira(B, saida, paginas, escrever, acoes, bdrs, fiis, etfs)
@@ -2292,7 +2294,7 @@ def gerar(saida: Path) -> int:
              '<meta name="robots" content="noindex"><link rel="canonical" href="https://economiaemnumeros.com.br/cambio/">'
              '<meta http-equiv="refresh" content="0; url=https://economiaemnumeros.com.br/cambio/"></head><body>'
              '<p>A cotação do dólar e do câmbio fica no <a href="https://economiaemnumeros.com.br/cambio/">Economia em Números</a>.</p></body></html>')
-    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], gf_url(B, tk)] for tk in fiis] + [[tk, "ETF " + B.etf[tk]["nome"], f"/etfs/{tk.lower()}/"] for tk in etfs] + [[gt.nome_tit(t), "Tesouro Direto", gt.url(t)] for t in tds] + [[c, "Debênture " + gd.resumo(B, c)["emp"], gd.url(c)] for c in debs] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
+    busca = [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/acoes/{tk.lower()}/"] for tk in acoes] + [[tk, B.emp[B.tk_emp[tk]]["nome"], f"/bdrs/{tk.lower()}/"] for tk in bdrs] + [[tk, B.fii[B.fii_tk[tk]]["nome"], gf_url(B, tk)] for tk in fiis] + [[tk, "ETF " + B.etf[tk]["nome"], f"/etfs/{tk.lower()}/"] for tk in etfs] + [[gt.nome_tit(t), "Tesouro Direto", gt.url(t)] for t in tds] + [[c, "Debênture " + gd.resumo(B, c)["emp"], gd.url(c)] for c in debs] + [[u + " opções", "Grade de opções de " + u, gerar_opcoes.url(u)] for u in opcs] + [[g["nome"], "acionista", f"/acionistas/{g['slug']}/"] for g in grupos.values()]
     escrever(saida, "/busca.json", json.dumps(busca, ensure_ascii=False, separators=(",", ":")))
     hoje = dt.date.today().isoformat()
     escrever(saida, "/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
