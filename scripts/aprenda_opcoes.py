@@ -221,7 +221,7 @@ def a7(B, ctx):
                 '<p>Uma volatilidade de 30% ao ano quer dizer, grosso modo, que em um ano a ação fica dentro de ±30% do preço atual em cerca de dois terços '
                 'dos cenários. Para um mês, divide-se pela raiz de 12: cerca de ±8,7%.</p>'
                 '<h2>Opção cara ou barata</h2><p>Comparar a implícita com a histórica e com a própria faixa de 12 meses ajuda a saber se as opções estão '
-                'caras ou baratas para aquele ativo:</p><ul><li><strong>Implícita alta</strong> (perto do topo da faixa, ou bem acima da histórica): '
+                'caras ou baratas para aquele ativo:</p><ul><li><strong>Implícita alta</strong> (percentil alto, ou bem acima da histórica): '
                 'favorece quem vende opções, desde que entenda o risco; é comum antes de balanços e em crises.</li><li><strong>Implícita baixa:</strong> '
                 'favorece quem compra opções, porque a proteção e as apostas estão mais baratas.</li></ul>'
                 '<p>Nada garante que a volatilidade vai voltar à média. Mas é o primeiro número que um operador de opções olha.</p>')]
@@ -230,7 +230,7 @@ def a7(B, ctx):
     y = e["y"]
     mov = e["S"] * (y["vi"] or 0) / 100 * math.sqrt(e["du"] / 252)
     out.append(_caixa(f"{e['und']} hoje", _tiles([("Volatilidade implícita (1 mês)", pct(y["vi"], 1)), ("Volatilidade histórica (21 pregões)", pct(y["vh"], 1)),
-                                                 ("Faixa da implícita em 12 meses", f'{pct(y["vi_min"], 0)} a {pct(y["vi_max"], 0)}'),
+                                                 ("Faixa usual da implícita em 12 meses", f'{pct(y["vi_min"], 0)} a {pct(y["vi_max"], 0)}'),
                                                  (f"Movimento esperado até {data_br(e['venc'])[:5]}", f'± {brl(mov)} ({pct(mov / e["S"] * 100, 1)})')]),
                       f'Movimento esperado = preço × volatilidade implícita × raiz do prazo (um desvio-padrão). <a href="{go.url(e["und"])}">Gráfico da volatilidade de {e["und"]}</a>'))
     unds = [u for u in go.ativos(B) if go.resumo(B, u)["rank"] is not None][:12]
@@ -238,7 +238,7 @@ def a7(B, ctx):
         lin = "".join(f'<tr><td class="nm"><a href="{go.url(u)}"><strong>{u}</strong></a></td><td>{pct(go.resumo(B, u)["vi"], 1)}</td><td>{pct(go.resumo(B, u)["vh"], 1)}</td>'
                       f'<td>{nf(go.resumo(B, u)["rank"], 0)}%</td></tr>' for u in unds)
         out.append(_caixa("Os ativos mais negociados", f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Ativo</th><th>VI</th><th>VH</th>'
-                          f'<th>VI na faixa de 12m</th></tr></thead><tbody>{lin}</tbody></table></div>', '0% = no menor nível do ano; 100% = no maior.'))
+                          f'<th>Percentil da VI (12m)</th></tr></thead><tbody>{lin}</tbody></table></div>', 'Percentil: em quantos % dos pregões do último ano a VI foi menor que hoje. Faixa usual: onde a VI ficou em 90% dos pregões.'))
     return out
 
 

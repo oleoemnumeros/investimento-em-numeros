@@ -8,8 +8,9 @@ Saídas em data/opcoes/:
 - dias/AAAA-MM-DD.json.gz: as séries do pregão por ativo-objeto, {ativo: {"S": fechamento, "s": [[código, C/P, A/E, strike,
   vencimento, último, melhor oferta de compra, melhor oferta de venda, negócios, volume R$, formador de mercado]]}}
   (os últimos 12 pregões ficam; mais antigos são apagados);
-- historico.json.gz: por ativo-objeto e pregão, a volatilidade implícita "no dinheiro" de ~1 mês e o volume de calls e puts.
-  Na primeira vez, monta o histórico desde janeiro de 2025 com os arquivos anuais.
+- hist/AAAA-MM.json.gz: por mês, ativo-objeto e pregão, a volatilidade implícita "no dinheiro" de ~1 mês e o volume de calls e
+  puts. Um arquivo por mês: só o mês corrente é reescrito, o que mantém o git leve. Na primeira vez, monta o histórico desde
+  janeiro de 2025 com os arquivos anuais.
 """
 from __future__ import annotations
 
@@ -150,8 +151,18 @@ def processa(conteudo: bytes, ag: Agregador, guardar_dia: dict | None = None):
 def main() -> int:
     PASTA.mkdir(parents=True, exist_ok=True)
     (PASTA / "dias").mkdir(exist_ok=True)
-    hist_arq = PASTA / "historico.json.gz"
-    hist = le_json(hist_arq, None)
+    hist_dir = PASTA / "hist"
+    hist_dir.mkdir(exist_ok=True)
+    antigo = PASTA / "historico.json.gz"
+    hist, tocados = None, set()
+    if any(hist_dir.glob("*.json.gz")):
+        hist = {}
+        for f in sorted(hist_dir.glob("*.json.gz")):
+            for und, dias in (le_json(f, {}) or {}).items():
+                hist.setdefault(und, {}).update(dias)
+    elif antigo.exists():   # migração do arquivo único
+        hist = le_json(antigo, {})
+        tocados = {d[:7] for v in hist.values() for d in v}
     hoje = dt.date.today()
     cdi = cdi_hist(f"{DESDE}-01-01", hoje.isoformat())
     if hist is None:   # primeira vez: histórico desde DESDE com os arquivos anuais
@@ -166,6 +177,7 @@ def main() -> int:
                 continue
             for und, dias in ag.metricas(cdi).items():
                 hist.setdefault(und, {}).update(dias)
+                tocados |= {d[:7] for d in dias}
             log(f"  {ano}: {len(ag.agg)} pares pregão/ativo")
     # pregões recentes, um arquivo diário por pregão
     novos = 0
@@ -181,6 +193,7 @@ def main() -> int:
                     grava_json(arq, dia.get(d.isoformat(), {}), gz=True)
                     for und, dias in ag.metricas(cdi).items():
                         hist.setdefault(und, {}).update(dias)
+                        tocados |= {d[:7] for d in dias}
                     novos += 1
                     log(f"  pregão {d}: {sum(len(u['s']) for u in dia.get(d.isoformat(), {}).values())} séries")
             except FileNotFoundError:
@@ -189,8 +202,11 @@ def main() -> int:
     dias = sorted((PASTA / "dias").glob("*.json.gz"))
     for f in dias[:-DIAS_GUARDA]:
         f.unlink()
-    hist = {u: dict(sorted(v.items())) for u, v in sorted(hist.items())}
-    grava_json(hist_arq, hist, gz=True)
+    for mes in sorted(tocados):
+        parte = {u: {d: x for d, x in sorted(v.items()) if d[:7] == mes} for u, v in sorted(hist.items())}
+        grava_json(hist_dir / f"{mes}.json.gz", {u: v for u, v in parte.items() if v}, gz=True)
+    if antigo.exists() and tocados:
+        antigo.unlink()
     ult = max((max(v) for v in hist.values() if v), default="")
     log(f"Opções: {novos} pregão(ões) novo(s); histórico de {len(hist)} ativos até {ult}")
     return 0

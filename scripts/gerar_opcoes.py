@@ -43,7 +43,13 @@ def carregar(B):
     if (PASTA / "dias").exists():
         for f in sorted((PASTA / "dias").glob("*.json.gz")):
             dias[f.name[:10]] = json.loads(gzip.decompress(f.read_bytes()))
-    hist = le_json(PASTA / "historico.json.gz", {}) or {}
+    hist = {}
+    if (PASTA / "hist").exists() and any((PASTA / "hist").glob("*.json.gz")):
+        for f in sorted((PASTA / "hist").glob("*.json.gz")):
+            for und, dd in json.loads(gzip.decompress(f.read_bytes())).items():
+                hist.setdefault(und, {}).update(dd)
+    else:
+        hist = le_json(PASTA / "historico.json.gz", {}) or {}
     data = max(dias) if dias else None
     B.opc = {"dias": dias, "hist": hist, "data": data, "cache": {}}
     return B.opc
@@ -93,14 +99,14 @@ def resumo(B, und) -> dict:
     ult = h[-1][1] if h and h[-1][0] == hoje else None
     vi = ult[0] if ult else None
     ivs = [v[0] for d, v in h[-252:] if v[0] is not None]
-    rank = None
-    if vi is not None and len(ivs) >= 60 and max(ivs) > min(ivs):
-        rank = (vi - min(ivs)) / (max(ivs) - min(ivs)) * 100
-    if len(ivs) < 60:   # faixa de 12 meses só com histórico suficiente
-        ivs = []
+    rank, p05, p95 = None, None, None
+    if len(ivs) >= 60:   # percentil e faixa usual (5% a 95% dos pregões) só com histórico suficiente
+        o = sorted(ivs)
+        p05, p95 = o[int(0.05 * (len(o) - 1))], o[int(0.95 * (len(o) - 1))]
+        if vi is not None:
+            rank = sum(1 for v in ivs if v < vi) / len(ivs) * 100
     vol20 = sum((v[1] or 0) + (v[2] or 0) for d, v in h[-20:])
-    x = {"und": und, "S": spot(B, und), "vi": vi, "vh": vol_hist(B, und), "rank": rank, "vi_min": min(ivs) if ivs else None,
-         "vi_max": max(ivs) if ivs else None, "vc": ult[1] if ult else 0, "vp": ult[2] if ult else 0, "neg": ult[3] if ult else 0, "vol20": vol20}
+    x = {"und": und, "S": spot(B, und), "vi": vi, "vh": vol_hist(B, und), "rank": rank, "vi_min": p05, "vi_max": p95, "vc": ult[1] if ult else 0, "vp": ult[2] if ult else 0, "neg": ult[3] if ult else 0, "vol20": vol20}
     x["pc"] = x["vp"] / x["vc"] if x["vc"] else None
     O["cache"][und] = x
     return x
@@ -256,7 +262,7 @@ def pg_ativo(B, und) -> str:
     chips = []
     if y["rank"] is not None:
         nivel = "alta" if y["rank"] >= 70 else "baixa" if y["rank"] <= 30 else "média"
-        chips.append(f'<span class="chip">VI {nivel} para o ativo: {nf(y["rank"], 0)}% da faixa de 12 meses</span>')
+        chips.append(f'<span class="chip">VI {nivel} para o ativo: maior que em {nf(y["rank"], 0)}% dos pregões dos últimos 12 meses</span>')
     if y["pc"] is not None:
         chips.append(f'<span class="chip">Puts/calls (volume): {nf(y["pc"], 2)}</span>')
     hero = (f'<section class="cd hero"><div><p class="eyebrow">Opções · <a href="{url_ativo(B, und)}">{und}</a></p>'
@@ -265,7 +271,7 @@ def pg_ativo(B, und) -> str:
             f'<div class="chips">{"".join(chips)}</div>'
             f'<div class="inds"><div class="ind"><p>Volatilidade implícita (1 mês)</p><strong>{pct(y["vi"], 1)}</strong></div>'
             f'<div class="ind"><p>Volatilidade histórica (21 pregões)</p><strong>{pct(y["vh"], 1)}</strong></div>'
-            f'<div class="ind"><p>Faixa da VI em 12 meses</p><strong>{pct(y["vi_min"], 0)} a {pct(y["vi_max"], 0)}</strong></div>'
+            f'<div class="ind"><p>Faixa usual da VI em 12 meses</p><strong>{pct(y["vi_min"], 0)} a {pct(y["vi_max"], 0)}</strong></div>'
             f'<div class="ind"><p>Negociado em opções hoje</p><strong>{ab(y["vc"] + y["vp"])}</strong><span class="sm"> calls {ab(y["vc"])} · puts {ab(y["vp"])}</span></div></div>'
             f'</div></section>')
     bgraf = (f'<section class="cd"><h2>Volatilidade implícita x histórica</h2><p class="sm">A implícita é a que o preço das opções embute para o próximo mês; '
@@ -314,16 +320,16 @@ def pg_lista(B, unds) -> str:
         lin.append(f'<tr><td class="nm"><a href="{url(u)}"><strong>{u}</strong></a><br><span class="sm">{esc(nome_und(B, u)[:26])}</span></td>'
                    f'<td><strong>{pct(y["vi"], 1)}</strong></td><td>{pct(y["vh"], 1)}</td><td>{nf(y["rank"], 0) + "%" if y["rank"] is not None else "–"}</td>'
                    f'<td>{ab(y["vc"] + y["vp"])}</td><td>{nf(y["pc"], 2) if y["pc"] is not None else "–"}</td><td>{brl(y["S"])}</td></tr>')
-    tab = (f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Ativo</th><th>VI 1 mês</th><th>VH 21d</th><th>VI na faixa de 12m</th>'
+    tab = (f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Ativo</th><th>VI 1 mês</th><th>VH 21d</th><th>Percentil da VI (12m)</th>'
            f'<th>Opções hoje</th><th>Puts/calls</th><th>Preço</th></tr></thead><tbody>{"".join(lin)}</tbody></table></div>')
     com_rank = [u for u in unds if resumo(B, u)["rank"] is not None]
     cards = ""
     for titulo, xs, txt in (("Volatilidade implícita alta para o ativo", sorted(com_rank, key=lambda u: -resumo(B, u)["rank"])[:6],
-                             "Perto do topo da faixa dos últimos 12 meses: opções caras em relação ao próprio histórico."),
+                             "VI maior que na maior parte do último ano: opções caras em relação ao próprio histórico."),
                             ("Volatilidade implícita baixa para o ativo", sorted(com_rank, key=lambda u: resumo(B, u)["rank"])[:6],
-                             "Perto do piso da faixa de 12 meses: opções baratas em relação ao próprio histórico.")):
+                             "VI menor que na maior parte do último ano: opções baratas em relação ao próprio histórico.")):
         if xs:
-            li = "".join(f'<li><a href="{url(u)}"><strong>{u}</strong></a><span class="sm">VI {pct(resumo(B, u)["vi"], 1)} · faixa {pct(resumo(B, u)["vi_min"], 0)}'
+            li = "".join(f'<li><a href="{url(u)}"><strong>{u}</strong></a><span class="sm">VI {pct(resumo(B, u)["vi"], 1)} · faixa usual {pct(resumo(B, u)["vi_min"], 0)}'
                          f' a {pct(resumo(B, u)["vi_max"], 0)}</span><span>{nf(resumo(B, u)["rank"], 0)}%</span></li>' for u in xs)
             cards += f'<section class="cd"><h2>{titulo}</h2><p class="sm">{txt}</p><ul class="mini">{li}</ul></section>'
     vs = proximos_vencimentos(O["data"])
@@ -335,7 +341,7 @@ def pg_lista(B, unds) -> str:
              f'calls e puts com a volatilidade implícita e o delta de cada série, e a volatilidade implícita comparada com a histórica.</p>'
              f'<p><a class="btn on" href="/aprenda/opcoes/">Curso de opções, do zero</a></p></div></section>'
              f'<section class="cd"><h2>Ativos com opções</h2><p class="sm">Pelo volume em opções nos últimos 20 pregões. VI = volatilidade implícita de '
-             f'~1 mês no dinheiro; VH = volatilidade histórica de 21 pregões; "VI na faixa de 12m": 0% = no menor nível do ano, 100% = no maior. '
+             f'~1 mês no dinheiro; VH = volatilidade histórica de 21 pregões; percentil da VI = em quantos % dos pregões do último ano a VI foi menor que hoje. '
              f'Puts/calls = volume de puts ÷ volume de calls no dia.</p>{tab}</section>'
              f'<div class="g2">{cards}</div>'
              f'<section class="cd"><h2>Próximos vencimentos mensais</h2><p class="sm">Opções mensais de ações e ETFs vencem na terceira sexta-feira do '
