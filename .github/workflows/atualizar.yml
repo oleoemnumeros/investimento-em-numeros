@@ -87,6 +87,12 @@ jobs:
         timeout-minutes: 10
         run: python scripts/tesouro.py
 
+      - name: Debêntures (ANBIMA, SND e CVM)
+        id: debentures
+        continue-on-error: true
+        timeout-minutes: 20
+        run: python scripts/debentures.py
+
       - name: Dados operacionais (Óleo, Voo e Comex em Números)
         id: operacional
         continue-on-error: true
