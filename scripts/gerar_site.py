@@ -134,11 +134,22 @@ def _dias(a, b):
     return (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days
 
 
+def link_doc_cvm(link: str) -> str:
+    """O download da CVM (frmDownloadDocumento.aspx) manda o PDF como text/html e com o mesmo nome de arquivo para todos os
+    documentos da empresa: no celular, aparece como texto ilegível ou abre o arquivo errado. A página de visualização da própria
+    CVM abre o PDF num leitor dentro do navegador."""
+    m = re.search(r"numProtocolo=(\d+)", link or "")
+    return f"https://www.rad.cvm.gov.br/ENET/frmExibirArquivoIPEExterno.aspx?NumeroProtocoloEntrega={m[1]}" if m and "frmDownloadDocumento" in link else link
+
+
 class Base:
     def __init__(self):
         self.emp = le_json(DADOS / "empresas.json", {})
         self.bal = le_json(DADOS / "balancos.json.gz", {})
         self.docs = le_json(DADOS / "documentos.json.gz", {})
+        for _lst in self.docs.values():   # links de download da CVM -> página de visualização (ver link_doc_cvm)
+            for _d in _lst:
+                _d[-1] = link_doc_cvm(_d[-1])
         self.acion = le_json(DADOS / "acionistas.json", {})
         self.resumos = {k: v for k, v in (le_json(DADOS / "manuais" / "resumos.json", {}) or {}).items() if not k.startswith("_")}
         self.prov = le_json(DADOS / "proventos.json", {})
