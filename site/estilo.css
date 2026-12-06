@@ -245,3 +245,9 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .sim-campos input{min-height:44px;padding:0 12px;border:1px solid var(--linha);border-radius:10px;font:inherit;font-size:16px}
 [data-hist-g][hidden],[data-hist-txt][hidden]{display:none}
 .btn.sec-c{background:#fff;color:var(--verde);border-color:var(--verde)}
+/* tabelas largas no celular: a primeira coluna (o nome) fica parada ao rolar para o lado, e uma sombra na borda mostra que há mais colunas */
+@media (max-width:640px){
+.tw{background:linear-gradient(to right,#fff 30%,rgba(255,255,255,0)) left center/24px 100% no-repeat local,linear-gradient(to left,#fff 30%,rgba(255,255,255,0)) right center/24px 100% no-repeat local,radial-gradient(farthest-side at 100% 50%,rgba(15,29,43,.18),transparent) right center/10px 100% no-repeat scroll}
+.tw .tb td.nm,.tw .tb th.nm{position:sticky;left:0;background:#fff;z-index:1}
+.tw .tb tr.hl td.nm{background:inherit}
+}

@@ -86,8 +86,9 @@
     if (a >= 1e3) return "R$ " + fN(v, 0);
     return fR(v);
   };
-  var fD = function (d) { return d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "a definir"; };
-  var fDc = function (d) { return d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "–"; };
+  // a B3 usa 31/12/9999 para pagamento ainda sem data
+  var fD = function (d) { return d && d.slice(0, 4) !== "9999" ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "a definir"; };
+  var fDc = function (d) { return d && d.slice(0, 4) !== "9999" ? d.slice(8, 10) + "/" + d.slice(5, 7) : "a definir"; };
   var MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var hoje = new Date(); hoje = hoje.getFullYear() + "-" + String(hoje.getMonth() + 1).padStart(2, "0") + "-" + String(hoje.getDate()).padStart(2, "0");

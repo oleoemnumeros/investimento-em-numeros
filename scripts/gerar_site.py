@@ -101,6 +101,8 @@ def mult(v: float | None, casas: int = 1) -> str:
 
 
 def data_br(d: str) -> str:
+    if d and d.startswith("9999"):   # a B3 usa 31/12/9999 para pagamento ainda sem data
+        return "a definir"
     return f"{d[8:10]}/{d[5:7]}/{d[:4]}" if d and len(d) >= 10 else (d or "")
 
 
@@ -558,7 +560,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "30"
+CSS_V = "31"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
@@ -2092,8 +2094,9 @@ def pg_proventos(B: Base, acoes: list) -> str:
                               f'<td>{data_br(x["pag"]) or "a definir"}</td><td>{nf(x["valor"], 4)}</td></tr>')
     cab = "<thead><tr><th>Ação</th><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead>"
     corpo = (f'<section class="cd hero"><div><p class="eyebrow">Proventos</p><h1>Dividendos e JCP</h1><p class="lede">Datas-com à frente e proventos anunciados nos últimos 30 dias. Fonte: B3.</p></div></section>'
-             f'<section class="cd"><h2>Próximas datas-com</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(prox, key=lambda p: (p[0], p[1])))}</tbody></table></div></section>'
-             f'<section class="cd"><h2>Últimos 30 dias</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(rec, key=lambda p: (p[0], p[1]), reverse=True))}</tbody></table></div></section>')
+             + (f'<section class="cd"><h2>Próximas datas-com</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(prox, key=lambda p: (p[0], p[1])))}</tbody></table></div></section>' if prox else "")
+             + (f'<section class="cd"><h2>Últimos 30 dias</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(rec, key=lambda p: (p[0], p[1]), reverse=True))}</tbody></table></div></section>' if rec else "")
+             + ("" if prox or rec else '<section class="cd"><p>Nenhum provento com data-com à frente ou anunciado nos últimos 30 dias.</p></section>'))
     return pagina(B, "/proventos/", "Dividendos e JCP: próximas datas-com", "Próximas datas-com e proventos recentes de todas as ações da B3.", corpo, "/proventos/")
 
 

@@ -6,6 +6,7 @@ Fontes: Tesouro Transparente (taxas e preços diários) e Banco Central (Selic m
 from __future__ import annotations
 
 import datetime as dt
+import math
 import json
 
 import gerar_site as gs
@@ -33,6 +34,11 @@ SOBRE = {
     "Tesouro IGPM+ com Juros Semestrais": "Corrigido pelo IGP-M mais uma taxa fixa, com juros semestrais. Título antigo, com poucas ofertas.",
 }
 IR_TAB = [(180, 22.5), (360, 20.0), (720, 17.5), (10 ** 9, 15.0)]
+
+
+def minimo(pu):
+    """Investimento mínimo: 1% do preço do título (0,01 título). O piso de R$ 30 acabou em 18/11/2024."""
+    return math.ceil(pu) / 100 if pu else None   # arredondado para cima, ao centavo
 
 
 def nome_tit(t) -> str:
@@ -166,10 +172,10 @@ def pg_titulo(B, t) -> str:
 <h1>{esc(nome)}</h1>
 <div class="preco"><strong>{fmt_taxa(t, hoje[1])}</strong><span class="sm">ao ano · taxa de compra</span></div>
 <div class="chips">{chip(v30, 'taxa no mês')}{chip(v12, 'taxa em 12 meses')}<span class="chip">taxas de {data_br(hoje[0])}</span></div>
-<p class="ibov-linha">Preço de um título: <strong>{brl(hoje[3])}</strong> · vence em {data_br(t['venc'])} ({nf(anos, 1)} anos)</p>
+<p class="ibov-linha">Investimento mínimo: <strong>{brl(minimo(hoje[3]))}</strong> (1% do título) · preço do título inteiro: {brl(hoje[3])} · vence em {data_br(t['venc'])} ({nf(anos, 1)} anos)</p>
 </div><div class="acoes-btn"><button type="button" class="btn" data-carteira="{esc(cod)}">+ Minha carteira</button></div></section>"""
     tiles = [("Taxa de compra", fmt_taxa(t, hoje[1])), ("Taxa de venda (resgate hoje)", fmt_taxa(t, hoje[2])),
-             ("Preço de compra", brl(hoje[3])), ("Preço de venda", brl(hoje[4])), ("Vencimento", data_br(t["venc"])),
+             ("Investimento mínimo", brl(minimo(hoje[3]))), ("Preço de compra (título inteiro)", brl(hoje[3])), ("Preço de venda", brl(hoje[4])), ("Vencimento", data_br(t["venc"])),
              ("Juros semestrais", "Sim" if "Juros Semestrais" in t["tipo"] else "Não")]
     validos = [x for x in h if x[1] is not None and x[1] > -5]
     if validos:
@@ -180,7 +186,8 @@ def pg_titulo(B, t) -> str:
     ttiles = "".join(f'<div class="ind"><p>{n}</p><strong>{v}</strong></div>' for n, v in tiles)
     termo = gs.termometro(hoje[1], mensal(t), "Taxa de compra", fmt=lambda v: fmt_taxa(t, v), lo=-5, hi=100, alto_bom=True)
     indic = (f'<section class="cd"><h2>Taxas e preços</h2><p class="sm">Do Tesouro Transparente, de {data_br(hoje[0])} (abertura do mercado). '
-             f'Taxa de compra: a que você contrata comprando hoje. Taxa de venda: a usada se você vender hoje ao Tesouro.</p><div class="inds">{ttiles}</div>'
+             f'Taxa de compra: a que você contrata comprando hoje. Taxa de venda: a usada se você vender hoje ao Tesouro. '
+             f'Investimento mínimo: 1% do preço do título (0,01 título), sem valor mínimo em reais desde novembro de 2024.</p><div class="inds">{ttiles}</div>'
              + (f'<h3 class="termo-tit">Termômetro: a taxa de hoje contra a história deste título</h3><p class="sm">Para quem compra, taxa mais alta é melhor. '
                 f'A barra vai da menor à maior taxa mensal desde o lançamento; o traço é hoje.</p>{termo}' if termo else "") + '</section>')
     pts = [(x[0], x[1]) for x in validos]
@@ -240,10 +247,10 @@ def pg_lista(B) -> str:
         if not xs:
             continue
         lin = "".join(f'<tr><td class="nm"><a href="{url(t)}"><strong>{esc(nome_tit(t))}</strong></a></td><td><strong>{fmt_taxa(t, t["h"][-1][1])}</strong></td>'
-                      f'<td>{brl(t["h"][-1][3])}</td><td>{data_br(t["venc"])}</td>'
+                      f'<td>{brl(minimo(t["h"][-1][3]))}</td><td>{brl(t["h"][-1][3])}</td><td>{data_br(t["venc"])}</td>'
                       f'<td>{(("+" if v > 0 else "−" if v < 0 else "") + nf(abs(v), 2) + " p.p.") if (v := var_taxa(t, 30)) is not None else "–"}</td></tr>' for t in xs)
         secoes += (f'<section class="cd"><h2>{esc(CURTO.get(tipo, tipo))}</h2><p class="sm">{esc(SOBRE.get(tipo, ""))}</p>'
-                   f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Título</th><th>Taxa de compra</th><th>Preço</th><th>Vencimento</th><th>Taxa em 30 dias</th></tr></thead>'
+                   f'<div class="tw"><table class="tb"><thead><tr><th class="nm">Título</th><th>Taxa de compra</th><th>Mínimo</th><th>Preço do título</th><th>Vencimento</th><th>Taxa em 30 dias</th></tr></thead>'
                    f'<tbody>{lin}</tbody></table></div></section>')
     selic, cdi, ipca = ind(B, "selic"), ind(B, "cdi"), ind(B, "ipca12")
     inds = (f'<div class="inds"><div class="ind"><p>Selic (meta)</p><strong>{pct(selic, 2) if selic else "–"}</strong></div>'
