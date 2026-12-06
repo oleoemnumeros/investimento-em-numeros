@@ -1,0 +1,20 @@
+name: Sonda temporária (apagar)
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests==2.32.3
+      - run: python sonda/sonda.py
+      - run: |
+          git config user.name sonda; git config user.email sonda@users.noreply.github.com
+          git fetch origin sonda-dados && git checkout -B sonda-dados origin/sonda-dados || git checkout --orphan sonda-dados
+          git rm -rq --cached . || true
+          mkdir -p opc && cp out/* opc/ && git add opc && git commit -qm "opc" && git push -f origin sonda-dados
