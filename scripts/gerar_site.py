@@ -150,6 +150,7 @@ class Base:
         for _lst in self.docs.values():   # links de download da CVM -> página de visualização (ver link_doc_cvm)
             for _d in _lst:
                 _d[-1] = link_doc_cvm(_d[-1])
+        self._junta_docs_rad()
         self.acion = le_json(DADOS / "acionistas.json", {})
         self.resumos = {k: v for k, v in (le_json(DADOS / "manuais" / "resumos.json", {}) or {}).items() if not k.startswith("_")}
         self.prov = le_json(DADOS / "proventos.json", {})
@@ -194,6 +195,23 @@ class Base:
         self._carrega_bdrs()
         self._carrega_fiis()
         self._carrega_etfs()
+
+    def _junta_docs_rad(self):
+        """Documentos dos últimos dias pela consulta do RAD (scripts/documentos_rad.py, de hora em hora): a base aberta da CVM
+        é semanal, então entra o que ainda não está nela, sem repetir (pelo número de protocolo)."""
+        prot = lambda link: (re.search(r"(?:numProtocolo|NumeroProtocoloEntrega)=(\d+)", link or "") or [None, link])[1]
+        vistos = {}
+        for arq in sorted((DADOS / "documentos" / "dias").glob("*.json")):
+            for c, novos in (le_json(arq, {}) or {}).items():
+                if c not in vistos:
+                    vistos[c] = {prot(x[-1]) for x in self.docs.get(c, [])}
+                for x in novos:
+                    if prot(x[-1]) not in vistos[c]:
+                        vistos[c].add(prot(x[-1]))
+                        self.docs.setdefault(c, []).append(x)
+        for c in vistos:
+            if c in self.docs:
+                self.docs[c].sort(key=lambda x: x[0], reverse=True)
 
     def _carrega_bdrs(self):
         """Cada BDR com página vira uma "empresa" BDR:<código>. Os indicadores usam um papel sintético $<código>:
@@ -2236,8 +2254,8 @@ def pg_sobre(B: Base) -> str:
              '<li><strong>Balanços:</strong> ITR e DFP da CVM (dados abertos), consolidado quando existe. Trimestres calculados pela diferença dos valores acumulados no ano.</li>'
              '<li><strong>Indicadores:</strong> preço do último pregão com o lucro dos últimos 12 meses e o patrimônio do último balanço. EBITDA = lucro operacional (antes do resultado financeiro) + depreciação e amortização do fluxo de caixa. Dívida líquida = empréstimos e financiamentos − caixa e aplicações. Pode diferir do número divulgado pela empresa.</li>'
              '<li><strong>Histórico de P/L e P/VP:</strong> usa, em cada data, só os balanços conhecidos até ela (fim do trimestre + 45 dias).</li>'
-             '<li><strong>Proventos:</strong> B3 (página de cada empresa listada). O dividend yield (DY) soma dividendos e JCP com data-com nos últimos 12 meses e não inclui restituição de capital.</li>'
-             '<li><strong>Fatos relevantes e comunicados:</strong> documentos entregues à CVM (IPE). A base aberta da CVM é atualizada semanalmente.</li>'
+             '<li><strong>Proventos:</strong> B3 (página de cada empresa listada), verificados de hora em hora nos dias úteis, das 8h às 23h. O dividend yield (DY) soma dividendos e JCP com data-com nos últimos 12 meses e não inclui restituição de capital.</li>'
+             '<li><strong>Fatos relevantes e comunicados:</strong> documentos entregues à CVM (IPE). Os novos vêm da consulta pública do RAD da CVM, verificada de hora em hora nos dias úteis, das 8h às 23h; o histórico vem da base aberta da CVM, atualizada semanalmente.</li>'
              '<li><strong>Dados operacionais:</strong> séries mensais dos sites irmãos: produção operada da ANP (Óleo em Números), passageiros e ocupação da ANAC (Voo em Números) e exportação brasileira por produto da Secex (Comex em Números). A exportação é do país inteiro, não da empresa.</li>'
              '<li><strong>Acionistas:</strong> Formulário de Referência (CVM), posição acionária. Pessoas físicas não ganham página própria.</li>'
              '<li><strong>BDRs:</strong> cotação e proventos da B3, em reais por BDR; balanços que a empresa entrega à SEC (10-Q e 10-K), em dólares; dólar PTAX de venda do Banco Central. '

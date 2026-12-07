@@ -1,0 +1,128 @@
+name: Proventos e documentos (de hora em hora)
+
+# Nos dias úteis, de hora em hora, das 7h47 às 23h47 de Brasília (o GitHub costuma atrasar alguns minutos):
+# proventos da B3 (ações e fundos), documentos do Fundos.NET e fatos relevantes, comunicados e avisos do RAD da CVM.
+# Só publica o site se algo mudou. O resto dos dados continua com "Atualizar dados e publicar" (atualizar.yml).
+on:
+  schedule:
+    - cron: "47 10-23 * * 1-5"   # 7h47 às 20h47 (Brasília), segunda a sexta
+    - cron: "47 0-2 * * 2-6"     # 21h47 às 23h47 (Brasília), segunda a sexta (em UTC já é o dia seguinte)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+# Mesma fila do robô principal: os dois nunca rodam ao mesmo tempo nem gravam dados por cima um do outro.
+concurrency:
+  group: atualizar-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SITE_BASE: https://investimentoemnumeros.com.br
+  SITE_PREFIXO: ""
+
+jobs:
+  dados:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      mudou: ${{ steps.salvar.outputs.mudou }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: pip install requests==2.32.3
+
+      - name: Proventos das ações (B3)
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python scripts/proventos.py
+
+      - name: Proventos e documentos dos fundos (B3 e Fundos.NET)
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python scripts/fiis.py --rapido
+
+      - name: Fatos relevantes, comunicados e avisos (RAD da CVM)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python scripts/documentos_rad.py --dias 2
+
+      - name: Salvar dados
+        id: salvar
+        run: |
+          git config user.name "Investimento em Números (robô)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # só os arquivos desta rodada, para não mexer no que o robô principal grava
+          git add -A -- data/proventos.json data/ibovespa.json data/fii/proventos.json data/fii/docs.json data/documentos
+          MUDOU=$(git diff --cached --name-only --diff-filter=AM)
+          APAGOU=$(git diff --cached --name-only --diff-filter=D)
+          if [ -z "$MUDOU$APAGOU" ]; then
+            echo "Nada novo nesta hora."
+            echo "mudou=nao" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Mudou: $MUDOU $APAGOU"
+          git stash
+          git fetch origin main
+          git reset --hard origin/main
+          for f in $MUDOU; do git checkout stash@{0} -- "$f"; done
+          for f in $APAGOU; do git rm -q --ignore-unmatch -- "$f"; done
+          git stash drop
+          if git diff --cached --quiet; then
+            echo "mudou=nao" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -q -m "Proventos e documentos: $(TZ=America/Sao_Paulo date +'%Y-%m-%d %H:%M')"
+          git push origin HEAD:main || (git pull --rebase origin main && git push origin HEAD:main)
+          echo "mudou=sim" >> "$GITHUB_OUTPUT"
+
+  publicar:
+    needs: dados
+    if: needs.dados.outputs.mudou == 'sim' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Gerar site
+        run: |
+          pip install requests==2.32.3
+          python scripts/gerar_site.py --saida docs
+
+      - name: Empacotar site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      # A API do GitHub às vezes demora a listar o pacote recém-enviado ("Found 0 artifact(s)").
+      - name: Aguardar o pacote ficar disponível
+        run: sleep 20
+
+      - name: Publicar no GitHub Pages
+        id: publicar
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Publicar no GitHub Pages (2ª tentativa)
+        if: steps.publicar.outcome == 'failure'
+        run: sleep 60
+
+      - name: Publicar (2ª tentativa)
+        if: steps.publicar.outcome == 'failure'
+        uses: actions/deploy-pages@v4

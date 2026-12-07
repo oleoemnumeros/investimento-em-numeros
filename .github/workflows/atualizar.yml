@@ -56,6 +56,13 @@ jobs:
         continue-on-error: true
         run: python scripts/cvm.py
 
+      # a base aberta da CVM é semanal; a consulta do RAD cobre os últimos dias (a rodada de hora em hora usa só 2 dias)
+      - name: Fatos relevantes e comunicados dos últimos dias (RAD da CVM)
+        id: rad
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python scripts/documentos_rad.py --dias 10
+
       - name: Proventos (B3)
         id: proventos
         continue-on-error: true
@@ -124,6 +131,8 @@ jobs:
             git fetch origin "$RAMO"
             git reset --hard "origin/$RAMO"
             git checkout stash@{0} -- data
+            # o checkout acima não leva remoções: apaga também o que os robôs apagaram (dias antigos, arquivos substituídos)
+            git diff --name-only --diff-filter=D "stash@{0}^1" "stash@{0}" -- data | xargs -r git rm -q --ignore-unmatch --
             git stash drop
             git add data
             if ! git diff --cached --quiet; then

@@ -412,6 +412,66 @@ def documentos(cnpj: str) -> list:
     return out
 
 
+# ---------------------------------------------------------------- proventos e documentos (também na rodada de hora em hora)
+def proventos_b3(cods: list) -> int:
+    """Atualiza data/fii/proventos.json com os proventos da B3 dos fundos (códigos de 4 letras), acumulando o histórico."""
+    prov = le_json(PASTA / "proventos.json", {}) or {}
+
+    def um(cod):
+        time.sleep(0.25)
+        try:
+            return cod, proventos_fundo(cod)
+        except Exception as e:  # noqa: BLE001
+            return cod, e
+    erros = 0
+    with ThreadPoolExecutor(4) as ex:
+        for cod, r in ex.map(um, cods):
+            if isinstance(r, Exception):
+                erros += 1
+                continue
+            velho = (prov.get(cod) or {}).get("dinheiro", [])
+            chave = lambda x: (x.get("isin"), x.get("com"), x.get("valor"), x.get("tipo"))
+            vistos = {chave(x) for x in r["dinheiro"]}
+            r["dinheiro"] += [x for x in velho if chave(x) not in vistos]
+            prov[cod] = r
+    grava_json(PASTA / "proventos.json", dict(sorted(prov.items())))
+    log(f"proventos B3: {len(cods) - erros} fundos, {erros} erros")
+    return erros
+
+
+def documentos_fnet(fundos: dict) -> int:
+    """Atualiza data/fii/docs.json com a lista de documentos do Fundos.NET de cada fundo com página."""
+    docs = le_json(PASTA / "docs.json", {}) or {}
+
+    def doc(c):
+        time.sleep(0.2)
+        try:
+            return c, documentos(c)
+        except Exception as e:  # noqa: BLE001
+            return c, e
+    erros = 0
+    with ThreadPoolExecutor(4) as ex:
+        for c, r in ex.map(doc, sorted(fundos)):
+            if isinstance(r, Exception):
+                erros += 1
+            else:
+                docs[c] = r
+    grava_json(PASTA / "docs.json", {c: v for c, v in sorted(docs.items()) if c in fundos})
+    log(f"Fundos.NET: {len(fundos) - erros} fundos, {erros} erros")
+    return erros
+
+
+def rapido() -> int:
+    """Rodada de hora em hora: só proventos (B3) e documentos (Fundos.NET) dos fundos que já têm página (lista do último fiis.json.gz)."""
+    fundos = (le_json(PASTA / "fiis.json.gz", {}) or {}).get("fundos") or {}
+    if not fundos:
+        log("FIIs (rápido): sem data/fii/fiis.json.gz; nada a fazer")
+        return 1
+    e1 = proventos_b3(sorted({t[:4] for f in fundos.values() for t in f["tickers"]}))
+    e2 = documentos_fnet(fundos)
+    return 1 if e1 + e2 >= len(fundos) else 0
+
+
 # ---------------------------------------------------------------- principal
 def main() -> int:
     PASTA.mkdir(parents=True, exist_ok=True)
@@ -517,28 +577,7 @@ def main() -> int:
     log(f"informe trimestral: {len(tri)} fundos, {n_imov} imóveis ({n_imov - sem_cid} com cidade achada)")
 
     # proventos (B3), acumulando o histórico
-    prov = le_json(PASTA / "proventos.json", {}) or {}
-    cods = sorted({tks[0][:4] for tks in liq.values()} | {t[:4] for f in out.values() for t in f["tickers"]})
-
-    def um(cod):
-        time.sleep(0.25)
-        try:
-            return cod, proventos_fundo(cod)
-        except Exception as e:  # noqa: BLE001
-            return cod, e
-    erros = 0
-    with ThreadPoolExecutor(4) as ex:
-        for cod, r in ex.map(um, cods):
-            if isinstance(r, Exception):
-                erros += 1
-                continue
-            velho = (prov.get(cod) or {}).get("dinheiro", [])
-            chave = lambda x: (x.get("isin"), x.get("com"), x.get("valor"), x.get("tipo"))
-            vistos = {chave(x) for x in r["dinheiro"]}
-            r["dinheiro"] += [x for x in velho if chave(x) not in vistos]
-            prov[cod] = r
-    grava_json(PASTA / "proventos.json", dict(sorted(prov.items())))
-    log(f"proventos B3: {len(cods) - erros} fundos, {erros} erros")
+    proventos_b3(sorted({tks[0][:4] for tks in liq.values()} | {t[:4] for f in out.values() for t in f["tickers"]}))
 
     try:
         ix = ifix()
@@ -548,24 +587,7 @@ def main() -> int:
     except Exception as e:  # noqa: BLE001
         log(f"IFIX: {e}")
 
-    # documentos (Fundos.NET)
-    docs = le_json(PASTA / "docs.json", {}) or {}
-
-    def doc(c):
-        time.sleep(0.2)
-        try:
-            return c, documentos(c)
-        except Exception as e:  # noqa: BLE001
-            return c, e
-    erros = 0
-    with ThreadPoolExecutor(4) as ex:
-        for c, r in ex.map(doc, sorted(out)):
-            if isinstance(r, Exception):
-                erros += 1
-            else:
-                docs[c] = r
-    grava_json(PASTA / "docs.json", {c: v for c, v in sorted(docs.items()) if c in out})
-    log(f"Fundos.NET: {len(out) - erros} fundos, {erros} erros")
+    documentos_fnet(out)
 
     import os
     rendimentos_fnet(out, int(os.environ.get("FII_REND_MAX", "4000")))
@@ -576,4 +598,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import sys
+    raise SystemExit(rapido() if "--rapido" in sys.argv[1:] else main())
