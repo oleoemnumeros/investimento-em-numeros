@@ -561,6 +561,14 @@ def dados_carteira(B) -> dict:
             continue
         out[c] = {"n": y["emp"][:40], "t": "deb", "u": url(c), "s": IDX[y["idx"]][0], "p": round(y["pu"], 2), "dy": None, "r12": 0, "pv": [], "m": {}, "d": [],
                   "isen": 1 if y["isenta"] else 0}
+        # variação do dia: PU anterior; juros e amortizações pagos no intervalo voltam como "px" (o PU cai o valor pago)
+        h = D["hist"].get(c) or []
+        if len(h) >= 2 and h[-1][0] == D["data"] == B.ult_pregao and h[-2][2] and h[-1][2]:
+            px = sum(e[4] or 0 for e in D["agenda"] if e[2] == c and h[-2][0] < e[0] <= h[-1][0])
+            if abs((h[-1][2] + px) / h[-2][2] - 1) < 0.1:
+                out[c]["pa"] = round(h[-2][2], 2)
+                if px:
+                    out[c]["px"] = round(px, 6)
     return out
 
 

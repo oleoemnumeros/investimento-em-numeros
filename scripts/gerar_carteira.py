@@ -44,6 +44,27 @@ def proventos(B, tk):
     return pv
 
 
+def _dia(B, tk):
+    """Variação do dia: (fechamento anterior, proventos em dinheiro que ficaram "ex" no último pregão) ou None.
+    O fechamento anterior é ajustado por desdobramento, grupamento e bonificação que ficaram ex no dia; o provento é somado
+    de volta na página, para a queda da data ex não parecer prejuízo. None se o papel não negociou no último pregão."""
+    s = B.serie(tk)
+    if len(s) < 2 or s[-1][0] != B.ult_pregao or not s[-2][4] or not s[-1][4]:
+        return None
+    d0, d1 = s[-2][0], s[-1][0]
+    if (dt.date.fromisoformat(d1) - dt.date.fromisoformat(d0)).days > 10:
+        return None
+    m = 1.0
+    for d, f in B.ajustes.get(tk) or []:
+        if d0 <= d < d1:
+            m *= f
+    pa = s[-2][4] * m
+    px = sum(x["valor"] for x in proventos(B, tk) if d0 <= x["com"] < d1)
+    if abs((s[-1][4] + px) / pa - 1) > 0.45:
+        return None   # salto grande demais para um dia: provável evento de ações ainda não informado pela B3
+    return round(pa, 4), round(px, 6)
+
+
 def _proventos(B, tk, desde):
     out = []
     for x in proventos(B, tk):
@@ -141,6 +162,11 @@ def dados(B, acoes, bdrs, fiis, etfs=()) -> dict:
             ativos[tk] = {"n": nome, "t": tipo, "u": url, "s": setor, "p": round(preco, 4),
                           "dy": round(dy, 2) if dy else None, "r12": round(r12, 6) if r12 else 0,
                           "pv": _proventos(B, tk, desde_p), "m": _mensal(B, tk, B.ult_pregao), "d": docs}
+            dia = _dia(B, tk)
+            if dia:
+                ativos[tk]["pa"] = dia[0]
+                if dia[1]:
+                    ativos[tk]["px"] = dia[1]
             if tipo == "fii" and gf.classe_de(B, B.fii_tk[tk]) != "fii":
                 ativos[tk]["k"] = gf.classe_de(B, B.fii_tk[tk])
             if nt.get(tk):
@@ -166,9 +192,10 @@ Cotações e proventos do fechamento de {gs.data_br(B.ult_pregao)}.</p>
 
 <section class="cd" id="cart-carregando"><p>Carregando sua carteira…</p></section>
 <div id="cart-saida" hidden>
-<section class="cd cart-resumo"><div class="cart-total"><p>Valor da carteira</p><strong id="cart-valor">–</strong><span class="sm" id="cart-composicao"></span></div>
+<section class="cd cart-resumo"><div class="cart-total"><p>Valor da carteira</p><strong id="cart-valor">–</strong><span class="cart-dia" id="cart-dia" hidden></span><span class="sm" id="cart-composicao"></span></div>
 <div class="cart-kpis" id="cart-resumo"></div>
-<p class="sm">Renda em 12 meses: proventos que cada papel pagou nos últimos 12 meses × a sua quantidade de hoje (brutos, antes do imposto do JCP). Não é promessa de pagamento futuro.</p></section>
+<p class="sm">Renda em 12 meses: proventos que cada papel pagou nos últimos 12 meses × a sua quantidade de hoje (brutos, antes do imposto do JCP). Não é promessa de pagamento futuro.
+Variação do dia: fechamento de {gs.data_br(B.ult_pregao)} contra o pregão anterior; nos papéis que ficaram ex no dia, o provento é somado de volta (a queda do preço não é prejuízo).</p></section>
 
 <div class="cart-graficos" id="cart-graficos"></div>
 

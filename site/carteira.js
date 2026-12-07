@@ -89,6 +89,12 @@
   // a B3 usa 31/12/9999 para pagamento ainda sem data
   var fD = function (d) { return d && d.slice(0, 4) !== "9999" ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "a definir"; };
   var fDc = function (d) { return d && d.slice(0, 4) !== "9999" ? d.slice(8, 10) + "/" + d.slice(5, 7) : "a definir"; };
+  // variação do dia: ▲ verde / ▼ vermelho, sempre com o sinal no número (dá para ler sem as cores)
+  var classeDia = function (v) { return v > 0.005 ? "up" : v < -0.005 ? "dn" : "zero"; };
+  var setaDia = function (v) { var c = classeDia(v); return '<span class="seta" aria-hidden="true">' + (c === "up" ? "▲" : c === "dn" ? "▼" : "■") + '</span>'; };
+  var sinal = function (v) { return v > 0.005 ? "+" : v < -0.005 ? "−" : ""; };
+  var fRs = function (v) { return sinal(v) + fR(Math.abs(v)); };
+  var fPs = function (p) { return (p > 0.005 ? "+" : p < -0.005 ? "−" : "") + fN(Math.abs(p), 2) + "%"; };
   var MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var hoje = new Date(); hoje = hoje.getFullYear() + "-" + String(hoje.getMonth() + 1).padStart(2, "0") + "-" + String(hoje.getDate()).padStart(2, "0");
@@ -204,11 +210,14 @@
     $("cart-saida").hidden = !tem; $("cart-vazia").hidden = !!tem;
     if (!textoEditado) $("cart-texto").value = cart.map(function (x) { return x.tk + " " + String(x.q).replace(".", ","); }).join("\n");
     if (!tem) { $("cart-montar-det").open = true; return; }
-    var A = DADOS.ativos, total = 0, renda = 0, linhas = [], prov = [], docs = [], nts = [], fora = [], porTipo = { acao: 0, fii: 0, bdr: 0, etf: 0, td: 0, deb: 0 };
+    var A = DADOS.ativos, total = 0, renda = 0, dia = 0, diaBase = 0, diaN = 0, linhas = [], prov = [], docs = [], nts = [], fora = [], porTipo = { acao: 0, fii: 0, bdr: 0, etf: 0, td: 0, deb: 0 };
     var setores = { acao: {}, fii: {}, bdr: {}, etf: {}, td: {}, deb: {} }, porMes = {};
     cart.forEach(function (x) {
       var a = A[x.tk]; if (!a) { fora.push(x.tk); return; }
       var v = a.p * x.q; total += v; renda += (a.r12 || 0) * x.q; porTipo[a.t] += v;
+      // variação do dia: fechamento contra o anterior, com o provento que ficou "ex" somado de volta; sem negócio no dia, conta como sem variação
+      var dv = null;
+      if (a.pa) { dv = (a.p - a.pa + (a.px || 0)) * x.q; dia += dv; diaBase += a.pa * x.q; diaN++; } else diaBase += v;
       var s = a.s || (a.t === "fii" ? "Outros" : "Sem setor");
       setores[a.t][s] = (setores[a.t][s] || 0) + v;
       (a.pv || []).forEach(function (p) {
@@ -222,7 +231,7 @@
       });
       (a.d || []).forEach(function (d) { docs.push({ tk: x.tk, t: a.t, u: a.u, d: d[0], c: d[1], tit: d[2], l: d[3] }); });
       (a.nt || []).forEach(function (n) { nts.push({ tk: x.tk, t: a.t, u: a.u, d: n[0], f: n[1], tit: n[2], l: n[3] }); });
-      linhas.push({ x: x, a: a, v: v });
+      linhas.push({ x: x, a: a, v: v, dv: dv });
     });
     linhas.sort(function (p, q) { return q.v - p.v; });
     // Fiagro e FI-Infra entram no grupo dos fundos: os rótulos deixam de dizer só "FIIs"
@@ -237,6 +246,16 @@
     prov.sort(function (p, q) { return (p.pag || p.com).localeCompare(q.pag || q.com); });
     var prox = prov.filter(function (p) { return p.pag && p.pag >= hoje; })[0];
     $("cart-valor").textContent = fR(total);
+    var elDia = $("cart-dia");
+    if (elDia) {
+      elDia.hidden = !diaN;
+      if (diaN) {
+        var dp = diaBase ? dia / diaBase * 100 : 0;
+        elDia.className = "cart-dia " + classeDia(dia);
+        elDia.innerHTML = setaDia(dia) + " " + fRs(dia) + " (" + fPs(dp) + ")<small>no dia · fechamento de " + fD(DADOS.pregao) + "</small>";
+        elDia.title = "Variação do dia: fechamento de " + fD(DADOS.pregao) + " contra o pregão anterior. Nos papéis que ficaram ex, o provento é somado de volta. Papéis sem negócio no dia contam como sem variação.";
+      }
+    }
     var nT = function (t) { return linhas.filter(function (l) { return l.a.t === t; }).length; };
     var NOME1 = { acao: ["ação", "ações"], fii: comOutros ? ["fundo", "fundos"] : ["FII", "FIIs"], bdr: ["BDR", "BDRs"], etf: ["ETF", "ETFs"], td: ["título do Tesouro", "títulos do Tesouro"], deb: ["debênture", "debêntures"] };
     $("cart-composicao").textContent = ["acao", "fii", "bdr", "etf", "td", "deb"].filter(function (t) { return nT(t); })
@@ -284,12 +303,21 @@
       var ls = linhas.filter(function (l) { return l.a.t === t; });
       if (!ls.length) return "";
       var vt = ls.reduce(function (s, l) { return s + l.v; }, 0), rt = ls.reduce(function (s, l) { return s + (l.a.r12 || 0) * l.x.q; }, 0);
+      var gd = 0, gb = 0, gn = 0;
+      ls.forEach(function (l) { if (l.dv != null) { gd += l.dv; gb += l.a.pa * l.x.q; gn++; } else gb += l.v; });
+      var gTxt = gn ? ' · <span class="' + classeDia(gd) + '">' + setaDia(gd) + ' ' + fRs(gd) + ' (' + fPs(gb ? gd / gb * 100 : 0) + ') no dia</span>' : "";
       return '<h3 class="cart-tipo"><span class="cart-bola" style="background:' + COR_TIPO[t] + '"></span>' + (t === "fii" ? (comOutros ? "FIIs, Fiagros e FI-Infra" : "FIIs (fundos imobiliários)") : NOME_TIPO[t]) +
-        ' <span class="sm">' + fR(vt) + ' · ' + fN(total ? vt / total * 100 : null, 1) + '% da carteira' + (t === "td" ? " · valor de venda de hoje" : t === "deb" ? " · pelo preço indicativo da ANBIMA" : ' · DY ' + (vt ? fN(rt / vt * 100, 1) : "–") + '% · renda 12m ' + fR(rt)) + '</span></h3>' +
-        tabela(["Papel", "Quantidade", "Preço", "Valor", "% da carteira", "DY 12m", "Renda 12m", ""], ls.map(function (l) {
+        ' <span class="sm">' + fR(vt) + ' · ' + fN(total ? vt / total * 100 : null, 1) + '% da carteira' + (t === "td" ? " · valor de venda de hoje" : t === "deb" ? " · pelo preço indicativo da ANBIMA" : ' · DY ' + (vt ? fN(rt / vt * 100, 1) : "–") + '% · renda 12m ' + fR(rt)) + gTxt + '</span></h3>' +
+        tabela(["Papel", "Preço", "Dia", "Quantidade", "Valor", "% da carteira", "DY 12m", "Renda 12m", ""], ls.map(function (l) {
+          var cDia = "–";
+          if (l.dv != null) {
+            var pp = (l.a.p + (l.a.px || 0)) / l.a.pa * 100 - 100;
+            cDia = '<span class="' + classeDia(pp) + ' cart-dia-c"' + (l.a.px ? ' title="Inclui R$ ' + fN(l.a.px, 4) + ' de provento por cota que ficou ex no dia"' : "") + '>' + setaDia(pp) + " " + fPs(pp) + '</span>' +
+              '<br><span class="sm">' + fRs(l.dv) + '</span>' + (l.a.px ? '<br><span class="sm">c/ provento</span>' : "");
+          }
           return '<tr><td><a href="' + l.a.u + '"><strong>' + l.x.tk + '</strong></a><br><span class="sm">' + esc(l.a.n) + '</span></td>' +
-            '<td><input class="cart-qtd" data-tk="' + l.x.tk + '" type="number" min="0" step="any" value="' + l.x.q + '" aria-label="Quantidade de ' + l.x.tk + '"></td>' +
-            '<td>' + fR(l.a.p) + '</td><td>' + fR(l.v) + '</td><td>' + fN(total ? l.v / total * 100 : null, 1) + '%</td>' +
+            '<td>' + fR(l.a.p) + '</td><td class="nw">' + cDia + '</td>' +
+            '<td><input class="cart-qtd" data-tk="' + l.x.tk + '" type="number" min="0" step="any" value="' + l.x.q + '" aria-label="Quantidade de ' + l.x.tk + '"></td><td>' + fR(l.v) + '</td><td>' + fN(total ? l.v / total * 100 : null, 1) + '%</td>' +
             '<td>' + (l.a.dy == null ? "–" : fN(l.a.dy, 1) + "%") + '</td><td>' + fR((l.a.r12 || 0) * l.x.q) + '</td>' +
             '<td><button type="button" class="cart-tirar" data-tk="' + l.x.tk + '" aria-label="Tirar ' + l.x.tk + ' da carteira">✕</button></td></tr>';
         }), "pos-" + t, 5, "");

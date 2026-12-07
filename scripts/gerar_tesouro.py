@@ -325,7 +325,25 @@ def dados_carteira(B) -> dict:
         if not p:
             continue
         out[t["cod"]] = {"n": nome_tit(t), "t": "td", "u": url(t), "s": CURTO.get(t["tipo"], t["tipo"]), "p": round(p, 2), "dy": None, "r12": 0, "pv": [], "m": {}, "d": []}
+        pa = _anterior_carteira(B, t, 4 if hoje[4] else 3)
+        if pa:
+            out[t["cod"]]["pa"] = pa
     return out
+
+
+def _anterior_carteira(B, t, col):
+    """Valor do dia útil anterior, para a variação do dia na carteira. None se o último preço não é do último pregão da
+    bolsa ou se pode ter havido pagamento de cupom no intervalo (juros semestrais: o preço cai o valor do cupom)."""
+    h = t["h"]
+    if len(h) < 2 or h[-1][0] != B.ult_pregao or not h[-2][col]:
+        return None
+    d0, d1 = h[-2][0], h[-1][0]
+    if "Semestrais" in t["tipo"]:
+        a0, a1 = dt.date.fromisoformat(d0), dt.date.fromisoformat(d1)
+        cupons = [dt.date(a, m, d) for a in {a0.year, a1.year} for m, d in ((1, 1), (2, 15), (5, 15), (7, 1), (8, 15), (11, 15))]
+        if any(a0 < c <= a1 for c in cupons):
+            return None
+    return round(h[-2][col], 2)
 
 
 def gerar_tesouro(B, saida, paginas: list, escrever) -> list:

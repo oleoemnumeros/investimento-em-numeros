@@ -190,6 +190,11 @@ details.sobre .resumo{margin:12px 0 4px;line-height:1.6}
 .cart-total p{margin:0;font-size:13px;opacity:.8}
 .cart-total strong{font-size:30px;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cart-total .sm{color:#cfe8dc}
+.cart-dia{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}
+.cart-dia small{font-size:12px;font-weight:400;color:#cfe8dc;flex-basis:100%}
+.cart-total .cart-dia.up{color:#7ee2a8}.cart-total .cart-dia.dn{color:#ffa69c}.cart-total .cart-dia.zero{color:#cfe8dc}
+.seta{font-size:.8em}.zero{color:var(--muted);font-weight:600}
+.cart-dia-c{white-space:nowrap}td.nw{white-space:nowrap}
 .cart-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .cart-kpi{background:#f5f8fa;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .cart-kpi p{margin:0;font-size:13px;color:var(--muted)}
