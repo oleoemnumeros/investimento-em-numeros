@@ -1542,7 +1542,7 @@ def pg_acao(B: Base, tk: str) -> str:
             extra = ' <span class="ctrl">controlador</span>' if x["controlador"] else ""
             itens += (f'<div class="ac"><div class="ac-l"><span>{link}{extra}</span><span>{pct(x["total"], 2)}</span></div>'
                       f'<div class="ac-b"><i style="width:{x["total"] / mx * 100:.1f}%"></i></div></div>')
-        ahtml = (f'<section class="cd"><h2>Principais acionistas</h2><p class="sm">Formulário de Referência (CVM), posição de {data_br(ac["data"])}, '
+        ahtml = (f'<section class="cd"><h2>Principais acionistas</h2><p class="sm">{fonte_acionistas(ac)}, '
                  f'% do total de ações. Clique no acionista para ver em que mais ele investe.</p><div class="acs">{itens}</div></section>')
 
     # pares
@@ -1638,6 +1638,17 @@ def monta_acionistas(B: Base) -> dict:
         _SLUGS[k] = s
         g["slug"] = s
     return grupos
+
+
+def fonte_acionistas(ac: dict) -> str:
+    """Origem da posição acionária. O Formulário de Referência usa 31/12 do ano do exercício como "data de referência"
+    (o de 2026 é entregue ao longo de 2026 e leva 31/12/2026); data futura não é posição: aí mostra o ano do formulário
+    e a alteração mais recente informada entre os acionistas."""
+    d = ac.get("data") or ""
+    if d and d <= dt.date.today().isoformat():
+        return f"Formulário de Referência (CVM), posição de {data_br(d)}"
+    alt = max((x.get("alterado") or "" for x in ac.get("lista", []) if (x.get("alterado") or "") <= dt.date.today().isoformat()), default="")
+    return f"Formulário de Referência {d[:4]} (CVM)" + (f", última alteração informada em {data_br(alt)}" if alt else ", versão mais recente")
 
 
 def pg_acionista(B: Base, g: dict) -> str:
