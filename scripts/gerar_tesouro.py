@@ -157,6 +157,15 @@ def proximos_juros(t, n=6) -> list:
 
 
 # ---------------------------------------------------------------- páginas
+def nota_eleicao(pts) -> str:
+    """Os saltos de outubro de 2026 nas taxas são do mercado, não erro de dado: explica abaixo do gráfico, sem nomes."""
+    if not any("2026-10-02" <= d <= "2026-10-27" for d, _ in pts):
+        return ""
+    return ('<p class="sm">Os saltos de outubro de 2026 são movimentos reais do mercado: em 5/10, dia seguinte ao 1º turno das eleições, '
+            'as taxas dos títulos caíram com força; em 26/10, depois do 2º turno, subiram com força, para acima do nível de antes do 1º turno, '
+            'e o Tesouro recomprou títulos e cancelou leilões para acalmar o mercado.</p>')
+
+
 def pg_titulo(B, t) -> str:
     h = t["h"]
     hoje = h[-1]
@@ -190,10 +199,19 @@ def pg_titulo(B, t) -> str:
              f'Investimento mínimo: 1% do preço do título (0,01 título), sem valor mínimo em reais desde novembro de 2024.</p><div class="inds">{ttiles}</div>'
              + (f'<h3 class="termo-tit">Termômetro: a taxa de hoje contra a história deste título</h3><p class="sm">Para quem compra, taxa mais alta é melhor. '
                 f'A barra vai da menor à maior taxa mensal desde o lançamento; o traço é hoje.</p>{termo}' if termo else "") + '</section>')
-    pts = [(x[0], x[1]) for x in validos]
-    graf = (f'<section class="cd"><div class="cab"><h2>Taxa ao longo do tempo</h2>{gs.seletor_periodo()}</div>'
-            f'<p class="sm">Taxa de compra (ou de venda, quando o título não estava à venda), % ao ano{" acima do IPCA" if "IPCA" in t["tipo"] else ""}.</p>'
-            f'{gs.graficos_periodo(pts, f"Taxa do {nome}", "Taxa (% ao ano)")}</section>') if len(pts) > 2 else ""
+    if "Selic" in t["tipo"]:
+        # No Selic a taxa fica perto de zero (Selic + 0,0x%) e varia de 0,01 em 0,01: num eixo automático, cada arredondamento
+        # vira um "V". O que mostra o rendimento é o preço, que sobe todo dia útil com a Selic.
+        pts = [(x[0], x[3] if x[3] else x[4]) for x in h if (x[3] or x[4])]
+        graf = (f'<section class="cd"><div class="cab"><h2>Preço do título ao longo do tempo</h2>{gs.seletor_periodo()}</div>'
+                f'<p class="sm">Preço de compra (ou de venda, quando o título não estava à venda), em reais. No Tesouro Selic a taxa fica perto de zero '
+                f'(é somada à Selic), então o que mostra o rendimento é o preço, que sobe a cada dia útil.</p>'
+                f'{gs.graficos_periodo(pts, f"Preço do {nome}", "Preço (R$)")}</section>') if len(pts) > 2 else ""
+    else:
+        pts = [(x[0], x[1]) for x in validos]
+        graf = (f'<section class="cd"><div class="cab"><h2>Taxa ao longo do tempo</h2>{gs.seletor_periodo()}</div>'
+                f'<p class="sm">Taxa de compra (ou de venda, quando o título não estava à venda), % ao ano{" acima do IPCA" if "IPCA" in t["tipo"] else ""}.</p>'
+                f'{gs.graficos_periodo(pts, f"Taxa do {nome}", "Taxa (% ao ano)")}{nota_eleicao(pts)}</section>') if len(pts) > 2 else ""
     sim = simulacao(B, t)
     bsim = ""
     if sim:
@@ -265,7 +283,7 @@ def pg_lista(B) -> str:
         t = min(cs, key=lambda x: abs((dt.date.fromisoformat(x["venc"]) - dt.date.fromisoformat(base or x["venc"])).days / 365 - alvo))
         pts = [(x[0], x[1]) for x in t["h"] if x[1] is not None and x[1] > -5]
         graf += (f'<section class="cd"><div class="cab"><h2>{esc(nome_tit(t))}</h2>{gs.seletor_periodo()}</div><p class="sm">Taxa de compra, % ao ano'
-                 f'{" acima do IPCA" if "IPCA" in tipo else ""}. <a href="{url(t)}">Ver o título</a></p>{gs.graficos_periodo(pts, f"Taxa do {nome_tit(t)}", "Taxa (% ao ano)")}</section>')
+                 f'{" acima do IPCA" if "IPCA" in tipo else ""}. <a href="{url(t)}">Ver o título</a></p>{gs.graficos_periodo(pts, f"Taxa do {nome_tit(t)}", "Taxa (% ao ano)")}{nota_eleicao(pts)}</section>')
     corpo = (f'<section class="cd hero"><div><p class="eyebrow">Tesouro Direto</p><h1>Tesouro Direto hoje: taxas e preços de todos os títulos</h1>'
              f'<p class="lede">{len(ts)} títulos à venda, com as taxas de {data_br(base)}. Toque num título para ver o histórico da taxa, se ela está alta ou baixa '
              f'na história e quanto rende até o vencimento, já com IR e custódia.</p>{inds}'
