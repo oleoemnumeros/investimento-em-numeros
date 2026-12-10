@@ -629,7 +629,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     except Exception:  # noqa: BLE001
         pass
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/tesouro/", "Tesouro"), ("/debentures/", "Debêntures"), ("/opcoes/", "Opções"), ("/proventos/", "Dividendos"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/aprenda/", "Aprenda"), ("/sobre/", "Sobre")))
+                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/tesouro/", "Tesouro"), ("/debentures/", "Debêntures"), ("/opcoes/", "Opções"), ("/proventos/", "Dividendos"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/calculadoras/", "Calculadoras"), ("/aprenda/", "Aprenda"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
@@ -1342,6 +1342,85 @@ def calculadoras(B, tk, cnpj, ind, preco):
             f'<div class="g2 oper-g">{bazin}{graham}</div></section>')
 
 
+def dados_calc(B, acoes) -> dict:
+    """Números de cada ação para as calculadoras da /calculadoras/: [preço, dividendos médios 5 anos, LPA, VPA, unit?]."""
+    out = {}
+    for tk in acoes:
+        try:
+            ult = B.ultimo(tk)
+            preco = ult[4] if ult else None
+            if not preco:
+                continue
+            cnpj = B.tk_emp[tk]
+            _, _, media5, lpa, vpa, n = entradas_calc(B, tk, cnpj, indicadores(B, cnpj, B.ult_pregao), preco)
+            if media5 is None and (lpa is None or vpa is None):
+                continue
+            out[tk] = [round(preco, 2), round(media5, 4) if media5 else None, round(lpa, 2) if lpa is not None else None,
+                       round(vpa, 2) if vpa is not None else None, 1 if n and n > 1 else 0, B.emp[cnpj]["nome"]]
+        except Exception:  # noqa: BLE001  (uma ação com dado faltando não derruba a página)
+            continue
+    return out
+
+
+def pg_calculadoras(B, dc: dict) -> str:
+    """Hub das calculadoras: Bazin e Graham com o código da ação (números preenchidos e editáveis) e links para os simuladores."""
+    pad = next((tk for tk in ("PETR4", "ITUB4", "BBAS3", "VALE3") if tk in dc and dc[tk][1] and dc[tk][2] and dc[tk][3]), None) or next(iter(dc), None)
+    pr, d5, lpa, vpa, unit, _ = dc.get(pad) or [None] * 6
+    v = lambda x, c=2: "" if x is None else nf(x, c).replace(".", "")
+    nome = esc(B.emp[B.tk_emp[pad]]["nome"]) if pad else ""
+    opc = "".join(f'<option value="{tk}">' for tk in sorted(dc))
+    def res(val):
+        if val is None or not pr:
+            return "–", "–", ""
+        m = (val / pr - 1) * 100
+        return brl(val), f'{"+" if m > 0 else "−" if m < 0 else ""}{nf(abs(m), 1)}%', ("up" if m > 0 else "dn" if m < 0 else "")
+    bz = res(d5 / 0.06 if d5 else None)
+    gr = res(math.sqrt(22.5 * lpa * vpa) if lpa and vpa and lpa > 0 and vpa > 0 else None)
+    campo_preco = f'<label>Preço da ação (R$)<input inputmode="decimal" data-c="preco" data-k="0" value="{v(pr)}"></label>'
+    bazin = (f'<div class="calc" data-calc="bazin" data-preco="{pr or 0}"><h3>Fórmula de Bazin</h3>'
+             f'<p class="formula">dividendos médios por ano ÷ taxa mínima desejada</p>'
+             f'<div class="calc-in">{campo_preco}<label>Dividendos + JCP médios por ação (R$)<input inputmode="decimal" data-c="d" data-k="1" value="{v(d5, 4)}"></label>'
+             f'<label>Taxa (% ao ano)<input inputmode="decimal" data-c="t" value="6"></label></div>'
+             f'<p class="calc-res">Resultado da fórmula: <strong data-r="v">{bz[0]}</strong></p>'
+             f'<p class="calc-res">Diferença para o preço: <strong data-r="m" class="{bz[2]}">{bz[1]}</strong></p>'
+             f'<p class="sm">Preço máximo para que os dividendos médios dos últimos 5 anos rendam a taxa escolhida. Décio Bazin usava 6% ao ano.</p></div>')
+    graham = (f'<div class="calc" data-calc="graham" data-preco="{pr or 0}"><h3>Fórmula de Graham</h3>'
+              f'<p class="formula">√(fator × LPA × VPA)</p>'
+              f'<div class="calc-in">{campo_preco}<label>LPA, lucro por ação em 12 meses (R$)<input inputmode="decimal" data-c="l" data-k="2" value="{v(lpa)}"></label>'
+              f'<label>VPA, patrimônio por ação (R$)<input inputmode="decimal" data-c="p" data-k="3" value="{v(vpa)}"></label>'
+              f'<label>Fator (15 × 1,5)<input inputmode="decimal" data-c="f" value="22,5"></label></div>'
+              f'<p class="calc-res">Resultado da fórmula: <strong data-r="v">{gr[0] if gr[0] != "–" else "não se aplica (LPA ou VPA ≤ 0)"}</strong></p>'
+              f'<p class="calc-res">Diferença para o preço: <strong data-r="m" class="{gr[2]}">{gr[1]}</strong></p>'
+              f'<p class="sm">Valor de referência de Benjamin Graham para ações com P/L de até 15 e P/VP de até 1,5. Não funciona com prejuízo ou patrimônio negativo.</p></div>')
+    ferr = [("/tesouro/simulador/", "Simulador de renda fixa", "Quanto o dinheiro vira no Tesouro Direto, em CDB, LCI, LCA e na poupança, já descontado o imposto."),
+            ("/opcoes/simulador/", "Simulador de opções", "Monte uma operação com opções e veja o resultado no vencimento, o ponto de empate e a perda máxima."),
+            ("/rankings/maior-diferenca-graham/", "Ranking da fórmula de Graham", "As ações com o preço mais abaixo do resultado da fórmula, calculado todo dia."),
+            ("/carteira/", "Minha carteira", "Acompanhe as suas ações, fundos e títulos, com a variação do dia e os proventos."),
+            ("/filtro/", "Filtro de ações", "Filtre as ações por P/L, P/VP, dividend yield, ROE e outros indicadores.")]
+    lista = "".join(f'<li><a href="{h}"><strong>{t}</strong></a><span class="sm">{d}</span></li>' for h, t, d in ferr)
+    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Calculadoras</p><h1>Calculadoras de investimento: Bazin, Graham e renda fixa</h1>'
+             f'<p class="lede">Digite o código de uma ação e as fórmulas de Bazin e de Graham vêm preenchidas com os números públicos dela: preço de fechamento da B3, '
+             f'dividendos dos últimos 5 anos, lucro e patrimônio dos balanços na CVM. Todos os campos podem ser editados.</p></div></section>'
+             f'<section class="cd"><h2>Bazin e Graham</h2><div class="calc-sel" id="calc-sel" data-indice="/dados/calc.json">'
+             f'<label>Código da ação<input id="calc-tk" list="calc-lista" value="{pad or ""}" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
+             f'<datalist id="calc-lista">{opc}</datalist><p class="sm" id="calc-nome">{f"{pad}: {nome}, fechamento de {data_br(B.ult_pregao)}" if pad else ""}</p></div>'
+             f'<div class="g2 oper-g">{bazin}{graham}</div>'
+             f'<p class="sm">São contas, não opinião: o resultado muda muito com as premissas e <strong>não é preço-alvo nem recomendação de investimento</strong>. '
+             f'Diferença positiva = resultado da fórmula acima do preço atual. Cada ação também tem as duas calculadoras na própria página.</p></section>'
+             f'<section class="cd"><h2>Outras ferramentas</h2><ul class="mini calc-lista">{lista}</ul></section>'
+             f'<section class="cd texto"><h2>Como as fórmulas funcionam</h2>'
+             f'<p><strong>Bazin.</strong> Divide os dividendos e juros sobre capital próprio pagos por ano pela taxa mínima que o investidor quer receber. '
+             f'Com dividendos médios de R$ 3 por ação e taxa de 6%, o resultado é R$ 50: acima desse preço, os dividendos passados renderiam menos de 6% ao ano. '
+             f'A conta olha para trás e supõe que a empresa vai continuar pagando o mesmo.</p>'
+             f'<p><strong>Graham.</strong> Multiplica o lucro por ação (LPA) pelo patrimônio por ação (VPA) e por 22,5, e tira a raiz quadrada. O 22,5 vem de 15 × 1,5: '
+             f'os limites de P/L e P/VP que Benjamin Graham considerava razoáveis. A fórmula favorece empresas com lucro e patrimônio altos em relação ao preço, como bancos, '
+             f'e ignora dívida, crescimento e a qualidade do lucro.</p>'
+             f'<p class="sm">Fontes: cotações e proventos da B3; lucro e patrimônio dos balanços entregues à CVM. Números atualizados todo dia depois do fechamento do pregão.</p></section>')
+    return pagina(B, "/calculadoras/", "Calculadoras de investimento: fórmula de Bazin, fórmula de Graham e renda fixa",
+                  "Calcule a fórmula de Bazin e a de Graham de qualquer ação da B3, com os números já preenchidos, e simule Tesouro Direto, CDB, LCI e opções.",
+                  corpo, "/calculadoras/")
+
+
 def sobre_empresa(B, tk, cnpj):
     """Bloco recolhido: resumo editorial (empresas do Ibovespa) e ficha com dados oficiais da CVM."""
     e = B.emp[cnpj]
@@ -1744,7 +1823,7 @@ def blocos_mercados(B: Base, bdrs, fiis, etfs, tds) -> str:
                 ref.append(min(cs, key=lambda t: abs((dt.date.fromisoformat(t["venc"]) - base).days / 365 - anos)))
         li = "".join(f'<li><a href="{gt.url(t)}"><strong>{esc(gt.nome_tit(t))}</strong></a><span><strong>{gt.fmt_taxa(t, t["h"][-1][1])}</strong></span></li>' for t in ref)
         td = (f'<section class="cd"><h2>Tesouro Direto</h2><p class="sm">Taxa de compra de {data_br(base.isoformat())}, ao ano.</p>'
-              f'<ul class="mini">{li}</ul><p class="sm"><a href="/tesouro/">Todos os títulos</a> · <a href="/tesouro/simulador/">Simulador de renda fixa →</a></p></section>')
+              f'<ul class="mini">{li}</ul><p class="sm"><a href="/tesouro/">Todos os títulos</a> · <a href="/tesouro/simulador/">Simulador de renda fixa →</a> · <a href="/calculadoras/">Calculadoras de Bazin e Graham →</a></p></section>')
     # proventos da semana: data-com que ainda vem (quem comprar até lá recebe) e pagamentos dos próximos 7 dias
     hoje = B.ult_pregao
     fim = (dt.date.fromisoformat(hoje) + dt.timedelta(days=7)).isoformat()
@@ -2318,6 +2397,11 @@ def gerar(saida: Path) -> int:
     paginas = ["/", "/acionistas/", "/proventos/", "/sobre/"]
     escrever(saida, "/acoes/", pg_todas(B, acoes))
     paginas.append("/acoes/")
+    dc = dados_calc(B, acoes)
+    if dc:
+        escrever(saida, "/calculadoras/", pg_calculadoras(B, dc))
+        escrever(saida, "/dados/calc.json", json.dumps(dc, separators=(",", ":")))
+        paginas.append("/calculadoras/")
     escrever(saida, "/filtro/", pg_filtro(B, acoes))
     escrever(saida, "/dados/filtro.json", dados_filtro(B, acoes))
     paginas.append("/filtro/")

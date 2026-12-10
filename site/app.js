@@ -31,16 +31,28 @@
     var get=function(k){var i=c.querySelector('[data-c="'+k+'"]');return i?numBR(i.value):null};
     function calc(){
       var v=null;
+      var pc=get('preco');if(pc!==null)preco=pc;   // na /calculadoras/ o preço também é um campo
       if(tipo==='bazin'){var d=get('d'),t=get('t');if(d!==null&&t)v=d/(t/100)}
       else{var l=get('l'),p=get('p'),f=get('f');if(l>0&&p>0&&f>0)v=Math.sqrt(f*l*p)}
       var rv=c.querySelector('[data-r="v"]'),rm=c.querySelector('[data-r="m"]');
       if(v===null||!isFinite(v)){rv.textContent=tipo==='graham'?'não se aplica (LPA ou VPA ≤ 0)':'–';rm.textContent='–';rm.className='';return}
+      if(!(preco>0)){rv.textContent=brl(v);rm.textContent='–';rm.className='';return}
       var m=(v/preco-1)*100;rv.textContent=brl(v);
       rm.textContent=(m>0?'+':m<0?'−':'')+Math.abs(m).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
       rm.className=m>0?'up':m<0?'dn':'';
     }
     c.querySelectorAll('input').forEach(function(i){i.addEventListener('input',calc)});calc();
   });
+  // /calculadoras/: o código da ação preenche preço, dividendos, LPA e VPA (campos com data-k = posição no calc.json)
+  var csel=document.getElementById('calc-sel');
+  if(csel){var ctk=document.getElementById('calc-tk'),cnm=document.getElementById('calc-nome'),cdados=null;
+    var cfmt=function(v,c){return v===null||v===undefined?'':v.toLocaleString('pt-BR',{minimumFractionDigits:c,maximumFractionDigits:c,useGrouping:false})};
+    var caplica=function(){var t=(ctk.value||'').trim().toUpperCase(),x=cdados&&cdados[t];
+      if(!x){if(t.length>=5)cnm.textContent='Código não encontrado entre as ações com números para as fórmulas.';return}
+      document.querySelectorAll('[data-calc] input[data-k]').forEach(function(i){var k=+i.getAttribute('data-k');i.value=cfmt(x[k],k===1?4:2);i.dispatchEvent(new Event('input'))});
+      cnm.textContent=t+': '+x[5]+(x[4]?' (números por unit)':'')+(x[1]===null?' · sem 5 anos de proventos para Bazin':'')+(x[2]===null||x[3]===null?' · sem LPA ou VPA para Graham':'')};
+    ctk.addEventListener('input',function(){if(cdados){caplica();return}
+      fetch(csel.getAttribute('data-indice')).then(function(r){return r.json()}).then(function(d){cdados=d;caplica()})});}
   // botão "Compartilhar" nas páginas de cada papel: menu do celular (WhatsApp, Telegram...) ou, no computador, WhatsApp e copiar link
   document.querySelectorAll('.acoes-btn').forEach(function(cx){
     var b=document.createElement('button');b.type='button';b.className='btn sec-c';b.textContent='Compartilhar';

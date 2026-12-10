@@ -109,6 +109,8 @@ svg.graf{max-height:380px}
 .calc-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .calc-in label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 .calc-in input{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--linha);border-radius:8px;color:var(--navy);min-width:0}
+.calc-sel{max-width:320px;margin-bottom:12px}.calc-sel label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}.calc-sel input{font:inherit;font-size:18px;font-weight:600;text-transform:uppercase;padding:8px 10px;border:1px solid var(--linha);border-radius:8px;color:var(--navy)}
+.calc-lista li{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .calc-res{margin:10px 0 0;font-size:15px}.calc-res strong{font-size:18px}.calc-res .up{color:var(--up)}.calc-res .dn{color:var(--dn)}
 details.sobre summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 details.sobre summary::-webkit-details-marker{display:none}
