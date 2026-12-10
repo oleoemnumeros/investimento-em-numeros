@@ -13,6 +13,7 @@ h2{font-size:21px;margin-bottom:2px}
 .topo nav{display:flex;flex-wrap:wrap;gap:2px}
 .topo nav a{color:#c9d6e2;text-decoration:none;padding:10px 12px;border-radius:8px}
 .topo nav a[aria-current]{background:#1d3247;color:#fff}
+@media (max-width:759px){.topo nav{flex:1 1 100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.topo nav::-webkit-scrollbar{display:none}.topo nav a{white-space:nowrap;flex:0 0 auto}}
 .busca{position:relative;flex:1 1 220px;max-width:340px}
 .busca input{width:100%;min-height:44px;border:0;border-radius:8px;background:#1d3247;color:#fff;font:inherit;padding:0 12px}
 .busca input::placeholder{color:#a9bccd}

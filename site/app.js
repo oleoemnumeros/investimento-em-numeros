@@ -1,4 +1,6 @@
 (function(){
+  // menu no celular: rola até a seção atual
+  var navA=document.querySelector(".topo nav [aria-current]");if(navA&&navA.parentNode.scrollWidth>navA.parentNode.clientWidth){navA.parentNode.scrollLeft=navA.offsetLeft-navA.parentNode.offsetLeft-16}
   // período do gráfico
   document.querySelectorAll('[data-per]').forEach(function(b){b.addEventListener('click',function(){
     var cd=b.closest('.cd');cd.querySelectorAll('[data-per]').forEach(function(x){x.classList.toggle('on',x===b)});

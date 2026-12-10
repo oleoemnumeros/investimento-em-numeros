@@ -589,7 +589,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "36"
+CSS_V = "37"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
@@ -629,7 +629,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     except Exception:  # noqa: BLE001
         pass
     nav = "".join(f'<a href="{u}"{" aria-current=\"page\"" if ativo == u else ""}>{n}</a>' for u, n in
-                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/tesouro/", "Tesouro"), ("/debentures/", "Debêntures"), ("/opcoes/", "Opções"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/aprenda/", "Aprenda"), ("/sobre/", "Sobre")))
+                  (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/tesouro/", "Tesouro"), ("/debentures/", "Debêntures"), ("/opcoes/", "Opções"), ("/proventos/", "Dividendos"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/aprenda/", "Aprenda"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
@@ -1768,16 +1768,17 @@ def blocos_mercados(B: Base, bdrs, fiis, etfs, tds) -> str:
         itens = sorted(sorted(itens, key=lambda i: i[1])[:8])   # os 8 mais negociados, em ordem de data
         return "".join(f'<li><a href="{u}"><strong>{t}</strong></a><span class="sm">{rot} {data_br(d)[:5]}</span><span>R$ {nf(x["valor"], 4 if x["valor"] < 0.1 else 2)}</span></li>'
                        for d, _, t, x, u in itens)
-    pv = ""
+    pv = '<section class="cd"><div class="cab"><h2>Proventos desta semana</h2><a class="ir" href="/proventos/">Agenda de dividendos →</a></div>'
+    if not com and not pag:
+        pv += '<p class="sm">Nenhuma data-com ou pagamento de provento nos próximos 7 dias.</p>'
     if com or pag:
-        pv = '<section class="cd"><h2>Proventos desta semana</h2>'
         if com:
             pv += (f'<p class="sm">Data-com nos próximos 7 dias ({len(com)}): quem tiver o papel no fim do pregão da data-com recebe.</p>'
                    f'<ul class="mini">{lista_prov(com, "data-com")}</ul>')
         if pag:
             pv += (f'<p class="sm">Pagamentos nos próximos 7 dias ({len(pag)}), dos papéis mais negociados. Valor bruto por ação ou cota.</p>'
                    f'<ul class="mini">{lista_prov(pag, "paga")}</ul>')
-        pv += '<p class="sm"><a href="/proventos/">Proventos das ações</a> · <a href="/fiis/agenda/">Agenda dos FIIs →</a></p></section>'
+    pv += '<p class="sm"><a href="/proventos/">Agenda de dividendos das ações</a> · <a href="/fiis/agenda/">Agenda dos FIIs →</a></p></section>'
     # debêntures: as mais negociadas no mês, com a taxa indicativa da ANBIMA
     deb = ""
     import gerar_debentures as gd
@@ -2241,22 +2242,31 @@ def pg_ibovespa(B: Base, acoes: list) -> str:
 
 
 def pg_proventos(B: Base, acoes: list) -> str:
-    hoje = B.ult_pregao
-    prox, rec = [], []
+    # hoje no horário de Brasília: data-com ou pagamento de ontem já não é "próximo", mesmo antes do pregão de hoje fechar
+    hoje = max(B.ult_pregao, (dt.datetime.utcnow() - dt.timedelta(hours=3)).date().isoformat())
+    prox, rec, pags = [], [], []
     for tk in acoes:
         for x in B.proventos(tk):
             if x["com"] >= hoje:
                 prox.append((x["com"], tk, x))
             elif x["com"] >= (dt.date.fromisoformat(hoje) - dt.timedelta(days=30)).isoformat():
                 rec.append((x["com"], tk, x))
+            if x["com"] < hoje and x.get("pag") and x["pag"] >= hoje:   # data-com já passou, pagamento ainda vem: quem tinha a ação recebe
+                pags.append((x["pag"], tk, x))
+    linha_p = lambda d, tk, x: (f'<tr><td><a href="/acoes/{tk.lower()}/">{tk}</a></td><td>{esc(tipo_prov(x["tipo"]))}</td><td>{data_br(x["pag"])}</td>'
+                                f'<td>{data_br(x["com"])}</td><td>{nf(x["valor"], 4)}</td></tr>')
+    cab_p = "<thead><tr><th>Ação</th><th>Tipo</th><th>Pagamento</th><th>Data-com</th><th>R$/ação</th></tr></thead>"
     linha = lambda c, tk, x: (f'<tr><td><a href="/acoes/{tk.lower()}/">{tk}</a></td><td>{esc(tipo_prov(x["tipo"]))}</td><td>{data_br(x["com"])}</td>'
                               f'<td>{data_br(x["pag"]) or "a definir"}</td><td>{nf(x["valor"], 4)}</td></tr>')
     cab = "<thead><tr><th>Ação</th><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead>"
-    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Proventos</p><h1>Dividendos e JCP</h1><p class="lede">Datas-com à frente e proventos anunciados nos últimos 30 dias. Fonte: B3.</p></div></section>'
-             + (f'<section class="cd"><h2>Próximas datas-com</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(prox, key=lambda p: (p[0], p[1])))}</tbody></table></div></section>' if prox else "")
+    corpo = (f'<section class="cd hero"><div><p class="eyebrow">Proventos</p><h1>Agenda de dividendos e JCP</h1><p class="lede">Datas-com à frente, pagamentos marcados e proventos anunciados nos últimos 30 dias, de todas as ações da B3. '
+             f'Para receber, é preciso ter a ação no fim do pregão da data-com; o dinheiro cai na data de pagamento. Fonte: B3.</p></div></section>'
+             + (f'<section class="cd"><h2>Próximas datas-com</h2><p class="sm">Quem comprar até a data-com (inclusive) recebe o provento.</p><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(prox, key=lambda p: (p[0], p[1])))}</tbody></table></div></section>' if prox else
+                '<section class="cd"><h2>Próximas datas-com</h2><p class="sm">Nenhuma data-com à frente na base da B3 hoje. As empresas costumam anunciar o provento poucos dias antes da data-com; a agenda é atualizada ao longo do dia.</p></section>')
+             + (f'<section class="cd"><h2>Próximos pagamentos</h2><p class="sm">Proventos com a data-com já passada e o pagamento marcado: recebe quem tinha a ação na data-com.</p><div class="tw"><table class="tb">{cab_p}<tbody>{"".join(linha_p(*p) for p in sorted(pags, key=lambda p: (p[0], p[1])))}</tbody></table></div></section>' if pags else "")
              + (f'<section class="cd"><h2>Últimos 30 dias</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(rec, key=lambda p: (p[0], p[1]), reverse=True))}</tbody></table></div></section>' if rec else "")
-             + ("" if prox or rec else '<section class="cd"><p>Nenhum provento com data-com à frente ou anunciado nos últimos 30 dias.</p></section>'))
-    return pagina(B, "/proventos/", "Dividendos e JCP: próximas datas-com", "Próximas datas-com e proventos recentes de todas as ações da B3.", corpo, "/proventos/")
+             )
+    return pagina(B, "/proventos/", "Agenda de dividendos e JCP: datas-com e pagamentos das ações", "Agenda de dividendos e JCP das ações da B3: próximas datas-com, pagamentos marcados e proventos anunciados nos últimos 30 dias, atualizada todo dia.", corpo, "/proventos/")
 
 
 def pg_sobre(B: Base) -> str:
