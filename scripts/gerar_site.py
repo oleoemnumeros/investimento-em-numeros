@@ -729,6 +729,14 @@ def abas_tipo(caminho: str) -> str:
     return f'<nav class="abas-tipo" aria-label="{rot} ações, FIIs ou BDRs">{"".join(itens)}</nav>'
 
 
+def fora_do_google(caminho: str) -> bool:
+    """Páginas de cada debênture e das opções de cada ativo: ficam no site, mas com noindex e fora do sitemap (11/12/2026).
+    Eram ~1.300 páginas do mesmo molde, com zero clique; o Comex caiu na atualização de spam do Google de 8-9/12/2026 por
+    conteúdo em escala. Os índices (/debentures/, /debentures/isentas/, /opcoes/, simulador...) continuam no Google.
+    Endereço individual = tem dígito no código (aegpa0, petr4); os índices são palavras."""
+    return bool(re.fullmatch(r"/(debentures|opcoes)/[a-z0-9-]*\d[a-z0-9-]*/", caminho))
+
+
 def pagina(B, caminho, titulo, desc, corpo, ativo=""):
     abas = abas_tipo(caminho)
     if abas and caminho in ("/fiis/", "/fiagros/", "/fi-infra/"):
@@ -746,7 +754,7 @@ def pagina(B, caminho, titulo, desc, corpo, ativo=""):
                   (("/", "Ações"), ("/bdrs/", "BDRs"), ("/fiis/", "Fundos"), ("/etfs/", "ETFs"), ("/tesouro/", "Tesouro"), ("/debentures/", "Debêntures"), ("/opcoes/", "Opções"), ("/proventos/", "Dividendos"), ("/filtro/", "Filtro"), ("/rankings/", "Rankings"), ("/carteira/", "Carteira"), ("/calculadoras/", "Calculadoras"), ("/aprenda/", "Aprenda"), ("/sobre/", "Sobre")))
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">
+<title>{esc(titulo)} | {NOME}</title><meta name="description" content="{esc(desc)}">{'<meta name="robots" content="noindex, follow">' if fora_do_google(caminho) else ""}
 <link rel="canonical" href="{BASE}{caminho}"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/estilo.css?v={CSS_V}"><script src="/app.js?v={CSS_V}" defer></script>{GOAT}</head>
 <body><header class="topo"><div class="w topo-in">
@@ -2564,7 +2572,7 @@ def gerar(saida: Path) -> int:
     escrever(saida, "/busca.json", json.dumps(busca, ensure_ascii=False, separators=(",", ":")))
     hoje = dt.date.today().isoformat()
     escrever(saida, "/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-             + "".join(f"<url><loc>{BASE}{p}</loc><lastmod>{hoje}</lastmod></url>" for p in paginas) + "</urlset>")
+             + "".join(f"<url><loc>{BASE}{p}</loc><lastmod>{hoje}</lastmod></url>" for p in paginas if not fora_do_google(p)) + "</urlset>")
     escrever(saida, "/robots.txt", f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n")
     if not PREFIXO:
         escrever(saida, "/CNAME", BASE.split("//")[1] + "\n")
