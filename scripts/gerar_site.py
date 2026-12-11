@@ -486,6 +486,120 @@ def escala_acoes(B: Base, cnpj: str, ac: dict | None):
     return ac
 
 
+EVENTOS_ACOES = {"BONIFICACAO": "Bonificação em ações", "DESDOBRAMENTO": "Desdobramento", "GRUPAMENTO": "Grupamento"}
+
+
+def serie_acoes(B: Base, cnpj: str) -> list:
+    """[(fim do trimestre, total de ações, ações em tesouraria)] dos ITR/DFP, em unidades. Cada trimestre é corrigido
+    à parte quando veio em milhares (régua: total da B3 hoje, ou o último trimestre se a B3 não tiver o dado)."""
+    ac = (B.bal.get(cnpj) or {}).get("acoes") or {}
+    pts = [(d, x.get("on", 0) + x.get("pn", 0), x.get("on_tes", 0) + x.get("pn_tes", 0)) for d, x in sorted(ac.items())]
+    pts = [p for p in pts if p[1] > 0]
+    if len(pts) < 2:
+        return []
+    ref = None
+    for t in B.emp[cnpj]["tickers"]:
+        ref = num_br((B.prov.get(t["ticker"][:4]) or {}).get("acoes_totais"))
+        if ref:
+            break
+    ref = ref or pts[-1][1]
+    out = []
+    for d, tot, tes in pts:
+        m = 1000 if 300 < ref / tot < 3000 else 1
+        out.append((d, tot * m, tes * m))
+    if not (1 / 300 < ref / out[-1][1] < 300) or any(not (1 / 300 < out[i][1] / out[i - 1][1] < 300) for i in range(1, len(out))):
+        return []   # escala que a régua não resolve: melhor não mostrar do que mostrar um degrau falso
+    return out
+
+
+def eventos_acoes(B: Base, cnpj: str) -> list:
+    """Bonificações, desdobramentos e grupamentos da B3: [(data-com ISO, tipo)]."""
+    out = set()
+    for t in B.emp[cnpj]["tickers"]:
+        for x in (B.prov.get(t["ticker"][:4]) or {}).get("acoes") or []:
+            tipo = EVENTOS_ACOES.get((x.get("tipo") or "").upper())
+            if tipo and x.get("com") and "/" in x["com"]:
+                d, mm, a = x["com"].split("/")
+                out.add((f"{a}-{mm}-{d}", tipo))
+    return sorted(out)
+
+
+def qtd_acoes(v: float, de: bool = False) -> str:
+    """'12,89 bilhões', '155,8 milhões', '295.669'; com de=True: '... de ações' ou '70 ações'."""
+    if v >= 1e9:
+        t = f"{nf(v / 1e9, 2)} {'bilhão' if v < 2e9 else 'bilhões'}"
+    elif v >= 1e6:
+        t = f"{nf(v / 1e6, 1)} {'milhão' if v < 2e6 else 'milhões'}"
+    else:
+        return nf(v, 0) + (" ações" if de else "")
+    return t + (" de ações" if de else "")
+
+
+def secao_acoes_tesouraria(B: Base, tk: str, cnpj: str) -> str:
+    """Quantidade total de ações e ações em tesouraria trimestre a trimestre: recompra, cancelamento, emissão, bonificação."""
+    sr = serie_acoes(B, cnpj)
+    if not sr:
+        return ""
+    ev = eventos_acoes(B, cnpj)
+    tem_tes = any(t for _, _, t in sr)
+    escala = 1e9 if sr[-1][1] >= 1e9 else 1e6
+    unid = "bilhões de ações" if escala == 1e9 else "milhões de ações"
+    # pontos no 1º dia do mês seguinte ao fim do trimestre: o eixo marca os anos em janeiro (31/12 → 01/01)
+    prox = lambda d: (dt.date.fromisoformat(d) + dt.timedelta(days=1)).isoformat()
+    g1 = svg_linha([(prox(d), t / escala) for d, t, _ in sr], f"Total de ações de {tk}, trimestre a trimestre", titulo_y=f"Total ({unid})", titulo_x="Fim do trimestre", cor="#1F4E79")
+    g2 = ""
+    if tem_tes:
+        et = 1e6 if max(t for _, _, t in sr) >= 1e6 else 1e3
+        g2 = svg_linha([(prox(d), t / et) for d, _, t in sr], f"Ações de {tk} em tesouraria, trimestre a trimestre",
+                       titulo_y=f"Tesouraria ({'milhões' if et == 1e6 else 'mil'} de ações)", titulo_x="Fim do trimestre", cor="#b26b00")
+    linhas = []
+    for (d0, t0, s0), (d1, t1, s1) in zip(sr, sr[1:]):
+        dT, dS = t1 - t0, s1 - s0
+        ruido = t0 * 1e-5   # diferenças de arredondamento entre um formulário e outro
+        dT, dS = (0 if abs(dT) < ruido else dT), (0 if abs(dS) < ruido else dS)
+        if not dT and not dS:
+            continue
+        cancel_da_tes = dT < 0 and dS < 0 and abs(dS - dT) <= 0.05 * abs(dT)
+        o = []
+        evq = [tp for de, tp in ev if d0 < de <= d1]
+        if evq and dT and s0:
+            # desdobramento, grupamento e bonificação também mexem nas ações em tesouraria, na mesma proporção: isso não é recompra
+            dS = s1 - s0 * t1 / t0
+            dS = 0 if abs(dS) < ruido else dS
+        if evq and dT:
+            o.append(f'{" e ".join(sorted(set(evq)))}: {"+" if dT > 0 else "−"}{qtd_acoes(abs(dT), True)}')
+        elif dT < 0:
+            o.append(f"Cancelamento de {qtd_acoes(-dT, True)}" + (" que estavam em tesouraria" if cancel_da_tes else ""))
+        elif dT > 0:
+            o.append(f"Mais {qtd_acoes(dT, True)} (emissão ou bonificação)")
+        if dS > 0:
+            o.append(f"Tesouraria +{qtd_acoes(dS)} (recompra)")
+        elif dS < 0 and not cancel_da_tes:
+            o.append(f"Tesouraria −{qtd_acoes(-dS)} (cancelamento, venda ou entrega a executivos)")
+        linhas.append(f'<tr><td>{data_br(d1)}</td><td class="nm">{"; ".join(o)}</td><td>{qtd_acoes(t1)}</td><td>{qtd_acoes(s1) if s1 else "0"}</td></tr>')
+    tab = ""
+    if linhas:
+        lin = list(reversed(linhas))
+        vis, resto = lin[:8], lin[8:]
+        cabt = '<thead><tr><th>Trimestre</th><th class="nm">O que mudou</th><th>Total</th><th>Tesouraria</th></tr></thead>'
+        tab = f'<h3>O que mudou, trimestre a trimestre</h3><div class="tw"><table class="tb">{cabt}<tbody>{"".join(vis)}</tbody></table></div>'
+        if resto:
+            tab += f'<details><summary>Ver os {len(resto)} trimestres anteriores</summary><div class="tw"><table class="tb">{cabt}<tbody>{"".join(resto)}</tbody></table></div></details>'
+    d_ini, t_ini, _ = sr[0]
+    d_fim, t_fim, s_fim = sr[-1]
+    var = (t_fim / t_ini - 1) * 100
+    resumo = (f'Em {data_br(d_fim)}, a empresa tinha <strong>{qtd_acoes(t_fim, True)}</strong>'
+              + (f', das quais {qtd_acoes(s_fim)} em tesouraria ({pct(s_fim / t_fim * 100, 2)} do total)' if s_fim else ", nenhuma em tesouraria")
+              + f'. Desde {data_br(d_ini)}, o total {"caiu" if var < -0.05 else "subiu" if var > 0.05 else "ficou estável"}'
+              + (f' {nf(abs(var), 1)}%' if abs(var) > 0.05 else "") + ".")
+    return (f'<section class="cd"><h2>Quantidade de ações e ações em tesouraria</h2><p>{resumo}</p>'
+            f'<p class="sm">Ações em tesouraria são as que a própria empresa recomprou e guarda: sobem com a recompra e caem quando ela cancela, vende ou entrega as ações '
+            f'a executivos. O cancelamento reduz o total de ações, e cada acionista passa a ter uma fatia maior da empresa. Emissões e bonificações aumentam o total. '
+            f'Ações ON e PN somadas, no fim de cada trimestre; o eixo dos gráficos não começa em zero, para as mudanças aparecerem.</p>'
+            f'<div class="g2"><div>{g1}</div>{f"<div>{g2}</div>" if g2 else ""}</div>{tab}'
+            f'<p class="sm">Fonte: composição do capital nos formulários trimestrais (ITR) e anuais (DFP) entregues à CVM; bonificações, desdobramentos e grupamentos: B3.</p></section>')
+
+
 def valor_mercado(B: Base, cnpj: str, data: str, acoes: dict):
     """Soma por classe: preço da classe × ações em circulação da classe."""
     e = B.emp[cnpj]
@@ -1643,7 +1757,7 @@ def pg_acao(B: Base, tk: str) -> str:
 
     outros = [t["ticker"] for t in e["tickers"] if t["ticker"] != tk and B.serie(t["ticker"])]
     ohtml = (f'<p class="sm">Outras ações da empresa: ' + " · ".join(f'<a href="/acoes/{t.lower()}/">{t}</a>' for t in outros) + "</p>") if outros else ""
-    corpo = (f'<p class="sm migalha"><a href="/acoes/">Ações</a> › {esc(tk)}</p>{hero}{sobre_empresa(B, tk, cnpj)}<div class="g2">{graf}{indic}</div>{bloco_operacional(B, tk)}{hgraf}{calculadoras(B, tk, cnpj, ind, ult[4] if ult else None)}{duas}{dhtml}'
+    corpo = (f'<p class="sm migalha"><a href="/acoes/">Ações</a> › {esc(tk)}</p>{hero}{sobre_empresa(B, tk, cnpj)}<div class="g2">{graf}{indic}</div>{bloco_operacional(B, tk)}{hgraf}{calculadoras(B, tk, cnpj, ind, ult[4] if ult else None)}{duas}{dhtml}{secao_acoes_tesouraria(B, tk, cnpj)}'
              f'<div class="g2">{ahtml}{phtml}</div>{ohtml}')
     desc = (f"{tk} ({e['nome']}): cotação, P/L, P/VP, dividendos, fatos relevantes, resultados trimestrais e principais acionistas. Dados da B3 e da CVM.")
     return pagina(B, f"/acoes/{tk.lower()}/", f"{tk}: cotação, indicadores, dividendos e fatos relevantes", desc, corpo)
