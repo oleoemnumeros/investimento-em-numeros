@@ -2559,6 +2559,22 @@ def pg_proventos(B: Base, acoes: list) -> str:
     return pagina(B, "/proventos/", "Agenda de dividendos e JCP: datas-com e pagamentos das ações", "Agenda de dividendos e JCP das ações da B3: próximas datas-com, pagamentos marcados e proventos anunciados nos últimos 30 dias, atualizada todo dia.", corpo, "/proventos/")
 
 
+# Quem já citou o portal como fonte: (veículo, título da matéria, data AAAA-MM-DD, link). A mais recente primeiro.
+CITACOES = [
+    ("Mais ES", "Bolsa perde cerca de 3% na semana, inflação supera teto da meta e juros elevados desafiam a economia", "2026-12-11",
+     "https://maises.com.br/noticia/52131/bolsa-perde-cerca-de-3-na-semana-inflacao-supera-teto-da-meta-e-juros-elevados-desafiam-a-economia.html"),
+]
+
+
+def citado_por() -> str:
+    if not CITACOES:
+        return ""
+    itens = "".join(f'<li><strong>{esc(v)}</strong>: <a href="{esc(u)}" rel="noopener">{esc(t)}</a> ({data_br(d)})</li>'
+                    for v, t, d, u in sorted(CITACOES, key=lambda c: c[2], reverse=True))
+    return (f'<section class="cd"><h2>Citado por</h2><p class="sm">Veículos e sites que usaram dados do Investimento em Números como fonte.</p>'
+            f'<ul class="lista">{itens}</ul><p class="sm">Usou nossos dados? Escreva para oleoemnumeros@gmail.com que a gente coloca aqui.</p></section>')
+
+
 def pg_sobre(B: Base) -> str:
     corpo = ('<section class="cd hero"><div><p class="eyebrow">Sobre</p><h1>Como o site funciona</h1></div></section><section class="cd"><ul class="lista">'
              '<li><strong>Cotações:</strong> arquivo oficial de cotações da B3 (COTAHIST), atualizado a cada pregão. O gráfico é ajustado por desdobramentos e grupamentos.</li>'
@@ -2578,7 +2594,7 @@ def pg_sobre(B: Base) -> str:
              '<li><strong>Debêntures:</strong> taxa indicativa, PU, duration e NTN-B de referência do arquivo diário de Mercado Secundário de Debêntures da ANBIMA '
              '(guardamos um por dia, desde dezembro de 2026); características, negócios do mercado secundário e agenda de eventos do SND (debentures.com.br); '
              'público-alvo e agência de rating das ofertas da Resolução CVM 160. Isenção de IR = debênture incentivada (Lei 12.431) no cadastro do SND.</li>'
-             '<li>Não fazemos recomendação de investimento. Os dados são públicos e organizados automaticamente; confira sempre a fonte antes de decidir.</li></ul></section>')
+             '<li>Não fazemos recomendação de investimento. Os dados são públicos e organizados automaticamente; confira sempre a fonte antes de decidir.</li></ul></section>') + citado_por()
     return pagina(B, "/sobre/", "Como o site funciona", "Fontes e métodos do Investimento em Números.", corpo, "/sobre/")
 
 
