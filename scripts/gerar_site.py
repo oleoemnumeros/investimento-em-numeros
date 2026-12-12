@@ -535,6 +535,69 @@ def qtd_acoes(v: float, de: bool = False) -> str:
     return t + (" de ações" if de else "")
 
 
+COR_CIRC, COR_TES = "#1F4E79", "#e07b00"
+
+
+def svg_acoes_tesouraria(sr, tk, escala, w=640, h=320):
+    """Barras empilhadas por trimestre (em circulação + em tesouraria = total), as duas na mesma unidade e no mesmo eixo,
+    que começa em zero; a % em tesouraria vai numa linha com eixo próprio, à direita."""
+    unid = "bilhões" if escala == 1e9 else "milhões"
+    tem_tes = any(t for _, _, t in sr)
+    n = len(sr)
+    lo, hi, marcas, casas = escala_y(0, max(t for _, t, _ in sr) / escala, n=4, zero=True)
+    pcts = [s / t * 100 for _, t, s in sr]
+    PL, PR, PT, PB = 84, 76 if tem_tes else 12, 26, 58
+    larg = (w - PL - PR) / n
+    y = lambda v: PT + (h - PT - PB) * (1 - (v - lo) / (hi - lo))
+    g = ""
+    for v in marcas:
+        g += (f'<line x1="{PL}" y1="{y(v):.1f}" x2="{w - PR}" y2="{y(v):.1f}" stroke="#e3e9ef"/>'
+              f'<text x="{PL - 8}" y="{y(v) + 5:.1f}" text-anchor="end">{nf(v, casas) if v else "0"}</text>')
+    if tem_tes:
+        # eixo da % com marcas redondas, alinhadas com as linhas de grade do eixo da esquerda
+        K = len(marcas) - 1
+        ppasso = next(p for p in (0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50) if p * K >= max(pcts) * 1.03)
+        phi = ppasso * K
+        pmarcas = [ppasso * k for k in range(K + 1)]
+        pcasas = 0 if ppasso >= 1 else (1 if ppasso in (0.1, 0.2, 0.5) else 2)
+        yp = lambda v: PT + (h - PT - PB) * (1 - v / phi)
+        for m in pmarcas:
+            g += f'<text x="{w - PR + 8}" y="{yp(m) + 5:.1f}" text-anchor="start" style="fill:{COR_TES}">{nf(m, pcasas)}%</text>'
+    esp = max(larg * 0.22, 0.6)
+    datas = [(dt.date.fromisoformat(d) + dt.timedelta(days=1)).isoformat() for d, _, _ in sr]
+    for i, (d, t, s) in enumerate(sr):
+        x0 = PL + i * larg + esp / 2
+        lw = max(larg - esp, 0.8)
+        dica = (f"{data_br(d)}: {qtd_acoes(t, True)} no total; {qtd_acoes(s) if s else 'nenhuma'} em tesouraria"
+                + (f" ({pct(s / t * 100, 2)} do total)" if s else ""))
+        g += f'<g><title>{esc(dica)}</title>'
+        g += f'<rect x="{x0:.1f}" y="{y((t - s) / escala):.1f}" width="{lw:.1f}" height="{max(y(0) - y((t - s) / escala), 0.8):.1f}" fill="{COR_CIRC}"/>'
+        if s:
+            g += f'<rect x="{x0:.1f}" y="{y(t / escala):.1f}" width="{lw:.1f}" height="{max(y((t - s) / escala) - y(t / escala), 1.5):.1f}" fill="{COR_TES}"/>'
+        g += '</g>'
+    ult = -99
+    for i, rot in marcas_x(datas):
+        cx = PL + i * larg + larg / 2
+        if cx - ult < 60 or cx > w - PR - 16:
+            continue
+        ult = cx
+        g += f'<line x1="{cx:.1f}" y1="{h - PB}" x2="{cx:.1f}" y2="{h - PB + 5}" stroke="#c5d0da"/><text x="{cx:.1f}" y="{h - PB + 25}" text-anchor="middle">{rot}</text>'
+    if tem_tes:
+        cxs = [PL + i * larg + larg / 2 for i in range(n)]
+        tr = "".join(("L" if i else "M") + f"{cxs[i]:.1f} {yp(p):.1f}" for i, p in enumerate(pcts))
+        g += (f'<path d="{tr}" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" opacity=".85"/>'
+              f'<path d="{tr}" fill="none" stroke="{COR_TES}" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="5 3"/>'
+              f'<circle cx="{cxs[-1]:.1f}" cy="{yp(pcts[-1]):.1f}" r="4" fill="{COR_TES}" stroke="#fff" stroke-width="1.5"/>'
+              f'<text x="{cxs[-1]:.1f}" y="{yp(pcts[-1]) - 10:.1f}" text-anchor="end" style="fill:{COR_TES};font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round">{pct(pcts[-1], 2)}</text>')
+        cy = PT + (h - PT - PB) / 2
+        g += f'<text class="tit-eixo" x="{w - 10}" y="{cy:.1f}" text-anchor="middle" transform="rotate(90 {w - 10} {cy:.1f})" style="fill:{COR_TES}">% em tesouraria</text>'
+    g += titulos_eixos(w, h, PL, PR, PT, PB, f"Ações ({unid})", "Fim do trimestre")
+    leg = (f'<p class="leg-graf"><span><i style="background:{COR_CIRC};height:10px;width:10px"></i>Em circulação</span>'
+           + (f'<span><i style="background:{COR_TES};height:10px;width:10px"></i>Em tesouraria</span>'
+              f'<span><i style="background:{COR_TES}"></i>% do total em tesouraria (eixo da direita)</span>' if tem_tes else "") + '</p>')
+    return (leg + f'<svg class="graf" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(f"Ações de {tk} trimestre a trimestre, em {unid} de ações: total, em tesouraria e % em tesouraria")}">{g}</svg>')
+
+
 def secao_acoes_tesouraria(B: Base, tk: str, cnpj: str) -> str:
     """Quantidade total de ações e ações em tesouraria trimestre a trimestre: recompra, cancelamento, emissão, bonificação."""
     sr = serie_acoes(B, cnpj)
@@ -542,16 +605,8 @@ def secao_acoes_tesouraria(B: Base, tk: str, cnpj: str) -> str:
         return ""
     ev = eventos_acoes(B, cnpj)
     tem_tes = any(t for _, _, t in sr)
-    escala = 1e9 if sr[-1][1] >= 1e9 else 1e6
-    unid = "bilhões de ações" if escala == 1e9 else "milhões de ações"
-    # pontos no 1º dia do mês seguinte ao fim do trimestre: o eixo marca os anos em janeiro (31/12 → 01/01)
-    prox = lambda d: (dt.date.fromisoformat(d) + dt.timedelta(days=1)).isoformat()
-    g1 = svg_linha([(prox(d), t / escala) for d, t, _ in sr], f"Total de ações de {tk}, trimestre a trimestre", titulo_y=f"Total ({unid})", titulo_x="Fim do trimestre", cor="#1F4E79")
-    g2 = ""
-    if tem_tes:
-        et = 1e6 if max(t for _, _, t in sr) >= 1e6 else 1e3
-        g2 = svg_linha([(prox(d), t / et) for d, _, t in sr], f"Ações de {tk} em tesouraria, trimestre a trimestre",
-                       titulo_y=f"Tesouraria ({'milhões' if et == 1e6 else 'mil'} de ações)", titulo_x="Fim do trimestre", cor="#b26b00")
+    escala = 1e9 if max(t for _, t, _ in sr) >= 1e9 else 1e6
+    graf = svg_acoes_tesouraria(sr, tk, escala)
     linhas = []
     for (d0, t0, s0), (d1, t1, s1) in zip(sr, sr[1:]):
         dT, dS = t1 - t0, s1 - s0
@@ -595,8 +650,9 @@ def secao_acoes_tesouraria(B: Base, tk: str, cnpj: str) -> str:
     return (f'<section class="cd"><h2>Quantidade de ações e ações em tesouraria</h2><p>{resumo}</p>'
             f'<p class="sm">Ações em tesouraria são as que a própria empresa recomprou e guarda: sobem com a recompra e caem quando ela cancela, vende ou entrega as ações '
             f'a executivos. O cancelamento reduz o total de ações, e cada acionista passa a ter uma fatia maior da empresa. Emissões e bonificações aumentam o total. '
-            f'Ações ON e PN somadas, no fim de cada trimestre; o eixo dos gráficos não começa em zero, para as mudanças aparecerem.</p>'
-            f'<div class="g2"><div>{g1}</div>{f"<div>{g2}</div>" if g2 else ""}</div>{tab}'
+            f'Ações ON e PN somadas, no fim de cada trimestre. Cada barra é o total de ações; a parte laranja, no topo, é a que está em tesouraria. '
+            f'A linha mostra quanto do total está em tesouraria, em %, no eixo da direita. Passe o dedo ou o mouse numa barra para ver os números.</p>'
+            f'{graf}{tab}'
             f'<p class="sm">Fonte: composição do capital nos formulários trimestrais (ITR) e anuais (DFP) entregues à CVM; bonificações, desdobramentos e grupamentos: B3.</p></section>')
 
 
