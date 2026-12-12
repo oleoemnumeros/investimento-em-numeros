@@ -1867,6 +1867,12 @@ def pagina_acionista(x) -> bool:
 
 
 _SLUGS = {}
+REDIR_ACIONISTAS = {}   # endereço antigo → endereço da página unificada
+# raiz do CNPJ (8 primeiros dígitos) → nome da página única, para entidades que aparecem com várias grafias
+UNIFICAR_CNPJ = {
+    "00383281": "BNDESPAR (BNDES Participações S.A.)",
+    "33657248": "BNDES (Banco Nacional de Desenvolvimento Econômico e Social)",   # o banco; o BNDESPAR é a empresa de participações dele
+}
 
 
 def slug_acionista(x) -> str:
@@ -1894,6 +1900,33 @@ def monta_acionistas(B: Base) -> dict:
         usados.add(s)
         _SLUGS[k] = s
         g["slug"] = s
+    # mesma entidade (mesma raiz de CNPJ) escrita de jeitos diferentes nos formulários: vira uma página só.
+    # A página que fica é a da grafia com mais empresas (o endereço mais conhecido); as outras redirecionam para ela.
+    for raiz, nome in UNIFICAR_CNPJ.items():
+        ks = [k for k, g in grupos.items() if any(re.sub(r"\D", "", x.get("doc") or "")[:8] == raiz for _, x, _ in g["pos"])]
+        if len(ks) < 2:
+            if ks:
+                grupos[ks[0]]["nome"] = nome
+            continue
+        alvo = max(ks, key=lambda k: len(grupos[k]["pos"]))
+        ga = grupos[alvo]
+        ga["nome"] = nome
+        for k in ks:
+            if k == alvo:
+                continue
+            g = grupos.pop(k)
+            REDIR_ACIONISTAS[g["slug"]] = ga["slug"]
+            _SLUGS[k] = ga["slug"]
+            for nm, c in g["nomes"].items():
+                ga["nomes"][nm] = ga["nomes"].get(nm, 0) + c
+            ga["pos"] += g["pos"]
+        # a mesma empresa aparece uma vez só: fica a linha mais recente (e, no empate, a maior participação)
+        por_emp = {}
+        for p in ga["pos"]:
+            q = por_emp.get(p[0])
+            if q is None or (p[2] or "", p[1]["total"]) > (q[2] or "", q[1]["total"]):
+                por_emp[p[0]] = p
+        ga["pos"] = list(por_emp.values())
     return grupos
 
 
@@ -2550,6 +2583,14 @@ def pg_sobre(B: Base) -> str:
 
 
 # ---------------------------------------------------------------- saída
+def redirecionamento(destino: str, oque: str) -> str:
+    """Página que só leva para o novo endereço (fora do Google, com canonical para o destino)."""
+    url = BASE + destino
+    return ('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Endereço mudou · Investimento em Números</title>'
+            f'<meta name="robots" content="noindex"><link rel="canonical" href="{url}"><meta http-equiv="refresh" content="0; url={destino}"></head>'
+            f'<body><p>Este endereço mudou. Veja <a href="{destino}">{oque}</a>.</p></body></html>')
+
+
 def escrever(saida: Path, caminho: str, conteudo: str):
     destino = saida / caminho.lstrip("/")
     if caminho.endswith("/"):
@@ -2602,6 +2643,8 @@ def gerar(saida: Path) -> int:
     for g in grupos.values():
         escrever(saida, f"/acionistas/{g['slug']}/", pg_acionista(B, g))
         paginas.append(f"/acionistas/{g['slug']}/")
+    for de, para in REDIR_ACIONISTAS.items():
+        escrever(saida, f"/acionistas/{de}/", redirecionamento(f"/acionistas/{para}/", "a página do acionista"))
     from gerar_bdr import gerar_bdrs
     bdrs = gerar_bdrs(B, saida, paginas, escrever)
     from gerar_fii import gerar_fiis, url_tk as gf_url
