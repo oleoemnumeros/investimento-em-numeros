@@ -708,7 +708,11 @@ def bloco_alavancagem(B, x) -> str:
     pl = d["pl"]
     rend = d.get("rend_distribuir") or 0
     outros = max(d["passivo"] - (d.get("obr_imoveis") or 0) - (d.get("obr_securitizacao") or 0) - rend, 0)
-    ant = next((s for s in reversed(ser) if s[0] <= f"{int(mes[:4]) - 1}{mes[4:]}"), None)
+    # há um ano: mediana dos 3 informes em volta (um mês com lançamento fora da linha não distorce a comparação)
+    alvo = f"{int(mes[:4]) - 1}{mes[4:]}"
+    i_ant = next((i for i in range(len(ser) - 1, -1, -1) if ser[i][0] <= alvo), None)
+    viz = sorted(s[2] for s in ser[max(i_ant - 1, 0):i_ant + 2]) if i_ant is not None else []
+    ant = (None, None, viz[len(viz) // 2]) if viz else None
     if max(s[1] for s in ser[-24:]) < 5:
         return (f'<section class="cd"><h2>Alavancagem</h2><p>{esc(tk)} praticamente não deve: em {mes_br(mes)}, tudo o que o fundo tinha a pagar '
                 f'(rendimentos já anunciados, taxas e outras contas) somava {pct(t, 1)} do patrimônio, sem dívida para comprar imóveis nem CRI emitido.</p>'
@@ -734,7 +738,9 @@ def bloco_alavancagem(B, x) -> str:
             f'<h3>O que o fundo devia em {mes_br(mes)}</h3><div class="tw"><table class="tb"><thead><tr><th class="nm">Obrigação</th><th>Valor</th><th>% do PL</th></tr></thead>'
             f'<tbody>{tab.replace("<tr><td>", "<tr><td class=nm>")}</tbody></table></div>{alerta}'
             f'<p class="sm">Dívida alta aumenta o risco: as parcelas saem do aluguel antes do rendimento, e se a renda cai ou os juros sobem, sobra menos para o cotista. '
-            f'Em compensação, permite comprar mais imóveis sem emitir cotas. PL = patrimônio líquido. Fonte: informe mensal à CVM, último dia de cada mês.</p></section>')
+            f'Em compensação, permite comprar mais imóveis sem emitir cotas. Picos ou quedas de um mês só costumam ser lançamento do administrador '
+            f'(rendimentos acumulados, ou a dívida informada em outra linha naquele mês), não mudança real. '
+            f'PL = patrimônio líquido. Fonte: informe mensal à CVM, último dia de cada mês.</p></section>')
 
 
 def pares_fii(B, x) -> str:
