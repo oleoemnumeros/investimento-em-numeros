@@ -95,14 +95,19 @@ def negociados() -> tuple[dict, dict]:
 
 # ---------------------------------------------------------------- CVM: informe mensal
 MENSAL_COLS = ["cotas", "cotistas", "ativo", "pl", "vp_cota", "tx_adm", "dy_mes", "rent_mes",
-               "imoveis", "cri", "lci", "fii", "caixa", "investido", "rend_distribuir"]
+               "imoveis", "cri", "lci", "fii", "caixa", "investido", "rend_distribuir",
+               # passivo (alavancagem): imóveis comprados a prazo, CRI emitido com os aluguéis do fundo e o passivo total
+               "obr_imoveis", "obr_securitizacao", "passivo"]
 
 
 def mensal(ano: int) -> dict:
     """{cnpj: {"cad": {...}, "m": {"AAAA-MM": [MENSAL_COLS]}}} dos fundos negociados em bolsa."""
     arq = PASTA / f"cvm_mensal_{ano}.json.gz"
     if arq.exists() and ano < HOJE.year - 1:
-        return le_json(arq, {})
+        d = le_json(arq, {})
+        # cache de antes das colunas novas (passivo): baixa o ano de novo uma vez
+        if all(len(l) >= len(MENSAL_COLS) for f in d.values() for l in f.get("m", {}).values()):
+            return d
     fs = csvs(baixa(CVM.format(tipo="INF_MENSAL", arq="inf_mensal", ano=ano), timeout=300))
     out = {}
     ger = fs.get("geral", [])
@@ -125,7 +130,10 @@ def mensal(ano: int) -> dict:
                                           "rent_mes": ("Percentual_Rentabilidade_Efetiva_Mes",)}),
                          ("ativo_passivo", {"imoveis": ("Direitos_Bens_Imoveis",), "cri": ("CRI", "CRI_CRA"), "lci": ("LCI", "LCI_LCA"),
                                             "fii": ("FII",), "caixa": ("Total_Necessidades_Liquidez",), "investido": ("Total_Investido",),
-                                            "rend_distribuir": ("Rendimentos_Distribuir",)})):
+                                            "rend_distribuir": ("Rendimentos_Distribuir",),
+                                            "obr_imoveis": ("Obrigacoes_Aquisicao_Imoveis",),
+                                            "obr_securitizacao": ("Obrigacoes_Securitizacao_Recebiveis",),
+                                            "passivo": ("Total_Passivo",)})):
         for r in fs.get(nome, []):
             cnpj = g(r, "CNPJ_Fundo_Classe", "CNPJ_Fundo")
             if cnpj not in out:

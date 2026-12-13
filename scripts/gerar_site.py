@@ -759,7 +759,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "37"
+CSS_V = "38"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.

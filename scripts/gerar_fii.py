@@ -650,7 +650,7 @@ def pg_fii(B, tk: str) -> str:
     meio = f'<div class="g2">{gcot}{papel}</div>' if gcot or papel else ""
     pares = pares_fii(B, x)
     corpo = (f'<p class="sm migalha"><a href="{K["base"]}">{K["plural"]}</a> › {esc(tk)}</p>{hero}{sobre}<div class="g2">{graf}{indic}</div>'
-             f'{bloco_rendimentos(B, x)}{calculadora(x)}{hg}{meio}{bloco_resultado(B, x)}{bloco_imoveis(B, x)}{bloco_docs(B, x)}{pares}')
+             f'{bloco_rendimentos(B, x)}{calculadora(x)}{hg}{bloco_alavancagem(B, x)}{meio}{bloco_resultado(B, x)}{bloco_imoveis(B, x)}{bloco_docs(B, x)}{pares}')
     if cl == "fii":
         desc = (f"{tk} ({x['nome']}): cotação, dividend yield, P/VP, rendimentos mês a mês, imóveis, cotistas e documentos. Dados da B3 e da CVM.")
         tit = f"{tk}: rendimentos, DY, P/VP e imóveis do {x['nome']}"
@@ -658,6 +658,83 @@ def pg_fii(B, tk: str) -> str:
         desc = (f"{tk} ({x['nome']}), {K['sigla']}: cotação, dividend yield, P/VP, rendimentos mês a mês, patrimônio e cotistas. Dados da B3 e da CVM.")
         tit = f"{tk}: rendimentos, DY e P/VP do {K['sigla']} {x['nome']}"
     return gs.pagina(B, f"{K['base']}{tk.lower()}/", tit, desc, corpo, "/fiis/")
+
+
+def svg_alavancagem(pts, tk, w=600, h=300):
+    """Duas linhas no mesmo eixo (% do patrimônio, a partir de zero): passivo total e dívida (imóveis a prazo + CRI)."""
+    PL, PR, PT, PB = 84, 14, 16, 58
+    hi_v = max(max(t, d) for _, t, d in pts)
+    lo, hi, marcas, casas = gs.escala_y(0, max(hi_v, 5), zero=True)
+    n = len(pts)
+    x = lambda i: PL + (w - PL - PR) * i / (n - 1)
+    y = lambda v: PT + (h - PT - PB) * (1 - (v - lo) / (hi - lo))
+    g = ""
+    for v in marcas:
+        g += f'<line x1="{PL}" y1="{y(v):.1f}" x2="{w - PR}" y2="{y(v):.1f}" stroke="#e3e9ef"/><text x="{PL - 8}" y="{y(v) + 5:.1f}" text-anchor="end">{nf(v, casas)}%</text>'
+    ult = -99
+    for i, rot in gs.marcas_x([d for d, _, _ in pts]):
+        if x(i) - ult < 70 or x(i) > w - PR - 22:
+            continue
+        ult = x(i)
+        g += f'<line x1="{x(i):.1f}" y1="{h - PB}" x2="{x(i):.1f}" y2="{h - PB + 5}" stroke="#c5d0da"/><text x="{x(i):.1f}" y="{h - PB + 25}" text-anchor="middle">{rot}</text>'
+    g += gs.titulos_eixos(w, h, PL, PR, PT, PB, "% do patrimônio", "Mês")
+    for k, cor, larg in ((1, "#8a99a8", 1.8), (2, "#b26b00", 2.4)):
+        tr = "".join(("L" if i else "M") + f"{x(i):.1f} {y(p[k]):.1f}" for i, p in enumerate(pts))
+        if k == 1:
+            g += f'<path d="{tr}L{x(n - 1):.1f} {h - PB}L{PL} {h - PB}Z" fill="{cor}" opacity=".10"/>'
+        g += f'<path d="{tr}" fill="none" stroke="{cor}" stroke-width="{larg}" stroke-linejoin="round"/><circle cx="{x(n - 1):.1f}" cy="{y(pts[-1][k]):.1f}" r="4" fill="{cor}"/>'
+    return f'<svg class="graf" viewBox="0 0 {w} {h}" role="img" aria-label="Alavancagem de {esc(tk)}: passivo total e dívida em % do patrimônio, mês a mês">{g}</svg>'
+
+
+def bloco_alavancagem(B, x) -> str:
+    """Alavancagem mês a mês pelo informe mensal à CVM: passivo total e dívida (imóveis comprados a prazo + CRI emitido
+    com os recebíveis do fundo), em % do patrimônio líquido."""
+    if classe_de(B, x["cnpj"]) != "fii":
+        return ""
+    tk = x["tk"]
+    ser = []
+    for mes, d in mensal(B, x["cnpj"]):
+        pl, pas = d.get("pl"), d.get("passivo")
+        if pas is None or not pl or pl <= 0:
+            continue
+        div = (d.get("obr_imoveis") or 0) + (d.get("obr_securitizacao") or 0)
+        t, dv = pas / pl * 100, div / pl * 100
+        if t > 400 or dv > t + 0.5 or t < 0:   # informe com erro de preenchimento (unidade, sinal): fica fora
+            continue
+        ser.append((mes, t, dv, d))
+    if len(ser) < 6:
+        return ""
+    mes, t, dv, d = ser[-1]
+    pl = d["pl"]
+    rend = d.get("rend_distribuir") or 0
+    outros = max(d["passivo"] - (d.get("obr_imoveis") or 0) - (d.get("obr_securitizacao") or 0) - rend, 0)
+    ant = next((s for s in reversed(ser) if s[0] <= f"{int(mes[:4]) - 1}{mes[4:]}"), None)
+    if max(s[1] for s in ser[-24:]) < 5:
+        return (f'<section class="cd"><h2>Alavancagem</h2><p>{esc(tk)} praticamente não deve: em {mes_br(mes)}, tudo o que o fundo tinha a pagar '
+                f'(rendimentos já anunciados, taxas e outras contas) somava {pct(t, 1)} do patrimônio, sem dívida para comprar imóveis nem CRI emitido.</p>'
+                f'<p class="sm">Fonte: informe mensal à CVM (passivo do fundo).</p></section>')
+    comp = ""
+    if ant:
+        delta = dv - ant[2]
+        comp = (f' Há um ano, a dívida era {pct(ant[2], 1)} do patrimônio: '
+                + ("subiu." if delta > 1 else "caiu." if delta < -1 else "ficou praticamente igual."))
+    frase = (f'Em {mes_br(mes)}, {esc(tk)} devia <strong>{pct(t, 1)} do patrimônio</strong> ({brl_abrev(d["passivo"])}). '
+             f'Desse total, a <strong>dívida</strong> (imóveis comprados a prazo e CRI emitidos com os aluguéis do fundo) era '
+             f'<strong>{pct(dv, 1)} do patrimônio</strong> ({brl_abrev(dv / 100 * pl)}).{comp}')
+    linhas = [("Imóveis comprados a prazo", d.get("obr_imoveis") or 0), ("CRI emitidos (securitização dos aluguéis)", d.get("obr_securitizacao") or 0),
+              ("Rendimentos já anunciados, a pagar", rend), ("Outras obrigações (taxas, adiantamentos e outros valores a pagar)", outros)]
+    tab = "".join(f'<tr><td>{n}</td><td>{brl_abrev(v) if v else "–"}</td><td>{pct(v / pl * 100, 1) if v else "–"}</td></tr>' for n, v in linhas)
+    tab += f'<tr><td><strong>Passivo total</strong></td><td><strong>{brl_abrev(d["passivo"])}</strong></td><td><strong>{pct(t, 1)}</strong></td></tr>'
+    leg = ('<p class="leg-alav"><span><span class="sw" style="background:#b26b00"></span>Dívida (imóveis a prazo + CRI)</span>'
+           '<span><span class="sw" style="background:#8a99a8"></span>Passivo total</span></p>')
+    alerta = ('<p class="sm"><strong>Atenção:</strong> as "outras obrigações" são grandes neste fundo. Alguns administradores lançam aí parcelas de compra de '
+              'imóveis ou dívidas, em vez das linhas próprias; o relatório gerencial do fundo explica o que é.</p>') if outros / pl * 100 >= 10 else ""
+    return (f'<section class="cd"><h2>Alavancagem: quanto o fundo deve</h2><p>{frase}</p>{leg}'
+            f'<div class="graf-estreito">{svg_alavancagem([(m + "-28", a, b) for m, a, b, _ in ser], tk)}</div>'
+            f'<h3>O que o fundo devia em {mes_br(mes)}</h3><div class="tw"><table class="tb"><thead><tr><th class="nm">Obrigação</th><th>Valor</th><th>% do PL</th></tr></thead>'
+            f'<tbody>{tab.replace("<tr><td>", "<tr><td class=nm>")}</tbody></table></div>{alerta}'
+            f'<p class="sm">Dívida alta aumenta o risco: as parcelas saem do aluguel antes do rendimento, e se a renda cai ou os juros sobem, sobra menos para o cotista. '
+            f'Em compensação, permite comprar mais imóveis sem emitir cotas. PL = patrimônio líquido. Fonte: informe mensal à CVM, último dia de cada mês.</p></section>')
 
 
 def pares_fii(B, x) -> str:
