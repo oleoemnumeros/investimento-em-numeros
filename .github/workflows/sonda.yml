@@ -1,0 +1,8 @@
+name: sonda
+on: workflow_dispatch
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python sonda/sonda.py
