@@ -169,10 +169,11 @@ def pg_bdr(B, tk: str) -> str:
                 f'Fonte: B3 (valor em reais por BDR).</p>'
                 f'<div class="tw"><table class="tb"><thead><tr><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/BDR</th></tr></thead><tbody>{linhas}</tbody></table></div>'
                 f'<p class="sm">A B3 informa os proventos das BDRs dos últimos anos. Nas empresas americanas, o valor por BDR costuma vir já descontado dos 30% de imposto retidos nos EUA.</p></section>')
+    cal_pag = gs.calendario_pagamentos(pv, B.ult_pregao, "BDR")
     cal = gs.calendario_proventos(pv, B.ult_pregao).replace("dividendos ou JCP", "dividendos").replace("a empresa declarou", "a BDR teve")
     barras = (gs.barras_proventos(B, tk, pv, B.ult_pregao).replace("por ação", "por BDR").replace("Dividendos + JCP", "Dividendos")
               .replace("R$ por ação", "R$ por BDR"))
-    duas = f'{anual}{res}<div class="g2">{prov}{cal}</div>{barras}' if anual or res or prov else ""
+    duas = (f'{anual}{res}<div class="g2">{prov}{cal_pag or cal}</div>{cal if cal_pag else ""}{barras}') if anual or res or prov else ""
 
     docs = documentos_sec(B, chave)
     sobre = sobre_bdr(B, tk, chave)
