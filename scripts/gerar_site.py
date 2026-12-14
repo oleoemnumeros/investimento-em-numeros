@@ -759,7 +759,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "38"
+CSS_V = "39"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
@@ -1327,6 +1327,65 @@ def chip(v, rot):
     return f'<span class="chip {cls}">{rot} {pct(v, 1, True)}</span>'
 
 
+def _pag_ok(x) -> bool:
+    """Data de pagamento conhecida (a B3 usa 31/12/9999 para 'a definir')."""
+    return bool(x.get("pag")) and not x["pag"].startswith("9999")
+
+
+def calendario_pagamentos(pv: list, hoje: str, unidade: str = "ação") -> str:
+    """Em que mês o dinheiro cai na conta: proventos com data de pagamento, de 12 meses atrás até o último pagamento já
+    marcado. A B3 só informa o pagamento dos proventos recentes; o histórico cresce porque proventos.py guarda as datas."""
+    ls = [x for x in pv if _pag_ok(x)]
+    if not ls:
+        return ""
+    a0, m0 = int(hoje[:4]), int(hoje[5:7])
+    ini = (a0 * 12 + m0 - 1) - 11
+    fim = max(a0 * 12 + m0 - 1, max(int(x["pag"][:4]) * 12 + int(x["pag"][5:7]) - 1 for x in ls))
+    fim = min(fim, a0 * 12 + m0 - 1 + 12)
+    por = {}
+    for x in ls:
+        k = int(x["pag"][:4]) * 12 + int(x["pag"][5:7]) - 1
+        if ini <= k <= fim:
+            por.setdefault(k, []).append(x)
+    if not por:
+        return ""
+    anos_ = list(range(ini // 12, fim // 12 + 1))
+    cab = "".join(f'<div class="calp-h"><b>{MESES[m - 1].upper()}</b></div>' for m in range(1, 13))
+    linhas = ""
+    for a in anos_:
+        cel = ""
+        for m in range(1, 13):
+            k = a * 12 + m - 1
+            xs = por.get(k, [])
+            if not (ini <= k <= fim):
+                cel += '<div class="calp-c fora"></div>'
+            elif xs:
+                tot = sum(x["valor"] for x in xs)
+                futuro = all(x["pag"] > hoje for x in xs)
+                cel += (f'<div class="calp-c on{" prev" if futuro else ""}" title="{MESES[m - 1]}/{a}: R$ {nf(tot, 4)} por {unidade}'
+                        f'{" (previsto)" if futuro else ""}"></div>')
+            else:
+                cel += '<div class="calp-c"></div>'
+        linhas += f'<div class="calp-a">{a}</div>{cel}'
+    prox = sorted((x for x in ls if x["pag"] > hoje), key=lambda x: x["pag"])
+    lista = ""
+    if prox:
+        itens = "".join(f'<tr><td><strong>{data_br(x["pag"])}</strong></td><td>{esc(tipo_prov(x["tipo"]))}</td><td>{nf(x["valor"], 4)}</td></tr>' for x in prox[:8])
+        lista = (f'<h3 class="sm" style="margin:12px 0 0">Próximos pagamentos</h3><div class="tw"><table class="tb"><thead><tr><th>Pagamento</th><th>Tipo</th>'
+                 f'<th>R$/{unidade}</th></tr></thead><tbody>{itens}</tbody></table></div>')
+    else:
+        lista = '<p class="sm">Nenhum pagamento marcado daqui para a frente.</p>'
+    um_ano = (dt.date.fromisoformat(hoje) - dt.timedelta(days=365)).isoformat()
+    pagos = [x for x in ls if um_ano < x["pag"] <= hoje]
+    total = (f'<p class="sm">Nos últimos 12 meses, caíram <strong>{brl(sum(x["valor"] for x in pagos), 2)} por {unidade}</strong> '
+             f'em {len(pagos)} pagamento{"s" if len(pagos) != 1 else ""}, em {len({x["pag"][:7] for x in pagos})} meses diferentes.</p>') if pagos else ""
+    a_def = sum(1 for x in pv if x.get("pag", "").startswith("9999") and x["com"] >= f"{a0 - 1}")
+    nota = (f" {a_def} provento{'s' if a_def > 1 else ''} já aprovado{'s' if a_def > 1 else ''} ainda sem data de pagamento." if a_def else "")
+    return (f'<section class="cd"><h2>Calendário de pagamentos</h2><p class="sm">Mês em que o dinheiro cai na conta. Azul cheio: já pago; contorno: pagamento marcado.{nota}</p>'
+            f'<div class="tw"><div class="calp"><div></div>{cab}{linhas}</div></div>{total}{lista}'
+            f'<p class="sm">A B3 informa a data de pagamento só dos proventos dos últimos 12 meses e dos já anunciados. O site guarda essas datas, e o calendário fica mais longo com o tempo.</p></section>')
+
+
 def calendario_proventos(pv: list, hoje: str, anos: int = 10) -> str:
     """Meses em que a empresa declarou proventos (data-com), nos últimos 10 anos, com o resumo por mês."""
     if not pv:
@@ -1352,7 +1411,7 @@ def calendario_proventos(pv: list, hoje: str, anos: int = 10) -> str:
     melhores = sorted(range(1, 13), key=lambda m: -cont[m - 1])
     top = [MESES[m - 1] for m in melhores if cont[m - 1] >= max(2, mx * 0.6)][:4]
     frase = (f'Nos últimos {len(fechados)} anos completos, a empresa declarou proventos com mais frequência em <strong>{", ".join(top)}</strong>.' if top else "")
-    return (f'<section class="cd"><h2>Calendário de proventos</h2><p class="sm">Meses com data-com de dividendos ou JCP. O pagamento costuma vir semanas depois. '
+    return (f'<section class="cd"><h2>Calendário de data-com</h2><p class="sm">Meses com data-com de dividendos ou JCP nos últimos 10 anos: quem tem a ação nesse dia recebe. O pagamento costuma vir semanas ou meses depois. '
             f'O % é a parcela dos anos completos com provento naquele mês.</p>'
             f'<div class="tw"><div class="calp"><div></div>{cab}<div class="calp-a">resumo</div>{resumo}{linhas}</div></div><p class="sm">{frase}</p></section>')
 
@@ -1761,10 +1820,11 @@ def pg_acao(B: Base, tk: str) -> str:
         prov = (f'<section class="cd"><h2>Dividendos e JCP</h2><p class="sm">Total com data-com nos últimos 12 meses: <strong>{brl(tot12, 2)} por ação</strong>. Fonte: B3</p>'
                 f'<div class="tw"><table class="tb"><thead><tr><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead><tbody>{linhas}</tbody></table></div>'
                 f'<p class="sm">A B3 informa a data de pagamento só dos proventos mais recentes.</p></section>')
+    cal_pag = calendario_pagamentos(pv, B.ult_pregao)
     cal = calendario_proventos(pv, B.ult_pregao)
     barras = barras_proventos(B, tk, pv, B.ult_pregao)
     anual = historico_anual(B, cnpj, e["nome"])
-    duas = f'{anual}{res}<div class="g2">{prov}{cal}</div>{barras}' if anual or res or prov else ""
+    duas = (f'{anual}{res}<div class="g2">{prov}{cal_pag or cal}</div>{cal if cal_pag else ""}{barras}') if anual or res or prov else ""
 
     # documentos
     docs = B.docs.get(cnpj) or []

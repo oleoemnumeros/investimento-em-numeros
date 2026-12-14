@@ -282,3 +282,5 @@ details.venc h4{margin:14px 0 6px;font-size:15px;color:var(--navy)}
 .so-svg{touch-action:pan-y}
 .leg-alav{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:var(--muted);margin:4px 0 2px}.leg-alav .sw{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .graf-estreito{max-width:680px}
+.calp-c.prev{background:transparent;box-shadow:inset 0 0 0 2px #1d6fd1}
+.calp-c.fora{background:transparent}

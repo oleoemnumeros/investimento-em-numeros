@@ -86,6 +86,11 @@ def main() -> int:
                 if erros <= 5:
                     log(f"  {c}: {r}")
             else:
+                # a B3 só devolve os proventos recentes com data de pagamento: os que saíram da lista ficam guardados,
+                # para o calendário de pagamentos ganhar histórico (a versão nova de um mesmo provento substitui a velha)
+                chave = lambda x: (x.get("isin"), x.get("com"), x.get("tipo"), str(x.get("valor")))  # noqa: E731
+                novos = {chave(x) for x in r["dinheiro"]}
+                r["dinheiro"] += [x for x in (out.get(c) or {}).get("dinheiro", []) if chave(x) not in novos]
                 out[c] = r
     grava_json(DADOS / "proventos.json", dict(sorted(out.items())))
     try:
