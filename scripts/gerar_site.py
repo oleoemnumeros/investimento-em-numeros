@@ -142,6 +142,22 @@ def link_doc_cvm(link: str) -> str:
     return f"https://www.rad.cvm.gov.br/ENET/frmExibirArquivoIPEExterno.aspx?NumeroProtocoloEntrega={m[1]}" if m and "frmDownloadDocumento" in link else link
 
 
+# documento da CVM que anuncia provento em dinheiro (e o que, apesar das palavras, não anuncia)
+PROV_DOC = re.compile(r"capital pr[oó]prio|\bjcp\b|dividend|provento", re.I)   # "juros sob capital próprio" também acontece
+PROV_DOC_FORA = re.compile(r"convoca|assembl|pol[ií]tica|reorganiza|incorpora|retifica|prorroga|atualiza", re.I)
+
+
+def pendentes_html(pend: list, compacto: bool = False) -> str:
+    """Linha de aviso: provento anunciado à CVM que ainda não está nos dados da B3."""
+    if not pend:
+        return ""
+    itens = "".join(f'<li><span class="dt">{data_br(x["data"])}</span> <a href="{esc(x["link"])}" rel="nofollow noopener">{esc(x["titulo"])}</a></li>'
+                    for x in pend[:3])
+    return (f'<div class="pendente"><p><strong>Anunciado pela empresa, aguardando registro na B3.</strong> '
+            f'{"" if compacto else "A empresa já publicou na CVM o aviso abaixo; valor, data-com e pagamento entram nesta tabela quando a B3 registrar o provento, em geral em poucos dias úteis."}</p>'
+            f'<ul>{itens}</ul></div>')
+
+
 class Base:
     def __init__(self):
         self.emp = le_json(DADOS / "empresas.json", {})
@@ -398,6 +414,37 @@ class Base:
         """Classe do ativo como a B3 escreve no histórico de proventos (ON, PN, PNA, PNB, UNT)."""
         suf = re.sub(r"^[A-Z]{4}", "", tk)
         return {"3": "ON", "4": "PN", "5": "PNA", "6": "PNB", "7": "PNC", "8": "PND", "11": "UNT"}.get(suf, "")
+
+    def anuncios_pendentes(self, cnpj, hoje=None, janela=15):
+        """Avisos e fatos relevantes de dividendos/JCP que a empresa já entregou à CVM, mas que ainda não aparecem nos
+        proventos da B3. A B3 leva alguns dias para registrar o provento (em dezembro de 2026, perto de uma semana); a CVM
+        publica no mesmo dia. Não lemos valor nem datas do documento: só avisamos que existe e apontamos para ele.
+        Considera coberto quando a B3 já tem um provento aprovado até 7 dias antes do documento (o aviso costuma sair junto
+        com a aprovação, ou logo depois). Depois de 15 dias o aviso some: a essa altura a B3 já registrou o que havia, e o
+        que sobra costuma ser aviso sobre provento antigo (data de pagamento, por exemplo)."""
+        hoje = hoje or self.ult_pregao
+        lim = (dt.date.fromisoformat(hoje) - dt.timedelta(days=janela)).isoformat()
+        prefixos = {t["ticker"][:4] for t in (self.emp.get(cnpj) or {}).get("tickers", [])}
+        aprov = ""
+        for c in prefixos:
+            p = self.prov.get(c) or {}
+            for x in p.get("dinheiro", []) + p.get("historico", []):
+                aprov = max(aprov, br_iso(x.get("aprovado") or ""))
+        out, vistos = [], set()
+        for d in self.docs.get(cnpj) or []:
+            d_ent, cat, tipo, esp, assunto, link = d
+            if d_ent[:10] < lim or cat not in ("Aviso aos Acionistas", "Fato Relevante", "Comunicado ao Mercado"):
+                continue
+            txt = f"{tipo} {esp} {assunto}"
+            if not PROV_DOC.search(txt) or PROV_DOC_FORA.search(txt):
+                continue
+            if aprov and aprov >= (dt.date.fromisoformat(d_ent[:10]) - dt.timedelta(days=7)).isoformat():
+                continue
+            if (d_ent[:10], assunto) in vistos:
+                continue
+            vistos.add((d_ent[:10], assunto))
+            out.append({"data": d_ent[:10], "cat": cat, "titulo": assunto or tipo or cat, "link": link})
+        return sorted(out, key=lambda x: x["data"], reverse=True)
 
     def proventos(self, tk):
         """Proventos em dinheiro da ação: os recentes (com data de pagamento) e o histórico desde a listagem."""
@@ -759,7 +806,7 @@ def principal(B: Base, cnpj: str) -> str:
 
 
 # ---------------------------------------------------------------- html
-CSS_V = "39"
+CSS_V = "40"
 
 
 # Abas Ações · FIIs · BDRs no topo dos rankings e dos filtros: troca o tipo de investimento sem voltar ao menu.
@@ -1814,12 +1861,14 @@ def pg_acao(B: Base, tk: str) -> str:
 
     # proventos e calendário
     pv = B.proventos(tk)
+    pend = B.anuncios_pendentes(cnpj)
     prov = ""
-    if pv:
+    if pv or pend:
         linhas = "".join(f'<tr><td>{esc(tipo_prov(x["tipo"]))}</td><td>{data_br(x["com"])}</td><td>{data_br(x["pag"]) or "–"}</td><td>{nf(x["valor"], 4)}</td></tr>' for x in pv[:12])
         prov = (f'<section class="cd"><h2>Dividendos e JCP</h2><p class="sm">Total com data-com nos últimos 12 meses: <strong>{brl(tot12, 2)} por ação</strong>. Fonte: B3</p>'
-                f'<div class="tw"><table class="tb"><thead><tr><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead><tbody>{linhas}</tbody></table></div>'
-                f'<p class="sm">A B3 informa a data de pagamento só dos proventos mais recentes.</p></section>')
+                f'{pendentes_html(pend)}'
+                + (f'<div class="tw"><table class="tb"><thead><tr><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead><tbody>{linhas}</tbody></table></div>'
+                   f'<p class="sm">A B3 informa a data de pagamento só dos proventos mais recentes.</p>' if pv else "") + '</section>')
     cal_pag = calendario_pagamentos(pv, B.ult_pregao)
     cal = calendario_proventos(pv, B.ult_pregao)
     barras = barras_proventos(B, tk, pv, B.ult_pregao)
@@ -2128,6 +2177,10 @@ def blocos_mercados(B: Base, bdrs, fiis, etfs, tds) -> str:
         if pag:
             pv += (f'<p class="sm">Pagamentos nos próximos 7 dias ({len(pag)}), dos papéis mais negociados. Valor bruto por ação ou cota.</p>'
                    f'<ul class="mini">{lista_prov(pag, "paga")}</ul>')
+    n_pend = len({tk for _, tk, _ in pendentes_todas(B, [t for t in B.tk_emp if not B.tk_emp[t].startswith("BDR:") and B.serie(t)])})
+    if n_pend:
+        pv += (f'<p class="sm"><a href="/proventos/#anunciados">{n_pend} empresa{"s" if n_pend > 1 else ""} já anunci{"aram" if n_pend > 1 else "ou"} '
+               f'dividendos ou JCP que a B3 ainda não registrou →</a></p>')
     pv += '<p class="sm"><a href="/proventos/">Agenda de dividendos das ações</a> · <a href="/fiis/agenda/">Agenda dos FIIs →</a></p></section>'
     # debêntures: as mais negociadas no mês, com a taxa indicativa da ANBIMA
     deb = ""
@@ -2591,6 +2644,18 @@ def pg_ibovespa(B: Base, acoes: list) -> str:
                   corpo, "/")
 
 
+def pendentes_todas(B: Base, acoes: list) -> list:
+    """(data, ticker, anúncio) de todas as empresas com página: provento publicado na CVM e ainda fora da B3."""
+    primeiro = {}
+    for tk in sorted(acoes, key=lambda t: -sum(l[5] for l in B.serie(t)[-21:])):   # o ticker mais negociado representa a empresa
+        primeiro.setdefault(B.tk_emp.get(tk), tk)
+    out = []
+    for cnpj, tk in primeiro.items():
+        if cnpj:
+            out += [(x["data"], tk, x) for x in B.anuncios_pendentes(cnpj)]
+    return sorted(out, key=lambda t: (t[0], t[1]), reverse=True)
+
+
 def pg_proventos(B: Base, acoes: list) -> str:
     # hoje no horário de Brasília: data-com ou pagamento de ontem já não é "próximo", mesmo antes do pregão de hoje fechar
     hoje = max(B.ult_pregao, (dt.datetime.utcnow() - dt.timedelta(hours=3)).date().isoformat())
@@ -2609,11 +2674,20 @@ def pg_proventos(B: Base, acoes: list) -> str:
     linha = lambda c, tk, x: (f'<tr><td><a href="/acoes/{tk.lower()}/">{tk}</a></td><td>{esc(tipo_prov(x["tipo"]))}</td><td>{data_br(x["com"])}</td>'
                               f'<td>{data_br(x["pag"]) or "a definir"}</td><td>{nf(x["valor"], 4)}</td></tr>')
     cab = "<thead><tr><th>Ação</th><th>Tipo</th><th>Data-com</th><th>Pagamento</th><th>R$/ação</th></tr></thead>"
+    pend = pendentes_todas(B, acoes)
+    anunc = ""
+    if pend:
+        li = "".join(f'<tr><td><a href="/acoes/{tk.lower()}/">{tk}</a></td><td>{data_br(d)}</td><td class="nm"><a href="{esc(x["link"])}" rel="nofollow noopener">{esc(x["titulo"])}</a></td></tr>'
+                     for d, tk, x in pend)
+        anunc = (f'<section class="cd" id="anunciados"><h2>Anunciados, aguardando registro na B3</h2><p class="sm">Avisos de dividendos e JCP que as empresas já publicaram na CVM e que a B3 '
+                 f'ainda não registrou. Valor, data-com e pagamento aparecem nas tabelas acima quando a B3 registrar, em geral em poucos dias úteis. Abra o documento para ver os detalhes.</p>'
+                 f'<div class="tw"><table class="tb"><thead><tr><th>Ação</th><th>Publicado</th><th class="nm">Documento</th></tr></thead><tbody>{li}</tbody></table></div></section>')
     corpo = (f'<section class="cd hero"><div><p class="eyebrow">Proventos</p><h1>Agenda de dividendos e JCP</h1><p class="lede">Datas-com à frente, pagamentos marcados e proventos anunciados nos últimos 30 dias, de todas as ações da B3. '
              f'Para receber, é preciso ter a ação no fim do pregão da data-com; o dinheiro cai na data de pagamento. Fonte: B3.</p></div></section>'
              + (f'<section class="cd"><h2>Próximas datas-com</h2><p class="sm">Quem comprar até a data-com (inclusive) recebe o provento.</p><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(prox, key=lambda p: (p[0], p[1])))}</tbody></table></div></section>' if prox else
                 '<section class="cd"><h2>Próximas datas-com</h2><p class="sm">Nenhuma data-com à frente na base da B3 hoje. As empresas costumam anunciar o provento poucos dias antes da data-com; a agenda é atualizada ao longo do dia.</p></section>')
              + (f'<section class="cd"><h2>Próximos pagamentos</h2><p class="sm">Proventos com a data-com já passada e o pagamento marcado: recebe quem tinha a ação na data-com.</p><div class="tw"><table class="tb">{cab_p}<tbody>{"".join(linha_p(*p) for p in sorted(pags, key=lambda p: (p[0], p[1])))}</tbody></table></div></section>' if pags else "")
+             + anunc
              + (f'<section class="cd"><h2>Últimos 30 dias</h2><div class="tw"><table class="tb">{cab}<tbody>{"".join(linha(*p) for p in sorted(rec, key=lambda p: (p[0], p[1]), reverse=True))}</tbody></table></div></section>' if rec else "")
              )
     return pagina(B, "/proventos/", "Agenda de dividendos e JCP: datas-com e pagamentos das ações", "Agenda de dividendos e JCP das ações da B3: próximas datas-com, pagamentos marcados e proventos anunciados nos últimos 30 dias, atualizada todo dia.", corpo, "/proventos/")
@@ -2753,6 +2827,12 @@ def gerar(saida: Path) -> int:
         escrever(saida, "/CNAME", BASE.split("//")[1] + "\n")
     escrever(saida, "/.nojekyll", "")
     print(f"{len(paginas)} páginas geradas em {saida} (último pregão {B.ult_pregao}, {len(acoes)} ações, {len(bdrs)} BDRs, {len(fiis)} fundos, {len(etfs)} ETFs, {len(grupos)} acionistas)")
+    # alerta: provento anunciado na CVM há mais de 5 dias e ainda fora da B3 (a B3 travou ou o filtro errou)
+    pend = pendentes_todas(B, acoes)
+    velhos = [(d, tk, x) for d, tk, x in pend if d <= (dt.date.fromisoformat(B.ult_pregao) - dt.timedelta(days=5)).isoformat()]
+    print(f"proventos anunciados na CVM e ainda fora da B3: {len(pend)} ({len(velhos)} há mais de 5 dias)")
+    for d, tk, x in velhos[:20]:
+        print(f"::warning::{tk}: aviso de provento de {data_br(d)} ainda não está na B3 ({x['titulo'][:80]})")
     return 0
 
 
