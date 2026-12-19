@@ -1981,6 +1981,10 @@ REDIR_ACIONISTAS = {}   # endereço antigo → endereço da página unificada
 UNIFICAR_CNPJ = {
     "00383281": "BNDESPAR (BNDES Participações S.A.)",
     "33657248": "BNDES (Banco Nacional de Desenvolvimento Econômico e Social)",   # o banco; o BNDESPAR é a empresa de participações dele
+    # BTG: a gestora aparece como "BTGP Gestão", "BTG Pactual Gestão e Consultoria (de Investimento[s]) Ltda"; o banco também
+    # como "BTG Pactual". As holdings (BTG Pactual Holding S.A. e Holding Financeira) têm CNPJ próprio e seguem separadas.
+    "12695840": "BTG Pactual Gestão e Consultoria de Investimentos Ltda.",
+    "30306294": "Banco BTG Pactual S.A.",
 }
 
 
@@ -2017,7 +2021,8 @@ def monta_acionistas(B: Base) -> dict:
             if ks:
                 grupos[ks[0]]["nome"] = nome
             continue
-        alvo = max(ks, key=lambda k: len(grupos[k]["pos"]))
+        # fica a página com mais empresas; no empate, a que já tem o endereço do nome unificado
+        alvo = max(ks, key=lambda k: (len(grupos[k]["pos"]), grupos[k]["slug"] == slugify(nome)))
         ga = grupos[alvo]
         ga["nome"] = nome
         for k in ks:
