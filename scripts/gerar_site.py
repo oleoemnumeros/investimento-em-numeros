@@ -2164,7 +2164,9 @@ def blocos_mercados(B: Base, bdrs, fiis, etfs, tds) -> str:
                 pag.append((x["pag"], -giro(t), t, x, u))
 
     def lista_prov(itens, rot):
-        itens = sorted(sorted(itens, key=lambda i: i[1])[:8])   # os 8 mais negociados, em ordem de data
+        # os 8 mais negociados, em ordem de data (chave explícita: dois proventos do mesmo papel no mesmo dia empatavam
+        # na data e no giro, e o sort caía na comparação de dicts, que derrubou a geração do site de 15 a 19/12/2026)
+        itens = sorted(sorted(itens, key=lambda i: i[1])[:8], key=lambda i: (i[0], i[1], i[2]))
         return "".join(f'<li><a href="{u}"><strong>{t}</strong></a><span class="sm">{rot} {data_br(d)[:5]}</span><span>R$ {nf(x["valor"], 4 if x["valor"] < 0.1 else 2)}</span></li>'
                        for d, _, t, x, u in itens)
     pv = '<section class="cd"><div class="cab"><h2>Proventos desta semana</h2><a class="ir" href="/proventos/">Agenda de dividendos →</a></div>'
