@@ -2825,6 +2825,8 @@ def gerar(saida: Path) -> int:
     escrever(saida, "/robots.txt", f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n")
     if not PREFIXO:
         escrever(saida, "/CNAME", BASE.split("//")[1] + "\n")
+        # Google AdSense: autoriza a conta de anúncios (a conta ainda não foi submetida ao AdSense)
+        escrever(saida, "/ads.txt", "google.com, pub-6821901461220676, DIRECT, f08c47fec0942fa0\n")
     escrever(saida, "/.nojekyll", "")
     print(f"{len(paginas)} páginas geradas em {saida} (último pregão {B.ult_pregao}, {len(acoes)} ações, {len(bdrs)} BDRs, {len(fiis)} fundos, {len(etfs)} ETFs, {len(grupos)} acionistas)")
     # alerta: provento anunciado na CVM há mais de 5 dias e ainda fora da B3 (a B3 travou ou o filtro errou)
