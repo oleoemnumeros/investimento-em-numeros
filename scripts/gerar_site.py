@@ -54,7 +54,7 @@ def familia_html() -> str:
         itens.append(f'<li>{miolo} <em>você está aqui</em></li>' if nome == NOME else f'<li><a href="{url}">{miolo}</a></li>')
     return ('<div class="familia"><p><b>Família em Números</b> · portais independentes que organizam dados públicos do Brasil · '
             '<a href="https://x.com/familianumeros" rel="noopener" target="_blank">Siga no X</a> · '
-            '<a href="https://www.instagram.com/familiaemnumeros/" rel="noopener" target="_blank">Siga no Instagram</a> · '
+            'Instagram: <a href="https://www.instagram.com/familiaemnumeros/" rel="noopener" target="_blank"><b>@familiaemnumeros</b></a> · '
             '<a href="https://www.linkedin.com/company/familiaemnumeros/" rel="noopener" target="_blank">Siga no LinkedIn</a> · <a href="https://apoia.se/familiaemnumeros" rel="noopener" target="_blank" data-goatcounter-click="apoio/rodape-investimento"><b>Apoie a Família em Números</b></a></p>'
             f'<ul>{"".join(itens)}</ul></div>')
 NAO_ACIONISTA = re.compile(r"^(outros|a[çc][õo]es em tesouraria|tesouraria|demais|free float)", re.I)
@@ -1981,6 +1981,10 @@ REDIR_ACIONISTAS = {}   # endereço antigo → endereço da página unificada
 UNIFICAR_CNPJ = {
     "00383281": "BNDESPAR (BNDES Participações S.A.)",
     "33657248": "BNDES (Banco Nacional de Desenvolvimento Econômico e Social)",   # o banco; o BNDESPAR é a empresa de participações dele
+    # BTG: a gestora aparece como "BTGP Gestão", "BTG Pactual Gestão e Consultoria (de Investimento[s]) Ltda"; o banco também
+    # como "BTG Pactual". As holdings (BTG Pactual Holding S.A. e Holding Financeira) têm CNPJ próprio e seguem separadas.
+    "12695840": "BTG Pactual Gestão e Consultoria de Investimentos Ltda.",
+    "30306294": "Banco BTG Pactual S.A.",
 }
 
 
@@ -2017,7 +2021,8 @@ def monta_acionistas(B: Base) -> dict:
             if ks:
                 grupos[ks[0]]["nome"] = nome
             continue
-        alvo = max(ks, key=lambda k: len(grupos[k]["pos"]))
+        # fica a página com mais empresas; no empate, a que já tem o endereço do nome unificado
+        alvo = max(ks, key=lambda k: (len(grupos[k]["pos"]), grupos[k]["slug"] == slugify(nome)))
         ga = grupos[alvo]
         ga["nome"] = nome
         for k in ks:
@@ -2827,6 +2832,8 @@ def gerar(saida: Path) -> int:
     escrever(saida, "/robots.txt", f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n")
     if not PREFIXO:
         escrever(saida, "/CNAME", BASE.split("//")[1] + "\n")
+        # Google AdSense: autoriza a conta de anúncios (a conta ainda não foi submetida ao AdSense)
+        escrever(saida, "/ads.txt", "google.com, pub-6821901461220676, DIRECT, f08c47fec0942fa0\n")
     escrever(saida, "/.nojekyll", "")
     print(f"{len(paginas)} páginas geradas em {saida} (último pregão {B.ult_pregao}, {len(acoes)} ações, {len(bdrs)} BDRs, {len(fiis)} fundos, {len(etfs)} ETFs, {len(grupos)} acionistas)")
     # alerta: provento anunciado na CVM há mais de 5 dias e ainda fora da B3 (a B3 travou ou o filtro errou)
